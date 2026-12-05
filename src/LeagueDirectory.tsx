@@ -74,18 +74,8 @@ export function LeagueDirectory(){
   void loadLeagueLogos()
   return ()=>{cancelled=true}
  },[])
- const allCompetitions=useMemo(()=>listCompetitions({search:query}),[query])
- const filtered=useMemo(()=>allCompetitions.filter(item=>{
-  if(region==='All')return true
-  const selectedRegion=region.trim().toLocaleLowerCase()
-  const competitionRegion=item.region.trim().toLocaleLowerCase()
-  const competitionCountry=item.country.trim().toLocaleLowerCase()
-  // Continental competitions are grouped under their confederation's region,
-  // while the Continental filter continues to show every continental tournament.
-  if(competitionRegion===selectedRegion)return true
-  return competitionRegion==='continental' && item.kind==='continental' && competitionCountry===selectedRegion
- }),[allCompetitions,region])
- const total=listCompetitions().length
+ const filtered=useMemo(()=>listCompetitions({search:query,region}),[query,region])
+ const total=listCompetitions({region:'All'}).length
  if(selected) return <TeamDirectory competition={selected} onBack={()=>setSelected(null)}/>
  return <section className="league-directory">
  <div className="page-title"><span className="eyebrow">THE WORLD GAME</span><h1>League directory</h1><p>Explore domestic leagues and continental competitions from around the world.</p></div>
