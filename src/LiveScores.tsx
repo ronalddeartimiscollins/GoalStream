@@ -128,7 +128,7 @@ export function LiveScores({ compact = false }: { compact?: boolean }) {
           {expandedMatchId === match.id && <section className="match-detail-panel" aria-label={`Match details: ${home?.name ?? 'Home'} vs ${away?.name ?? 'Away'}`}>
             <div className="match-detail-heading">
               <span className="prediction-kicker">MATCH CENTRE</span>
-              <h3>Match Details & Predictions</h3>
+              <h3>Match insights</h3>
             </div>
             {(eventsByMatch.get(match.id)?.length ?? 0) > 0 && <details className="live-score-events" open>
               <summary>Match events ({eventsByMatch.get(match.id)?.length})</summary>
@@ -155,7 +155,7 @@ export function LiveScores({ compact = false }: { compact?: boolean }) {
               <div className="prediction-section"><div className="prediction-section-title"><b>Double Chance</b></div><div className="prediction-pair"><span>1X <b>—</b></span><span>12 <b>—</b></span><span>X2 <b>—</b></span></div></div>
               <div className="prediction-section"><div className="prediction-section-title"><b>Correct Score</b></div><div className="correct-score-placeholder">— : —</div></div>
             </div>
-            <p className="prediction-unavailable">Prediction estimates are not available yet. GoalStream will only show percentages when a verified prediction model or data provider is connected.</p>
+            <p className="prediction-unavailable">Predictions unavailable · verified data source not connected.</p>
           </section>}
         </article>
       })}</div>}
