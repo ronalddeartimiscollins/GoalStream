@@ -25,7 +25,7 @@ const LEAGUE_LOGO_IDS: Record<string, number> = {
 }
 const TEAM_COMPETITION_ALIASES: Record<string,string[]> = {
   ...Object.fromEntries(Object.entries(LEAGUE_LOGO_IDS).map(([id,providerId])=>[id,['api-football-league-'+providerId]])),
-  // These seeded Asian leagues were not included in the original logo map.
+  // Provider aliases keep seeded Asian leagues connected to imported clubs.
   'comp-022':['api-football-league-307'],
   'comp-023':['api-football-league-305'],
   'comp-024':['api-football-league-301'],
