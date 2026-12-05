@@ -1,6 +1,10 @@
 # GoalStream
 
-A mobile-first football companion built with React, TypeScript, Vite and Tailwind CSS.
+A Myanmar-focused, free-to-watch football streaming platform prototype built with React, TypeScript, Vite and HLS.js.
+
+## Product direction
+
+GoalStream is a **live football video platform**, not a live-score app. The intended model is free viewing supported by advertising and sponsorship. It will cover Myanmar local football first, then international competitions only where GoalStream has written digital/OTT distribution permission for Myanmar.
 
 ## Run locally
 
@@ -24,14 +28,62 @@ npm run preview
 4. Output directory: `dist`.
 5. Deploy.
 
-## Current data status
+## Current streaming MVP status
 
-The included fixtures and editorial cards are clearly labelled demo content for UI preview only. No fabricated values are presented as verified live results. Connect a licensed football data provider through a server-side API route before enabling live scores. Keep provider API keys in Vercel Environment Variables; never commit secrets to this repository.
+- Viewer navigation has been refocused around **Home / Watch / Schedule / News / Profile**.
+- The HLS player uses HLS.js in browsers without native HLS support and native HLS where available.
+- The player requests a playback URL from `GET /api/streams/:eventId/playback`. The server must check the event's rights status and return a short-lived playback URL.
+- The broadcast schedule is requested from `GET /api/streams`. Only events with `rightsStatus: "approved"` are displayed.
+- No real stream, match listing, or broadcast rights are fabricated. Until a rights-cleared feed and backend are configured, the app intentionally shows an empty/coming-soon state.
+
+## Backend API contracts to implement
+
+### `GET /api/streams`
+
+Return:
+
+```json
+{
+  "events": [
+    {
+      "id": "event-id",
+      "title": "Match title",
+      "competition": "Competition",
+      "startsAt": "2026-12-05T14:00:00Z",
+      "status": "upcoming",
+      "rightsStatus": "approved"
+    }
+  ]
+}
+```
+
+Allowed status values: `upcoming`, `live`, `ended`. Only return events whose rights have been reviewed and approved for GoalStream's Myanmar distribution territory.
+
+### `GET /api/streams/:eventId/playback`
+
+Return `{ "playbackUrl": "https://..." }` only after verifying:
+- the event exists and is currently available;
+- the rights agreement covers Myanmar, the platform, the date and the requested distribution mode;
+- the stream is active;
+- the playback URL is valid and, where supported, short-lived/signed.
+
+Return 404 or 410 when no approved stream is available. Never put provider API secrets, stream keys, signing secrets, or admin credentials in browser code or `VITE_*` variables.
+
+## Rights and compliance gate
+
+Before publishing any match, retain written evidence of the rights holder's permission covering:
+- Myanmar territory and any geo-restrictions;
+- live digital/OTT streaming on web and mobile;
+- free, ad-supported distribution and sponsor categories;
+- live, replay, highlights, clips, archive and promotional use (each explicitly granted);
+- term, competition/match list, sublicensing, production responsibilities and takedown process.
+
+Do not restream a TV channel, paid service, social-media feed or third-party link without explicit authorisation. Confirm applicable Myanmar broadcasting, online-service, copyright, advertising and data-protection requirements with local counsel and the relevant authorities before public launch.
+
+## Recommended pilot
+
+Start with one local club or league that can provide a clean, authorised live feed. Use a small private test audience, measure playback startup, buffering, data usage and delivery cost on Myanmar mobile networks, then expand. Add international competitions only through the relevant Myanmar rights holder or an authorised sub-licensing agreement.
 
 ## PWA
 
 The app includes a web app manifest and service worker via `vite-plugin-pwa`. On supported Android browsers, use the browser's **Install app** / **Add to Home screen** option after deployment over HTTPS.
-
-## Next integration
-
-Add a server-side Vercel Function (for example, `api/fixtures.ts`) that calls your chosen football data provider. Store the provider key in an environment variable and adapt the response to the `Match` type in `src/data.ts`.
