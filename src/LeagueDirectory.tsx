@@ -46,12 +46,19 @@ export function LeagueDirectory(){
    // v2 invalidates the earlier cache, which could store an empty logo map.
    const cacheKey='goalstream-league-logos-v2'
    const cacheTtl=24*60*60*1000
+   const databaseLogos:Record<string,string>={}
+   try{
+    if(supabase){
+     const {data}=await supabase.from('competitions').select('id,logo_url').eq('is_active',true).not('logo_url','is',null)
+     for(const row of data??[])if(row.logo_url)databaseLogos[row.id]=row.logo_url
+    }
+   }catch{/* Database logos are an optional enhancement. */}
    try{
     const cached=localStorage.getItem(cacheKey)
     if(cached){
      const parsed=JSON.parse(cached) as {savedAt?:number;logos?:Record<string,string>}
      if(parsed.savedAt && Date.now()-parsed.savedAt<cacheTtl && parsed.logos && Object.keys(parsed.logos).length>0){
-      if(!cancelled)setLeagueLogos(parsed.logos)
+      if(!cancelled)setLeagueLogos({...parsed.logos,...databaseLogos})
       return
      }
     }
@@ -74,7 +81,7 @@ export function LeagueDirectory(){
      'comp-020':['k league 1','k league 1'],
      'comp-021':['chinese super league']
     }
-    const next:Record<string,string>={}
+    const next:Record<string,string>={...databaseLogos}
     for(const competition of competitions){
      const wanted=[competition.name,...(aliases[competition.id]??[])].map(normalize)
      const match=discovered.find((entry:{name?:string;displayName?:string;shortName?:string;abbreviation?:string;logos?:Array<{href?:string}>})=>{
