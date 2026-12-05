@@ -7,6 +7,26 @@ import type { FootballRegion } from './data/competitions'
 import type { Competition } from './data/competitions'
 import { competitions } from './data/competitions'
 
+// API-Sports serves league artwork from its media CDN; image requests do not use API-Football data quota.
+const API_FOOTBALL_LEAGUE_IDS: Record<string, number> = {
+ 'comp-001':39,'comp-002':40,'comp-003':140,'comp-004':141,
+ 'comp-005':135,'comp-006':136,'comp-007':78,'comp-008':79,
+ 'comp-009':61,'comp-010':62,'comp-011':88,'comp-012':94,
+ 'comp-013':144,'comp-014':179,'comp-015':203,'comp-016':235,
+ 'comp-017':218,'comp-018':207,'comp-019':98,'comp-020':292,
+ 'comp-021':169,'comp-025':188,'comp-026':262,'comp-027':253,
+ 'comp-028':255,'comp-030':71,'comp-031':72,'comp-032':128,
+ 'comp-033':239,'comp-034':265,'comp-035':281,'comp-036':288,
+ 'comp-037':233,'comp-038':200,'comp-039':202,'comp-040':186,
+ 'comp-043':2,'comp-044':3,'comp-045':848,'comp-047':12,
+ 'comp-048':16,'comp-049':13,'comp-050':11
+}
+
+function competitionLogoUrl(id:string, discovered:Record<string,string>):string|undefined {
+ const apiFootballId=API_FOOTBALL_LEAGUE_IDS[id]
+ return discovered[id] ?? (apiFootballId ? `https://media.api-sports.io/football/leagues/${apiFootballId}.png` : undefined)
+}
+
 function competitionMark(name:string){
  const words=name.replace(/[^\\p{L}\\p{N} ]/gu,' ').trim().split(/\\s+/).filter(Boolean)
  const known:Record<string,string>={'UEFA Champions League':'UCL','UEFA Europa League':'UEL','UEFA Conference League':'UEC','Myanmar National League':'MNL','Myanmar M League II':'M2','Premier League':'EPL','La Liga':'LL','Serie A':'SA','Bundesliga':'BL','Ligue 1':'L1','Major League Soccer':'MLS','AFC Champions League Elite':'ACLE'}
@@ -85,7 +105,7 @@ export function LeagueDirectory(){
  <label className="league-search"><Search size={17}/><input value={query} onChange={e=>setQuery(e.target.value)} placeholder="Search leagues or countries..." aria-label="Search leagues or countries"/></label>
  <div className="filter-row league-filters">{regions.map(r=><button key={r} className={region===r?'selected':''} onClick={()=>setRegion(r)}>{r}</button>)}</div>
  <div className="league-results-heading"><b>{filtered.length} results</b><span>Global competitions, including Myanmar leagues</span></div>
- {filtered.length?<div className="league-grid">{filtered.map(l=><button className="league-card league-card-button" key={l.id} onClick={()=>setSelected(l)}><span aria-hidden="true" className="league-logo-wrap" style={{width:46,height:46,borderRadius:12,display:'grid',placeItems:'center',background:'#f7f8fa',border:'1px solid #ffffff20',flexShrink:0,overflow:'hidden',padding:4}}>{leagueLogos[l.id]?<><img src={leagueLogos[l.id]} alt="" loading="lazy" style={{width:'100%',height:'100%',objectFit:'contain'}} onError={e=>{e.currentTarget.style.display='none';const fallback=e.currentTarget.nextElementSibling as HTMLElement|null;if(fallback)fallback.style.display='grid'}}/><span style={{display:'none',width:'100%',height:'100%',placeItems:'center',alignContent:'center',gap:1,background:'linear-gradient(145deg,#263b36,#17232b)',borderRadius:8}}><span style={{fontSize:15,lineHeight:1}}>{l.flag}</span><small style={{fontSize:8,fontWeight:800,color:'#c8f169',lineHeight:1}}>{competitionMark(l.name)}</small></span></>:<span style={{display:'grid',width:'100%',height:'100%',placeItems:'center',alignContent:'center',gap:1,background:'linear-gradient(145deg,#263b36,#17232b)',borderRadius:8}}><span style={{fontSize:15,lineHeight:1}}>{l.flag}</span><small style={{fontSize:8,fontWeight:800,color:'#c8f169',lineHeight:1}}>{competitionMark(l.name)}</small></span>}</span><div className="league-card-copy"><b>{l.name}</b><span>{l.country}</span></div><small>{l.tier}</small><ChevronRight className="league-card-arrow" size={15}/></button>)}</div>:<div className="empty-state"><strong>No competitions found</strong><p>Try another league, country or region.</p></div>}
+ {filtered.length?<div className="league-grid">{filtered.map(l=><button className="league-card league-card-button" key={l.id} onClick={()=>setSelected(l)}><span aria-hidden="true" className="league-logo-wrap" style={{width:46,height:46,borderRadius:12,display:'grid',placeItems:'center',background:'#f7f8fa',border:'1px solid #ffffff20',flexShrink:0,overflow:'hidden',padding:4}}>{competitionLogoUrl(l.id,leagueLogos)?<><img src={competitionLogoUrl(l.id,leagueLogos)} alt="" loading="lazy" style={{width:'100%',height:'100%',objectFit:'contain'}} onError={e=>{e.currentTarget.style.display='none';const fallback=e.currentTarget.nextElementSibling as HTMLElement|null;if(fallback)fallback.style.display='grid'}}/><span style={{display:'none',width:'100%',height:'100%',placeItems:'center',alignContent:'center',gap:1,background:'linear-gradient(145deg,#263b36,#17232b)',borderRadius:8}}><span style={{fontSize:15,lineHeight:1}}>{l.flag}</span><small style={{fontSize:8,fontWeight:800,color:'#c8f169',lineHeight:1}}>{competitionMark(l.name)}</small></span></>:<span style={{display:'grid',width:'100%',height:'100%',placeItems:'center',alignContent:'center',gap:1,background:'linear-gradient(145deg,#263b36,#17232b)',borderRadius:8}}><span style={{fontSize:15,lineHeight:1}}>{l.flag}</span><small style={{fontSize:8,fontWeight:800,color:'#c8f169',lineHeight:1}}>{competitionMark(l.name)}</small></span>}</span><div className="league-card-copy"><b>{l.name}</b><span>{l.country}</span></div><small>{l.tier}</small><ChevronRight className="league-card-arrow" size={15}/></button>)}</div>:<div className="empty-state"><strong>No competitions found</strong><p>Try another league, country or region.</p></div>}
  <div className="league-rights-note"><ShieldCheck size={16}/><span>Directory listings are for discovery. Live video appears only when GoalStream has approved Myanmar broadcast rights.</span></div>
  </section>
 }
