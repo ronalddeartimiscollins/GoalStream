@@ -146,3 +146,14 @@ These are source-level observations from the current feature branch, not claims 
 - Broadened the existing single scheduled football fixture request to two days back through seven days ahead in Myanmar Time, and aligned the client query/date filters to the same window. No extra provider request or cron job was added.
 - The existing two-hour production cron and all production Supabase settings remain unchanged. The branch has not been deployed.
 - API-Football's current documentation notes that fixtures support date-range and timezone filters and recommends one call per day when no matches are in progress; retain quota monitoring and revisit the existing scheduler cadence separately.
+
+### 2026-12-05 — Database security, freshness, and Admin catalogue follow-up
+
+- Rechecked production Supabase table metadata, RLS policies, browser-role grants, migration history, Edge Function settings, and current advisor findings using read-only operations.
+- Confirmed 154 competitions and 1,201 teams. The Admin Dashboard's previous unpaginated reads could silently stop at 1,000 rows; added stable 1,000-row pagination for competitions, teams, and matches.
+- Latest production fixture snapshot still has 223 rows marked live, 94 live rows older than three hours, no finished/scheduled rows, and no fixtures in the next seven days. The updated fixture reconciliation remains in the feature branch and has not been deployed.
+- Confirmed nine live migration versions but only two migration files in the repository. Eight applied baseline/schema/scheduler migrations are missing from source control; do not run/reconstruct migrations until exact applied definitions and order are recovered.
+- Recorded RLS init-plan, overlapping policy, unindexed-FK, unused-index and leaked-password-protection findings. No production policy, grant, index, schema, data, scheduler or Edge Function changes were made.
+- Clarified Premium UI copy so manual role-based Premium access is not confused with verified paid billing.
+- Admin pagination code passed TypeScript and production build in GitHub Actions run #93. Latest documentation-only commit has its own CI run in progress; latest Deno checks passed through run #28 when completed.
+- Continue Phase 1 audit and integration-test coverage. Keep Render branch deployment and production release separate from this work.
