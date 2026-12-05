@@ -114,3 +114,13 @@ These are source-level observations from the current feature branch, not claims 
 - Fixed `src/adminStore.ts` so unavailable/full browser localStorage cannot turn a successful Supabase data operation into an Admin error; the cache remains optional and Supabase remains authoritative.
 - GitHub Actions CI passed on the cache-fix commit: run #55 (TypeScript and production build).
 - Phase 1 source review findings are recorded. Runtime feature/integration testing remains open; do not mark the entire product audit or release readiness complete.
+
+
+### 2026-12-05 — Live Scores & Match Centre reliability pass
+
+- Audited Live Scores database queries, 60-second polling, date/status filtering, MMT rendering, event timeline, and the API-Football sync Edge Function.
+- Updated `src/LiveScores.tsx` to abort overlapping Supabase refresh requests and cancel in-flight work on unmount, preventing older responses from overwriting newer data.
+- Hardened MMT date formatting for invalid kickoff timestamps and corrected event ordering for added time and unknown-minute events.
+- Recorded the remaining Match Centre placeholder panels and the missing tracked scheduler/test configuration in `FEATURE_AUDIT.md`.
+- GitHub Actions TypeScript and production build passed for the Live Scores reliability fix: run #58.
+- Upstream fixture ingestion cadence, API quota history, and actual Supabase scheduler configuration still require live Supabase inspection; no such production access or changes were made.
