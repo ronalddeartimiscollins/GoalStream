@@ -1,5 +1,5 @@
 import { useMemo, useState, type FormEvent } from 'react'
-import { ArrowLeft, Plus, Trash2, Pencil, ShieldAlert, Save, Database, Trophy, Users, CalendarDays } from 'lucide-react'
+import { ArrowLeft, Trash2, Pencil, ShieldAlert, Save, Database, Trophy, Users, CalendarDays } from 'lucide-react'
 import { competitions as seedCompetitions, type Competition } from './data/competitions'
 import type { FootballMatch, FootballTeam } from './footballData'
 import { makeId, readAdminData, writeAdminData } from './adminStore'
@@ -7,7 +7,7 @@ type Section='competitions'|'teams'|'matches'
 const fresh=()=>readAdminData()
 export function AdminDashboard({onBack}:{onBack:()=>void}){
  const [data,setData]=useState(fresh),[section,setSection]=useState<Section>('competitions'),[editing,setEditing]=useState<string|null>(null),[message,setMessage]=useState('')
- const [comp,setComp]=useState({name:'',country:'',region:'Europe',tier:'Top division',flag:'🌍',kind:'domestic' as Competition['kind']})
+ const [comp,setComp]=useState<{name:string;country:string;region:Competition['region'];tier:string;flag:string;kind:Competition['kind']}>({name:'',country:'',region:'Europe',tier:'Top division',flag:'🌍',kind:'domestic'})
  const [team,setTeam]=useState({name:'',country:'',competitionId:'',crestUrl:''})
  const [match,setMatch]=useState({competitionId:'',homeTeamId:'',awayTeamId:'',kickoffAt:'',status:'scheduled' as FootballMatch['status']})
  const allComps=useMemo(()=>seedCompetitions.concat(data.competitions),[data.competitions]),allTeams=data.teams
