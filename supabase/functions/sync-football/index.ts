@@ -228,9 +228,14 @@ Deno.serve(async (req: Request) => {
           ? sentinelSeason ? "api-football-directory:ready:complete:" + sentinelSeason : "api-football-directory:ready:complete:no-season"
           : sentinelSeason ? "api-football-directory:ready:pending:" + sentinelSeason : "api-football-directory:ready:complete:no-season";
         const { error: markerError } = await admin.from("competitions")
-          .update({ data_status: sentinelStatus })
+          .update({ data_status: sentinelStatus, updated_at: new Date().toISOString() })
           .eq("id", sentinel.id);
         if (markerError) return json({ error: "Catalogue was saved, but its completion marker could not be written.", details: markerError.message }, 500);
+        if (readyMarker && readyMarker.id !== sentinel.id) {
+          const { error: oldMarkerError } = await admin.from("competitions")
+            .update({ data_status: "api-football-directory:retired-marker" }).eq("id", readyMarker.id);
+          if (oldMarkerError) return json({ error: "Catalogue was refreshed, but its previous checkpoint could not be retired.", details: oldMarkerError.message }, 500);
+        }
         catalogueImported = true;
         competitions = await readAll("competitions", "id,name,country,kind,api_football_id,logo_url,slug,data_status,updated_at");
         catalogueCount = catalogueRows.length;
