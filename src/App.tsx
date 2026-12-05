@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Activity, CalendarDays, ChevronRight, CirclePlay, Heart, Home, ShieldCheck, Settings, Tv, X, Trophy } from 'lucide-react'
+import { Activity, CalendarDays, ChevronRight, CirclePlay, Heart, Home, ShieldAlert, ShieldCheck, Settings, Tv, X, Trophy } from 'lucide-react'
 import { news } from './data'
 import { VideoPlayer } from './VideoPlayer'
 import { fetchStreamEvents, type StreamEvent } from './streaming'
