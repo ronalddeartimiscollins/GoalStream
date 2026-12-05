@@ -49,11 +49,11 @@ export function AccountPanel() {
     }
     let active = true
     setRoleReady(false)
-    supabase.from('user_roles').select('role').eq('user_id', session.user.id).maybeSingle()
+    supabase.from('user_roles').select('role').eq('user_id', session.user.id).limit(1).maybeSingle()
       .then(({ data, error: roleError }) => {
         if (!active) return
         if (roleError) {
-          setError('Account roles are not configured yet. Complete the Supabase database setup first.')
+          setError(`Could not check administrator permission: ${roleError.message}`)
           setRole(null)
         } else {
           setRole(data?.role === 'admin' || data?.role === 'premium' ? data.role : null)
@@ -134,7 +134,7 @@ export function AccountPanel() {
       {isAdmin
         ? <button className="account-primary" onClick={() => setAdminOpen(true)}>Open Admin Dashboard</button>
         : session
-          ? <div className="account-pending">This signed-in account does not have administrator permission. Sign out to use the authorised admin account.</div>
+          ? (roleReady ? <div className="account-pending">This signed-in account does not have administrator permission. Sign out to use the authorised admin account.</div> : <div className="account-pending">Checking administrator permission…</div>)
           : <form className="admin-login-form" onSubmit={adminSignIn}>
               <label htmlFor="goalstream-admin-email">Admin email</label>
               <input id="goalstream-admin-email" type="email" autoComplete="username" value={adminEmail} onChange={event => setAdminEmail(event.target.value)} required />
