@@ -6,6 +6,12 @@ import { supabase } from './supabase'
 import type { FootballRegion } from './data/competitions'
 import type { Competition } from './data/competitions'
 
+function competitionMark(name:string){
+ const words=name.replace(/[^\\p{L}\\p{N} ]/gu,' ').trim().split(/\\s+/).filter(Boolean)
+ const known:Record<string,string>={'UEFA Champions League':'UCL','UEFA Europa League':'UEL','UEFA Conference League':'UEC','Myanmar National League':'MNL','Myanmar M League II':'M2','Premier League':'EPL','La Liga':'LL','Serie A':'SA','Bundesliga':'BL','Ligue 1':'L1','Major League Soccer':'MLS','AFC Champions League Elite':'ACLE'}
+ return known[name]??words.slice(0,3).map(word=>Array.from(word)[0]?.toUpperCase()??'').join('')
+}
+
 export function LeagueDirectory(){
  const [query,setQuery]=useState('')
  const [region,setRegion]=useState<'All' | FootballRegion>('All')
@@ -20,7 +26,7 @@ export function LeagueDirectory(){
  <label className="league-search"><Search size={17}/><input value={query} onChange={e=>setQuery(e.target.value)} placeholder="Search leagues or countries..." aria-label="Search leagues or countries"/></label>
  <div className="filter-row league-filters">{regions.map(r=><button key={r} className={region===r?'selected':''} onClick={()=>setRegion(r)}>{r}</button>)}</div>
  <div className="league-results-heading"><b>{filtered.length} results</b><span>Global competitions, including Myanmar leagues</span></div>
- {filtered.length?<div className="league-grid">{filtered.map(l=><button className="league-card league-card-button" key={l.id} onClick={()=>setSelected(l)}><span className="league-flag">{l.flag}</span><div className="league-card-copy"><b>{l.name}</b><span>{l.country}</span></div><small>{l.tier}</small><ChevronRight className="league-card-arrow" size={15}/></button>)}</div>:<div className="empty-state"><strong>No competitions found</strong><p>Try another league, country or region.</p></div>}
+ {filtered.length?<div className="league-grid">{filtered.map(l=><button className="league-card league-card-button" key={l.id} onClick={()=>setSelected(l)}><span aria-hidden="true" style={{width:42,height:42,borderRadius:13,display:'grid',placeItems:'center',alignContent:'center',gap:1,background:'linear-gradient(145deg,#263b36,#17232b)',border:'1px solid #c8f16955',boxShadow:'inset 0 0 14px #c8f16912',flexShrink:0}}><span style={{fontSize:16,lineHeight:1}}>{l.flag}</span><small style={{fontSize:8,fontWeight:800,letterSpacing:'.6px',color:'#c8f169',lineHeight:1}}>{competitionMark(l.name)}</small></span><div className="league-card-copy"><b>{l.name}</b><span>{l.country}</span></div><small>{l.tier}</small><ChevronRight className="league-card-arrow" size={15}/></button>)}</div>:<div className="empty-state"><strong>No competitions found</strong><p>Try another league, country or region.</p></div>}
  <div className="league-rights-note"><ShieldCheck size={16}/><span>Directory listings are for discovery. Live video appears only when GoalStream has approved Myanmar broadcast rights.</span></div>
  </section>
 }
