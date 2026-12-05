@@ -106,3 +106,11 @@ These are source-level observations from the current feature branch, not claims 
 
 - GitHub Actions run #48 passed TypeScript and production build checks for the Admin delete-guard commit. The streaming-event validation change was committed immediately afterward and is included in the latest branch state; its final build verification is pending.
 - Final build verification is running again for the latest Account setup-copy change; verify the run before closing this work session.
+
+### 2026-12-05 — Feature audit and Admin cache reliability fix
+
+- Completed a source-level feature review of Home/navigation, Live Scores, Match Centre, Watch/HLS, Schedule, News, Profile/Auth, Admin, Premium, League Directory, data access and the relevant Worker/Edge Function paths.
+- Added `FEATURE_AUDIT.md` with feature status, P1/P2 findings, verification boundaries and the next execution order.
+- Fixed `src/adminStore.ts` so unavailable/full browser localStorage cannot turn a successful Supabase data operation into an Admin error; the cache remains optional and Supabase remains authoritative.
+- GitHub Actions CI passed on the cache-fix commit: run #55 (TypeScript and production build).
+- Phase 1 source review findings are recorded. Runtime feature/integration testing remains open; do not mark the entire product audit or release readiness complete.
