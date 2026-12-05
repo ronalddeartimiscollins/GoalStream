@@ -64,10 +64,13 @@ export function LiveScores({ compact = false, selectedMatchId = null, onMatchSel
   const [refreshing, setRefreshing] = useState(false)
   const [error, setError] = useState('')
   const [activePanel, setActivePanel] = useState<MatchPanel>('overview')
-  const [watchNoticeMatchId, setWatchNoticeMatchId] = useState<string | null>(null)
   const [filter, setFilter] = useState<MatchFilter>('all')
   const [selectedDate, setSelectedDate] = useState<string | null>(null)
   const activeLoad = useRef<AbortController | null>(null)
+
+  useEffect(() => {
+    setActivePanel('overview')
+  }, [selectedMatchId])
 
   const load = useCallback(async (manual = false) => {
     if (!supabase) { setError('GoalStream database is not configured.'); setLoading(false); return }
@@ -175,15 +178,14 @@ export function LiveScores({ compact = false, selectedMatchId = null, onMatchSel
     {loading ? <div className="live-scores-empty"><Activity size={22}/><b>Loading match details…</b></div>
       : !selectedMatch ? <div className="live-scores-empty"><b>Match not found</b><p>This match may no longer be in the current fixture list.</p><button type="button" onClick={onBack}>Back to matches</button></div>
       : <>
-        <div className="match-detail-heading"><span className="eyebrow">MATCH CENTRE</span><p>{competitionById.get(selectedMatch.competition_id)?.name ?? 'Football'} · {kickoffLabel(selectedMatch.kickoff_at)} · Myanmar Time</p></div>
+        <div className="match-detail-heading"><span className="eyebrow">GOALSTREAM MATCH CENTRE</span><p>{competitionById.get(selectedMatch.competition_id)?.name ?? 'Football'} <span aria-hidden="true">·</span> {kickoffLabel(selectedMatch.kickoff_at)} <span aria-hidden="true">·</span> Myanmar Time</p></div>
         <section className="match-centre-panel match-detail-panel" aria-label={`Match centre: ${selectedHome?.name ?? 'Home'} vs ${selectedAway?.name ?? 'Away'}`}>
           <div className="match-centre-hero">
             <div className="match-centre-side">{selectedHome?.crest_url ? <img src={selectedHome.crest_url} alt="" loading="lazy"/> : <span className="live-score-crest">{initials(selectedHome?.name ?? 'Home')}</span>}<b>{selectedHome?.name ?? 'Home team'}</b></div>
             <div className="match-centre-score-wrap">
               <div className="match-centre-score"><strong>{selectedHasScore ? selectedMatch.home_score : '—'}</strong><span>:</span><strong>{selectedHasScore ? selectedMatch.away_score : '—'}</strong></div>
-              <small className="match-centre-status">{statusLabel(selectedMatch)}</small>
-              <button type="button" className="match-watch-button" onClick={() => setWatchNoticeMatchId(current => current === selectedMatch.id ? null : selectedMatch.id)}>▶ <span>Watch Now</span></button>
-              {watchNoticeMatchId === selectedMatch.id && <p className="match-watch-notice">{selectedMatch.status === 'live' ? 'No verified official live stream is available for this match yet.' : selectedMatch.status === 'finished' ? 'This match has finished.' : 'An official watch link will appear here when one is available.'}</p>}
+              <small className={`match-centre-status status-${selectedMatch.status}`}>{statusLabel(selectedMatch)}</small>
+              <span className="match-broadcast-state"><span className="broadcast-state-dot"/>{selectedMatch.status === 'finished' ? 'Match ended' : 'Official broadcast unavailable'}</span>
             </div>
             <div className="match-centre-side">{selectedAway?.crest_url ? <img src={selectedAway.crest_url} alt="" loading="lazy"/> : <span className="live-score-crest">{initials(selectedAway?.name ?? 'Away')}</span>}<b>{selectedAway?.name ?? 'Away team'}</b></div>
           </div>
@@ -193,10 +195,12 @@ export function LiveScores({ compact = false, selectedMatchId = null, onMatchSel
             )}
           </div>
           {activePanel === 'overview' && <div className="match-centre-overview">
-            <div className="match-centre-info"><span>COMPETITION</span><b>{competitionById.get(selectedMatch.competition_id)?.name ?? 'Football'}</b></div>
-            <div className="match-centre-info"><span>KICK-OFF · MMT</span><b>{kickoffLabel(selectedMatch.kickoff_at)}</b></div>
-            <div className="match-centre-info"><span>MATCH STATUS</span><b>{statusLabel(selectedMatch)}</b></div>
-            <div className="match-centre-events-preview"><div><b>Match events</b><span>{selectedEvents.length ? `${selectedEvents.length} recorded` : 'No events recorded yet'}</span></div></div>
+            <div className="match-centre-info-grid">
+              <div className="match-centre-info"><span>COMPETITION</span><b>{competitionById.get(selectedMatch.competition_id)?.name ?? 'Football'}</b></div>
+              <div className="match-centre-info"><span>KICK-OFF · MMT</span><b>{kickoffLabel(selectedMatch.kickoff_at)}</b></div>
+              <div className="match-centre-info"><span>MATCH STATUS</span><b>{statusLabel(selectedMatch)}</b></div>
+            </div>
+            <div className="match-centre-events-preview"><div><b>Match timeline</b><span>{selectedEvents.length ? `${selectedEvents.length} verified event${selectedEvents.length === 1 ? '' : 's'}` : 'Awaiting official match events'}</span></div></div>
             {selectedEvents.length > 0 ? <ol className="match-event-timeline">{selectedEvents.map(event => <li key={event.id}><time>{event.minute == null ? '—' : `${event.minute}${event.added_time ? `+${event.added_time}` : ''}'`}</time><span><b>{event.event_type}</b>{event.player_name ? ` · ${event.player_name}` : ''}{event.related_player_name ? ` (Assist: ${event.related_player_name})` : ''}{event.detail ? ` · ${event.detail}` : ''}{event.team_id ? ` · ${teamById.get(event.team_id)?.name ?? ''}` : ''}</span></li>)}</ol> : <div className="match-centre-empty"><Activity size={18}/><b>No match events yet</b><span>Verified goals, cards and substitutions will appear here when available.</span></div>}
           </div>}
           {activePanel === 'lineup' && <div className="match-centre-tab-content"><div className="match-centre-empty"><Activity size={18}/><b>Lineups are not available yet</b><span>Starting XI, substitutes and formations will appear here when verified lineup data is connected.</span></div></div>}
