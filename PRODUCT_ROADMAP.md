@@ -212,3 +212,17 @@ These are source-level observations from the current feature branch, not claims 
 - Build output showed the lazy HLS VideoPlayer chunk (about 600 KB minified) was still included in the PWA service-worker precache, causing mobile installs/startup to download player code before any authorised stream was selected.
 - Added a Workbox glob exclusion for VideoPlayer chunks so the lazy player remains on-demand. Extended the Playwright workflow to fail if the generated service worker precaches the HLS player.
 - Verification: Playwright run #47539392955 passed the seven Match Centre viewport/click-through checks and the PWA precache assertion. Latest branch CI/E2E checks are being repeated after the migration-reference cleanup.
+
+
+## Global Leagues & Clubs directory — 2026-12-05
+
+- Replaced the bottom-navigation News destination with **Leagues**; News remains reachable from Home discovery.
+- Added a responsive worldwide competition directory with search, continent filters, league artwork, and a team directory with club crests and graceful image fallbacks.
+- The current production catalogue snapshot contains 265 active competition rows and 2,323 active teams; this is not yet worldwide-complete.
+- Expanded the existing daily API-Football sync job (the existing logos mode) into a staged global catalogue importer. Its first run fetches the provider's complete /leagues catalogue, then imports clubs for up to 9 competitions on that first run and up to 10 competitions per later run. Each league uses its current season, or latest available season when no season is marked current.
+- Imported clubs are matched by provider team ID first, then cautious name/country matching; memberships are appended rather than replacing other league memberships. Provider crests and league badges are stored. Competitions with no available season are marked honestly and skipped rather than inventing clubs.
+- The importer uses the existing 25-request/day application safety budget and existing daily logo-sync cron. It does not add a cron job, paid service, provider subscription, schema migration, or database table. Existing two-hour live sync remains unchanged. The current day's usage was 22/25 at inspection, so do not manually trigger provider requests until the daily budget resets.
+- The first complete provider catalogue import and all club batches are pending deployment and scheduled execution. Do not claim all 1,254 provider-listed competitions or their teams are already in production.
+- API-Football documentation states its /leagues endpoint returns available leagues/cups and their seasons, while /teams requires a league and season; provider coverage currently advertises 1,254 competitions. See https://www.api-football.com/documentation_v3 and https://www.api-football.com/coverage.
+- CI, Edge Function type-check, and seven-viewport directory click-through verification must pass before production deployment. The existing Render test site still uses fix/mobile-responsive, so no visual QA claim for this feature.
+
