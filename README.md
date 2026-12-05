@@ -36,6 +36,14 @@ Free development does not grant permission to retransmit matches. Live video mus
 - This curated starter list is not yet an exhaustive authoritative catalogue of every division worldwide; expand it incrementally without a paid data API.
 - Directory visibility does not imply streaming rights. Playback remains fail-closed until Myanmar-territory rights and an authorised feed are configured.
 
+## Admin dashboard prototype
+
+- Open **Settings → Admin Dashboard** to manage custom competitions, teams and match records.
+- Create, edit and delete operations are available in the browser prototype.
+- Records are stored in that browser's local storage only. They are not shared across devices or visitors and can be cleared with browser data.
+- This is not production admin security. There is no authentication or server-side authorisation yet. Before public launch, replace local storage with a server-side database, authenticated admin roles, audit logging, validation and protected API routes.
+- Adding a match record does not publish it as an authorised broadcast. Broadcast publication remains a separate rights-reviewed workflow.
+
 ## Run locally
 
 ```bash
