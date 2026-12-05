@@ -113,3 +113,31 @@
 .admin-sync-button{min-height:40px;display:flex;align-items:center;justify-content:center;gap:8px;padding:0 13px;background:#c8f169;color:#101710;border:0;border-radius:8px;font-size:10px;font-weight:800}
 .admin-sync-button:disabled{opacity:.6;cursor:wait}
 .admin-sync-card>p{margin:0;color:#c8f169;font-size:10px;line-height:1.6;overflow-wrap:anywhere}
+
+/* Live Scores match centre */
+.live-scores{margin:4px 0 26px}
+.live-scores-heading{display:flex;align-items:flex-end;justify-content:space-between;gap:12px;margin:8px 0 15px}
+.live-scores-heading h2{font:600 20px 'Space Grotesk';margin:6px 0 4px;color:#edf2f5}
+.live-scores-heading p{margin:0;color:#8d9ba8;font-size:10px}
+.live-scores-heading>button,.live-scores-empty>button{display:flex;align-items:center;justify-content:center;gap:7px;padding:9px 12px;background:#c8f169;color:#101710;border:0;border-radius:8px;font-size:10px;font-weight:800;white-space:nowrap}
+.live-scores-heading>button:disabled{opacity:.6;cursor:wait}
+.live-score-list{display:grid;gap:9px}
+.live-score-card{padding:13px 14px;background:#111925;border:1px solid #ffffff12;border-radius:12px}
+.live-score-meta{display:flex;align-items:center;justify-content:space-between;gap:10px;color:#91a0ad;font-size:9px;margin-bottom:12px}
+.live-score-status{color:#aab6c0;font-size:8px;font-weight:700;letter-spacing:.5px;text-align:right}
+.live-score-status.live{color:#ff8b7c}
+.live-score-teams{display:grid;grid-template-columns:minmax(0,1fr) 74px minmax(0,1fr);align-items:center;gap:8px}
+.live-score-team{display:flex;align-items:center;gap:9px;min-width:0}
+.live-score-team.away{justify-content:flex-end;text-align:right}
+.live-score-team b{font-size:11px;line-height:1.35;overflow-wrap:anywhere}
+.live-score-team img,.live-score-crest{width:32px;height:32px;flex-shrink:0;object-fit:contain;border-radius:9px}
+.live-score-crest{display:grid;place-items:center;background:#c8f16918;border:1px solid #c8f16930;color:#c8f169;font:700 9px 'Space Grotesk'}
+.live-score-number{text-align:center;font:700 17px 'Space Grotesk';color:#eaf0f4;white-space:nowrap}
+.live-score-number.live{color:#c8f169}
+.live-scores-empty{min-height:145px;display:flex;align-items:center;justify-content:center;flex-direction:column;gap:9px;padding:23px 17px;background:#111925;border:1px dashed #ffffff20;border-radius:12px;text-align:center;color:#c8f169}
+.live-scores-empty>b{font:600 13px 'Space Grotesk';color:#e8edf2}
+.live-scores-empty>p{max-width:370px;margin:0;color:#8e9ba7;font-size:10px;line-height:1.6}
+.live-scores.compact .live-score-card{padding:12px}
+.live-scores.compact .live-score-team b{font-size:10px}
+.live-scores.compact .live-scores-empty{min-height:120px}
+@media(max-width:480px){.live-scores-heading{align-items:flex-start}.live-score-teams{grid-template-columns:minmax(0,1fr) 56px minmax(0,1fr);gap:5px}.live-score-team{gap:6px}.live-score-team b{font-size:9px}.live-score-team img,.live-score-crest{width:27px;height:27px}.live-score-number{font-size:15px}.live-score-meta{font-size:8px}}
