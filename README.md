@@ -20,6 +20,14 @@ Initial approach:
 
 Free development does not grant permission to retransmit matches. Live video must still use a feed that GoalStream is authorised to distribute in Myanmar. Until an authorised feed is connected, the app should continue to show a safe unavailable/coming-soon state rather than an unlicensed stream.
 
+## League directory
+
+- The app includes a free local starter directory of domestic leagues and continental competitions across Europe, Asia, Africa, North America, South America and Oceania.
+- Users can search by league/country and filter by region.
+- Myanmar football clubs are excluded.
+- This curated starter list is not yet an exhaustive authoritative catalogue of every division worldwide; expand it incrementally without a paid data API.
+- Directory visibility does not imply streaming rights. Playback remains fail-closed until Myanmar-territory rights and an authorised feed are configured.
+
 ## Run locally
 
 ```bash
