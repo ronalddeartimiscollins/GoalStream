@@ -14,7 +14,7 @@ The mobile layout has already passed the seven-viewport smoke workflow, and the 
 | Area | Source-level status | Remaining verification |
 |---|---|---|
 | Home and navigation | Implemented: Home, Watch, Schedule, News, Profile; League Directory is reachable from Home | Check all navigation transitions and browser history/accessibility in E2E |
-| Live Scores | Supabase-backed match, team, competition and event queries; refresh button and 60-second polling | Verify real provider ingestion, freshness, timezone boundaries, stale/error handling and query permissions |
+| Live Scores | Supabase-backed match, team, competition and event queries; refresh button and 60-second polling. Refresh requests now abort an older in-flight request, and component unmount aborts the active request. | Verify real provider ingestion, freshness, timezone boundaries, stale/error handling and query permissions |
 | Match Centre | Overview and match-event timeline use stored data | Line Up, H2H, Prediction and Stats are explicit unavailable placeholders; connect verified data sources before presenting them as complete |
 | Watch / HLS | Rights-filtered event parsing and HLS/native player are implemented | Worker currently returns an empty schedule and 404 for playback; authorised rights-reviewed backend is a release blocker |
 | Schedule | Reuses Live Scores with date and status filters | Test date edges, Myanmar Time display, refresh and long-running polling |
@@ -30,12 +30,13 @@ The mobile layout has already passed the seven-viewport smoke workflow, and the 
 
 1. **Authorised streaming backend is absent.** The Worker deliberately returns `{ events: [] }` for `GET /api/streams` and 404 for playback. This is a safe fail-closed state, not a defect to bypass. Implement only after written Myanmar-territory broadcast rights and a trusted playback provider are available.
 2. **Payment provider is not connected.** The Premium Edge Function reports `paymentProviderConnected: false`. Do not activate paid subscriptions or describe dashboard revenue as collected revenue until provider checkout, signed webhook verification, idempotency and reconciliation exist.
+
 3. **Match Centre data panels are unfinished.** Line Up, H2H, Prediction and Stats currently render explicit unavailable/coming-soon messages. Do not populate them with guessed data.
 4. **Admin writes are not atomic.** `src/adminStore.ts` performs upserts across multiple tables and then per-row deletes. A mid-operation failure can leave a partially applied change. The next architectural improvement should be a trusted transactional server-side operation (for example, a reviewed database RPC) with audit logging and tests; do not improvise a schema migration against production.
 
 ### P2 — reliability and quality work
 
-5. **Live-score freshness is not proven end-to-end.** The UI polls the database every 60 seconds, but that alone does not ensure the upstream football provider is syncing at an appropriate cadence. Verify scheduler history, quota, provider timestamps and alerting.
+5. **Live-score freshness is not proven end-to-end.** The UI polls the database every 60 seconds, but that alone does not ensure the upstream football provider is syncing at an appropriate cadence. The repository contains the sync Edge Function but no tracked cron/scheduler configuration or automated test files. Verify the actual scheduler history, quota, provider timestamps and alerting through the connected Supabase project before claiming freshness.
 6. **News depends on a third-party browser endpoint.** Parsing and URL validation are present, but provider uptime, CORS and response changes remain external dependencies.
 7. **Authentication needs scenario testing.** The source has session retrieval, auth-state subscription and role lookup, but no automated tests currently exercise refresh, expiry, sign-out, or unauthorized role transitions.
 8. **Automated test coverage is limited.** CI currently performs dependency installation, TypeScript checking and a Vite production build. There are no dedicated unit/integration/E2E scripts in `package.json`.
@@ -66,3 +67,24 @@ The mobile layout has already passed the seven-viewport smoke workflow, and the 
 - Work only on `feat/product-feature-audit` until changes are reviewed.
 - Do not merge PRs, deploy Cloudflare production, change production Supabase data/settings, alter DNS, or incur paid costs without separate explicit approval.
 - Preserve fail-closed streaming and never fabricate scores, lineups, predictions, payments or rights approvals.
+
+
+## Live Scores & Match Centre focused audit — 2026-12-05
+
+### Source-level findings
+
+- The Live Scores screen queries matches in a rolling window (seven days back and 30 days ahead), then resolves team and competition names and fetches events for the returned match IDs.
+- The client refreshes the database every 60 seconds; the upstream sync function is separate. Polling is not evidence that provider sync is running.
+- The sync Edge Function requests API-Football fixtures with `timezone=Asia/Yangon` for both live and date modes, and persists the provider's ISO kickoff timestamp. The UI formats kickoff and date grouping in `Asia/Yangon`.
+- Match-event timeline sorting previously treated missing minutes as minute zero and ignored added time. It now places unknown-minute events last and sorts known events by minute and added time.
+- Manual refresh and interval refresh could overlap; an older request could complete after a newer request and overwrite fresher state. Live Scores now aborts the previous request before starting a new one, passes the abort signal to Supabase queries, and aborts the active request on component unmount.
+- Invalid kickoff timestamps now display `Kick-off TBC` rather than risking an invalid-date formatting exception; invalid timestamps do not match date filters.
+- Match Centre Line Up, H2H, Prediction and Stats remain intentionally unavailable until verified data sources are connected.
+- Watch Now remains an availability notice because the Worker currently has no authorised event feed; do not bypass this fail-closed behavior.
+- The repository currently has no automated unit/integration test files or tracked scheduler/cron configuration. Verify actual sync schedule and provider quota in Supabase before making a freshness claim.
+
+### Change and verification
+
+- Updated `src/LiveScores.tsx` with request cancellation, stale-response protection, safe Myanmar-time formatting for invalid timestamps, and correct added-time ordering for match events.
+- TypeScript and production build verification for this change: GitHub Actions run #58 is pending at the time of this update.
+- No provider API calls, production database changes, or stream access were performed.
