@@ -21,8 +21,9 @@ const LEAGUE_LOGO_IDS: Record<string, number> = {
  'comp-019':98,'comp-020':292,'comp-021':169,'comp-025':188,'comp-026':262,'comp-027':253,
  'comp-028':255,'comp-030':71,'comp-031':72,'comp-032':128,'comp-033':239,'comp-034':265,
  'comp-035':281,'comp-036':288,'comp-037':233,'comp-038':200,'comp-039':202,'comp-040':186,
- 'comp-043':2,'comp-044':3,'comp-045':848,'comp-047':12,'comp-048':16,'comp-049':11,'comp-050':13
+ 'comp-043':2,'comp-044':3,'comp-045':848,'comp-047':12,'comp-048':16,'comp-049':13,'comp-050':11
 }
+const TEAM_COMPETITION_ALIASES: Record<string,string[]> = { 'comp-047': ['api-football-league-12'] }
 const COUNTRY_FLAGS: Record<string,string> = {
   England:'🏴',Scotland:'🏴',Wales:'🏴',Spain:'🇪🇸',Italy:'🇮🇹',Germany:'🇩🇪',France:'🇫🇷',
   Netherlands:'🇳🇱',Portugal:'🇵🇹',Belgium:'🇧🇪',Türkiye:'🇹🇷',Turkey:'🇹🇷',Russia:'🇷🇺',
@@ -94,7 +95,8 @@ async function fetchAllCompetitions(): Promise<DirectoryCompetition[]> {
   }
   const merged = new Map<string,DirectoryCompetition>()
   listCompetitions({region:'All'}).forEach(item=>merged.set(item.id,item as DirectoryCompetition))
-  rows.forEach(row=>merged.set(row.id,toCompetition(row)))
+  const duplicateProviderIds = new Set(Object.values(TEAM_COMPETITION_ALIASES).flat())
+  rows.filter(row=>!duplicateProviderIds.has(row.id)).forEach(row=>merged.set(row.id,toCompetition(row)))
   return [...merged.values()].sort((a,b)=>a.name.localeCompare(b.name))
 }
 
@@ -153,7 +155,7 @@ function TeamDirectory({competition,onBack}:{competition:DirectoryCompetition;on
       for(let from=0;;from+=1000){
         const {data,error}=await supabase.from('teams')
           .select('id,name,country,competition_ids,crest_url')
-          .eq('is_active',true).contains('competition_ids',[competition.id])
+          .eq('is_active',true).overlaps('competition_ids',[competition.id,...(TEAM_COMPETITION_ALIASES[competition.id]??[])])
           .order('name').order('id').range(from,from+999)
         if(error)throw error
         const batch=(data??[]) as TeamRow[]
