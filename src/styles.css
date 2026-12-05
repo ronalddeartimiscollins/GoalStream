@@ -788,3 +788,58 @@
  .match-centre-score>span{font-size:16px}
  .match-centre-tabs button{font-size:10px}
 }
+
+
+/* GoalStream typography system: improve readability across every screen without changing colours or component placement */
+:root{font-size:16px}
+body{font-size:14px}
+.main-content{font-size:14px}
+.main-content p,.detail-view p,.match-detail-page p{font-size:14px;line-height:1.6}
+.main-content input,.main-content select,.main-content textarea,.admin-form input,.admin-form select,.admin-form textarea{font-size:14px}
+.welcome-row p,.page-title p{font-size:14px}
+.eyebrow,.api-status,.match-meta,.meta-country,.live-label,.time-label,.ft-label,.match-footer,.text-link,.filter-row button,.league-results-heading,.league-results-heading span,.league-card-copy span,.league-card>small,.team-card span,.admin-warning span,.admin-form label,.admin-cancel,.admin-tabs button,.admin-tabs button span,.settings-list>div span,.footer-note,.notice-banner,.back-link,.match-detail-back,.match-date-rail button,.match-filter-rail button,.live-score-status,.live-score-date,.live-score-card-bottom,.match-centre-prompt,.match-centre-info span,.prediction-coming-soon>span,.match-centre-events-preview span,.match-event-timeline time,.match-centre-empty span,.match-watch-notice{font-size:11px}
+.section-heading h2{font-size:22px}
+.live-strip b,.profile-card b,.api-notice b,.rights-card b,.broadcast-event-copy b,.league-card-copy b,.team-card b,.admin-warning b{font-size:14px}
+.live-strip span,.api-notice span,.profile-card span,.settings-list>div,.empty-state p,.rights-card p,.broadcast-empty>p,.broadcast-event-copy small,.league-summary span,.league-rights-note,.team-empty>p,.admin-warning span{font-size:12px}
+.match-card .team-side,.live-score-team b{font-size:14px}
+.match-card .score{font-size:22px}
+.competition-card b,.news-card h3,.match-detail-summary>span,.match-centre-info b,.match-centre-events-preview b,.match-event-timeline li,.match-centre-empty b{font-size:13px}
+.competition-card small,.news-card small,.empty-state strong,.detail-teams strong,.detail-status,.detail-tabs span,.match-centre-tabs button,.match-centre-side b,.match-watch-button,.match-detail-heading p{font-size:14px}
+.detail-score{font-size:24px}
+.detail-score small{font-size:12px}
+.match-centre-score{font-size:22px}
+.match-centre-score>span{font-size:17px}
+.match-centre-status{font-size:11px}
+.match-centre-tabs button{font-size:14px;padding-top:13px;padding-bottom:13px}
+.match-centre-info span{font-size:10px}
+.match-centre-info b{font-size:13px}
+.match-centre-events-preview b{font-size:14px}
+.match-centre-events-preview span,.match-centre-empty span{font-size:12px}
+.match-centre-empty b{font-size:14px}
+.live-score-number{font-size:22px}
+.live-score-number em{font-size:16px}
+.bottom-nav small{font-size:11px}
+.admin-stats span,.admin-form label,.admin-tabs button,.admin-tabs button span{font-size:12px}
+.admin-form-heading h2,.admin-records-title h2{font-size:18px}
+.admin-advanced-panel>summary b{font-size:15px}
+.admin-advanced-panel>summary small{font-size:12px}
+@media(max-width:600px){
+ .main-content p,.detail-view p,.match-detail-page p{font-size:13px}
+ .match-card .team-side,.live-score-team b{font-size:12px}
+ .match-card .score{font-size:20px}
+ .match-centre-score{font-size:20px}
+ .match-centre-score>span{font-size:16px}
+ .match-centre-tabs{gap:18px}
+ .match-centre-tabs button{font-size:13px}
+ .match-centre-side b{font-size:12px}
+ .match-centre-info b{font-size:12px}
+ .match-centre-events-preview b,.match-centre-empty b{font-size:13px}
+ .match-centre-events-preview span,.match-centre-empty span{font-size:11px}
+ .live-score-number{font-size:20px}
+ .bottom-nav small{font-size:10px}
+}
+@media(max-width:380px){
+ .match-centre-score{font-size:19px}
+ .match-centre-tabs button{font-size:12px}
+ .match-centre-side b{font-size:11px}
+}
