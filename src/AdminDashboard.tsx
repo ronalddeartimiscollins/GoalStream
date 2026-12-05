@@ -2,12 +2,12 @@ import { useEffect, useMemo, useState, type FormEvent } from 'react'
 import { ArrowLeft, Trash2, Pencil, ShieldAlert, Save, Database, Trophy, Users, CalendarDays } from 'lucide-react'
 import { competitions as seedCompetitions, type Competition } from './data/competitions'
 import type { FootballMatch, FootballTeam } from './footballData'
-import { makeId, readAdminData, writeAdminData, type AdminData } from './adminStore'
+import { makeId, loadAdminData, writeAdminData, type AdminData } from './adminStore'
 type Section='competitions'|'teams'|'matches'
 const fresh=():AdminData=>({competitions:[],teams:[],matches:[]})
 export function AdminDashboard({onBack}:{onBack:()=>void}){
  const [data,setData]=useState<AdminData>(fresh),[section,setSection]=useState<Section>('competitions'),[editing,setEditing]=useState<string|null>(null),[message,setMessage]=useState(''),[loading,setLoading]=useState(true)
- useEffect(()=>{let active=true;readAdminData().then(value=>{if(active)setData(value)}).catch(error=>{if(active)setMessage(error instanceof Error?error.message:'Could not load records from the database.')}).finally(()=>{if(active)setLoading(false)});return()=>{active=false}},[])
+ useEffect(()=>{let active=true;loadAdminData().then(value=>{if(active)setData(value)}).catch(error=>{if(active)setMessage(error instanceof Error?error.message:'Could not load records from the database.')}).finally(()=>{if(active)setLoading(false)});return()=>{active=false}},[])
  const [comp,setComp]=useState<{name:string;country:string;region:Competition['region'];tier:string;flag:string;kind:Competition['kind']}>({name:'',country:'',region:'Europe',tier:'Top division',flag:'🌍',kind:'domestic'})
  const [team,setTeam]=useState({name:'',country:'',competitionId:'',crestUrl:''})
  const [match,setMatch]=useState({competitionId:'',homeTeamId:'',awayTeamId:'',kickoffAt:'',status:'scheduled' as FootballMatch['status']})
