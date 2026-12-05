@@ -136,7 +136,7 @@ try {
       }
       const overviewSelected = await page.getByRole('tab', { name: 'Overview' }).getAttribute('aria-selected')
       if (overviewSelected !== 'true') failures.push('[' + viewport.name + '] Match Centre did not reset to Overview')
-      await page.getByText('No match events yet').waitFor()
+      await page.getByText('No match events recorded').waitFor()
 
       const finalOverflow = await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth)
       if (finalOverflow) failures.push('[' + viewport.name + '] horizontal overflow after switching matches')
