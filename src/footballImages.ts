@@ -12,7 +12,8 @@ export function footballImageSrc(value?: string | null): string | undefined {
     const url = new URL(value)
     if (url.protocol !== 'https:') return undefined
     if (!IMAGE_HOSTS.has(url.hostname)) return value
-    return `/football-image?url=${encodeURIComponent(url.toString())}`
+    // Version the same-origin URL so mobile browsers discard cached failures.
+    return `/football-image?v=3&url=${encodeURIComponent(url.toString())}`
   } catch {
     return undefined
   }
