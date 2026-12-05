@@ -5,6 +5,7 @@ import type { FootballTeam } from './footballData'
 import { supabase } from './supabase'
 import type { FootballRegion } from './data/competitions'
 import type { Competition } from './data/competitions'
+import { competitions } from './data/competitions'
 
 const ESPN_LEAGUE_SLUGS: Record<string,string> = {
  'comp-001':'eng.1','comp-002':'eng.2','comp-003':'esp.1','comp-004':'esp.2',
@@ -51,6 +52,23 @@ export function LeagueDirectory(){
    if(cancelled)return
    const next:Record<string,string>={}
    results.forEach(item=>{if(item)next[item[0]]=item[1]})
+   // Discover additional ESPN soccer competitions and use their published league marks.
+   try{
+    const directoryResponse=await fetch('https://site.api.espn.com/apis/site/v2/sports/soccer')
+    if(directoryResponse.ok){
+     const directory=await directoryResponse.json()
+     const discovered=directory?.leagues??directory?.sports?.[0]?.leagues??[]
+     const normalize=(value:string)=>value.toLocaleLowerCase().normalize('NFD').replace(/[\\u0300-\\u036f]/g,'').replace(/[^a-z0-9]/g,'')
+     for(const competition of competitions){
+      if(next[competition.id])continue
+      const match=discovered.find((entry:{name?:string;displayName?:string;shortName?:string;abbreviation?:string;logos?:Array<{href?:string}>})=>
+       [entry.name,entry.displayName,entry.shortName,entry.abbreviation].filter(Boolean).some(value=>normalize(value!)===normalize(competition.name))
+      )
+      const logo=match?.logos?.find((item:{href?:string})=>typeof item.href==='string'&&item.href.startsWith('https://a.espncdn.com/'))
+      if(logo?.href)next[competition.id]=logo.href
+     }
+    }
+   }catch{/* Keep verified direct league marks and visual fallbacks if discovery is unavailable. */}
    setLeagueLogos(next)
   }
   void loadLeagueLogos()
