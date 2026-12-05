@@ -81,7 +81,7 @@ export function LiveScores({ compact = false, selectedMatchId = null, onMatchSel
       const to = new Date(now + 30 * 86400000).toISOString()
       const { data: matchData, error: matchError } = await supabase.from('matches')
         .select('id,kickoff_at,status,home_score,away_score,elapsed_minute,competition_id,home_team_id,away_team_id')
-        .gte('kickoff_at', from).lte('kickoff_at', to).order('kickoff_at', { ascending: true }).limit(150).abortSignal(controller.signal)
+        .gte('kickoff_at', from).lte('kickoff_at', to).order('kickoff_at', { ascending: true }).limit(500).abortSignal(controller.signal)
       if (matchError) throw matchError
       const rows = (matchData ?? []) as MatchRow[]
       const teamIds = [...new Set(rows.flatMap(row => [row.home_team_id, row.away_team_id]))]
