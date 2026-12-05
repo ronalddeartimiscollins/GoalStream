@@ -67,9 +67,30 @@ export function LiveScores({ compact = false, selectedMatchId = null, onMatchSel
   const [filter, setFilter] = useState<MatchFilter>('all')
   const [selectedDate, setSelectedDate] = useState<string | null>(null)
   const activeLoad = useRef<AbortController | null>(null)
+  const activeEventLoad = useRef<AbortController | null>(null)
 
   useEffect(() => {
     setActivePanel('overview')
+    activeEventLoad.current?.abort()
+    setEvents([])
+    if (!selectedMatchId || !supabase) return
+    const controller = new AbortController()
+    activeEventLoad.current = controller
+    void supabase.from('match_events')
+      .select('id,match_id,event_type,minute,added_time,team_id,player_name,related_player_name,detail')
+      .eq('match_id', selectedMatchId)
+      .abortSignal(controller.signal)
+      .then(({ data, error }) => {
+        if (controller.signal.aborted || activeEventLoad.current !== controller) return
+        setEvents(error ? [] : (data ?? []) as MatchEventRow[])
+      })
+      .catch(() => {
+        if (!controller.signal.aborted && activeEventLoad.current === controller) setEvents([])
+      })
+    return () => {
+      controller.abort()
+      if (activeEventLoad.current === controller) activeEventLoad.current = null
+    }
   }, [selectedMatchId])
 
   const load = useCallback(async (manual = false) => {
@@ -82,11 +103,18 @@ export function LiveScores({ compact = false, selectedMatchId = null, onMatchSel
       const now = Date.now()
       const from = new Date(now - 2 * 86400000).toISOString()
       const to = new Date(now + 7 * 86400000).toISOString()
-      const { data: matchData, error: matchError } = await supabase.from('matches')
-        .select('id,kickoff_at,status,home_score,away_score,elapsed_minute,competition_id,home_team_id,away_team_id')
-        .gte('kickoff_at', from).lte('kickoff_at', to).order('kickoff_at', { ascending: true }).limit(1000).abortSignal(controller.signal)
-      if (matchError) throw matchError
-      const rows = (matchData ?? []) as MatchRow[]
+      const rows: MatchRow[] = []
+      const pageSize = 1000
+      for (let page = 0; ; page++) {
+        const { data: matchData, error: matchError } = await supabase.from('matches')
+          .select('id,kickoff_at,status,home_score,away_score,elapsed_minute,competition_id,home_team_id,away_team_id')
+          .gte('kickoff_at', from).lte('kickoff_at', to).order('kickoff_at', { ascending: true })
+          .range(page * pageSize, (page + 1) * pageSize - 1).abortSignal(controller.signal)
+        if (matchError) throw matchError
+        const pageRows = (matchData ?? []) as MatchRow[]
+        rows.push(...pageRows)
+        if (pageRows.length < pageSize) break
+      }
       const teamIds = [...new Set(rows.flatMap(row => [row.home_team_id, row.away_team_id]))]
       const competitionIds = [...new Set(rows.map(row => row.competition_id))]
       const [teamResult, competitionResult] = await Promise.all([
@@ -95,16 +123,9 @@ export function LiveScores({ compact = false, selectedMatchId = null, onMatchSel
       ])
       if (teamResult.error) throw teamResult.error
       if (competitionResult.error) throw competitionResult.error
-      const eventResult = rows.length
-        ? await supabase.from('match_events')
-            .select('id,match_id,event_type,minute,added_time,team_id,player_name,related_player_name,detail')
-            .in('match_id', rows.map(row => row.id)).abortSignal(controller.signal)
-        : { data: [], error: null }
-      if (eventResult.error) throw eventResult.error
       setMatches(rows)
       setTeams((teamResult.data ?? []) as TeamRow[])
       setCompetitions((competitionResult.data ?? []) as CompetitionRow[])
-      setEvents((eventResult.data ?? []) as MatchEventRow[])
       setError('')
     } catch (cause) {
       if (controller.signal.aborted) return
