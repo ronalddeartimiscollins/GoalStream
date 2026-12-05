@@ -161,3 +161,10 @@ The mobile layout has already passed the seven-viewport smoke workflow, and the 
 ## Important product task — Premium Match Centre click-through
 
 The Match Centre is a core product priority. The feature branch already contains a styled score hero, team crests, status, tabs, match information cards, event timeline and responsive CSS. Remaining work is to polish the tap-from-match-card journey and visual hierarchy, verify selected-match correctness through refresh/back navigation, improve event timeline presentation using verified stored events, and test all loading/empty/error/status states. Validate touch navigation and overflow at small phones, standard phones, tablet and landscape sizes. The Line Up, H2H, Prediction and Stats panels must remain clearly unavailable until verified sources are integrated; do not invent content. Add click-through regression tests and complete Render test-site visual QA only after its branch is explicitly switched. This is high priority and remains on the feature branch; no production deploy or merge without approval.
+
+### Match Centre interaction polish — 2026-12-05
+
+- Match-card actions now expose an accessible label naming the selected home and away teams and match status.
+- Selected-match score uses a polite live region so refreshed scores can be announced by assistive technologies.
+- Added keyboard focus visibility for match cards, tabs and Back navigation, plus touch and reduced-motion refinements.
+- This is incremental accessibility/interaction polish, not completion of the premium Match Centre task. Correct-match click-through, event rendering, small-screen regression and Render visual QA still require explicit verification. No production deploy or database changes.
