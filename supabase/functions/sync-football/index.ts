@@ -196,7 +196,9 @@ Deno.serve(async (req: Request) => {
           const existingSeason = Number(existingStatus.match(/:(\d{4})$/)?.[1] ?? 0);
           const alreadySynced = season > 0 && existingSeason === season && existingStatus.includes(":complete:");
           const noSeasonAlreadyHandled = season === 0 && existingStatus.endsWith(":complete:no-season");
-          const preservedStatus = alreadySynced || noSeasonAlreadyHandled ? existingStatus : "api-football-directory:pending:" + season;
+          const preservedStatus = season === 0
+            ? noSeasonAlreadyHandled ? existingStatus : "api-football-directory:complete:no-season"
+            : alreadySynced ? existingStatus : "api-football-directory:pending:" + season;
           const kind = country !== "World" && country ? "domestic" : /world cup|fifa/i.test(String(league.name)) ? "international" : "continental";
           const logo = league.logo || "https://media.api-sports.io/football/leagues/" + providerId + ".png";
           catalogueRows.push({
