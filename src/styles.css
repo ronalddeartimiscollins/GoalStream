@@ -1378,7 +1378,3 @@ body{
 }
 .bottom-nav button{pointer-events:auto!important}
 
-@media(max-width:360px){
-  .app-shell{pointer-events:none}
-  .app-shell>*{pointer-events:auto}
-}
