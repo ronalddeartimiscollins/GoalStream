@@ -151,10 +151,7 @@ export function LeagueDirectory() {
       setGlobalTeamsError('')
       return
     }
-    const pattern=`%${term.replace(/[\\%_]/g,'\\  useEffect(()=>{
-    let cancelled=false
-    if(region==='All'){
-')}%`
+    const pattern = '%' + term.replace(/[\\%_]/g, '\\$&') + '%'
     setGlobalTeamsLoading(true)
     setGlobalTeamsError('')
     async function searchEveryTeam(){
