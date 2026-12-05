@@ -26,8 +26,9 @@ Scope: React/Vite source, responsive CSS, Supabase schema and Edge Functions.
 
 ### Build and quality gates
 - `npm run build` performs TypeScript checking and Vite production bundling.
-- The repository currently has no dedicated test or lint scripts and no GitHub Actions workflow was found.
-- GitHub reported a successful Vercel status check for the earlier responsive CSS commit. No dedicated automated test suite or device-level visual test has been run in this audit.
+- Added `.github/workflows/ci.yml` to run the TypeScript/production build on Node.js 22 for pull requests and pushes.
+- The repository has no dedicated unit-test or lint scripts, and no `package-lock.json` is currently tracked, so CI uses `npm install` rather than a reproducible `npm ci` install.
+- GitHub reported a successful Vercel status check for the earlier responsive CSS commit. The new CI workflow has not yet completed, and no device-level visual test has been run in this audit.
 
 ## Recommended next steps
 
