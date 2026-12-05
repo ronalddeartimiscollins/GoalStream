@@ -37,6 +37,7 @@ export function LiveScores({ compact = false }: { compact?: boolean }) {
   const [loading, setLoading] = useState(true)
   const [refreshing, setRefreshing] = useState(false)
   const [error, setError] = useState('')
+  const [expandedMatchId, setExpandedMatchId] = useState<string | null>(null)
 
   const load = useCallback(async (manual = false) => {
     if (!supabase) { setError('GoalStream database is not configured.'); setLoading(false); return }
@@ -115,17 +116,47 @@ export function LiveScores({ compact = false }: { compact?: boolean }) {
             <div className={match.status === 'live' ? 'live-score-number live' : 'live-score-number'}>{hasScore ? `${match.home_score} – ${match.away_score}` : 'vs'}</div>
             <div className="live-score-team away">{away?.crest_url ? <img src={away.crest_url} alt="" loading="lazy"/> : <span className="live-score-crest">{initials(away?.name ?? 'Away')}</span>}<b>{away?.name ?? 'Away team'}</b></div>
           </div>
-          {(eventsByMatch.get(match.id)?.length ?? 0) > 0 && <details className="live-score-events">
-            <summary>Match events ({eventsByMatch.get(match.id)?.length})</summary>
-            <ol>{eventsByMatch.get(match.id)?.map(event => {
-              const eventTeam = event.team_id ? teamById.get(event.team_id)?.name : null
-              const eventTime = event.minute == null ? '' : `${event.minute}${event.added_time ? `+${event.added_time}` : ''}'`
-              return <li key={event.id}>
-                <time>{eventTime}</time>
-                <span><b>{event.event_type}</b>{event.detail ? ` · ${event.detail}` : ''}{event.player_name ? ` — ${event.player_name}` : ''}{event.related_player_name ? ` (Assist: ${event.related_player_name})` : ''}{eventTeam ? ` · ${eventTeam}` : ''}</span>
-              </li>
-            })}</ol>
-          </details>}
+          <button
+            type="button"
+            className="match-details-toggle"
+            aria-expanded={expandedMatchId === match.id}
+            onClick={() => setExpandedMatchId(current => current === match.id ? null : match.id)}
+          >
+            {expandedMatchId === match.id ? 'Hide match details' : 'View match details'}
+            <span>{expandedMatchId === match.id ? '−' : '+'}</span>
+          </button>
+          {expandedMatchId === match.id && <section className="match-detail-panel" aria-label={`Match details: ${home?.name ?? 'Home'} vs ${away?.name ?? 'Away'}`}>
+            <div className="match-detail-heading">
+              <span className="prediction-kicker">MATCH CENTRE</span>
+              <h3>Match Details & Predictions</h3>
+            </div>
+            {(eventsByMatch.get(match.id)?.length ?? 0) > 0 && <details className="live-score-events" open>
+              <summary>Match events ({eventsByMatch.get(match.id)?.length})</summary>
+              <ol>{eventsByMatch.get(match.id)?.map(event => {
+                const eventTeam = event.team_id ? teamById.get(event.team_id)?.name : null
+                const eventTime = event.minute == null ? '' : `${event.minute}${event.added_time ? `+${event.added_time}` : ''}'`
+                return <li key={event.id}>
+                  <time>{eventTime}</time>
+                  <span><b>{event.event_type}</b>{event.detail ? ` · ${event.detail}` : ''}{event.player_name ? ` — ${event.player_name}` : ''}{event.related_player_name ? ` (Assist: ${event.related_player_name})` : ''}{eventTeam ? ` · ${eventTeam}` : ''}</span>
+                </li>
+              })}</ol>
+            </details>}
+            <div className="prediction-section">
+              <div className="prediction-section-title"><b>Match Winner (1X2)</b><span>Probability</span></div>
+              <div className="prediction-outcomes three">
+                <div><small>HOME</small><b>—</b><span>{home?.name ?? 'Home'}</span></div>
+                <div><small>DRAW</small><b>—</b><span>Draw</span></div>
+                <div><small>AWAY</small><b>—</b><span>{away?.name ?? 'Away'}</span></div>
+              </div>
+            </div>
+            <div className="prediction-grid">
+              <div className="prediction-section"><div className="prediction-section-title"><b>Over / Under Goals</b></div><div className="prediction-pair"><span>Over 2.5 <b>—</b></span><span>Under 2.5 <b>—</b></span></div></div>
+              <div className="prediction-section"><div className="prediction-section-title"><b>Both Teams to Score</b></div><div className="prediction-pair"><span>Yes <b>—</b></span><span>No <b>—</b></span></div></div>
+              <div className="prediction-section"><div className="prediction-section-title"><b>Double Chance</b></div><div className="prediction-pair"><span>1X <b>—</b></span><span>12 <b>—</b></span><span>X2 <b>—</b></span></div></div>
+              <div className="prediction-section"><div className="prediction-section-title"><b>Correct Score</b></div><div className="correct-score-placeholder">— : —</div></div>
+            </div>
+            <p className="prediction-unavailable">Prediction estimates are not available yet. GoalStream will only show percentages when a verified prediction model or data provider is connected.</p>
+          </section>}
         </article>
       })}</div>}
   </section>
