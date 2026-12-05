@@ -78,6 +78,10 @@ These are source-level observations from the current feature branch, not claims 
 6. **Database migrations:** the existing audit report records eight live Supabase schema migrations not yet represented in the repository. Recover their exact definitions and ordering; do not recreate them from guesses.
 7. **RLS:** the existing audit records policy performance and overlap warnings that require a fresh, evidence-based review.
 
+8. **Match Centre:** the Overview panel uses stored match events, but Line Up, H2H, Prediction, and Stats are explicit “not available yet” placeholders. These should be treated as unfinished features, not working data panels.
+9. **Match-to-watch action:** the Match Centre “Watch Now” control currently toggles an informational notice rather than navigating to an available broadcast. It should be connected to the authorised Watch flow when a matching rights-approved event exists; otherwise it should clearly explain availability.
+10. **Schedule refresh:** Live Scores polls the database every 60 seconds and provides a manual refresh on the full schedule page. Verify request overlap, stale-data handling, and date/time filtering during feature tests.
+
 ## Current verification baseline
 
 - Automated mobile layout smoke checks passed for seven viewports: 320x740, 360x800, 375x812, 390x844, 430x932, 768x1024, and 844x390.
