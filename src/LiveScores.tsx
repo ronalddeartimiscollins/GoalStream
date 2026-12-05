@@ -80,11 +80,11 @@ export function LiveScores({ compact = false, selectedMatchId = null, onMatchSel
     if (manual) setRefreshing(true)
     try {
       const now = Date.now()
-      const from = new Date(now - 7 * 86400000).toISOString()
-      const to = new Date(now + 30 * 86400000).toISOString()
+      const from = new Date(now - 2 * 86400000).toISOString()
+      const to = new Date(now + 7 * 86400000).toISOString()
       const { data: matchData, error: matchError } = await supabase.from('matches')
         .select('id,kickoff_at,status,home_score,away_score,elapsed_minute,competition_id,home_team_id,away_team_id')
-        .gte('kickoff_at', from).lte('kickoff_at', to).order('kickoff_at', { ascending: true }).limit(500).abortSignal(controller.signal)
+        .gte('kickoff_at', from).lte('kickoff_at', to).order('kickoff_at', { ascending: true }).limit(1000).abortSignal(controller.signal)
       if (matchError) throw matchError
       const rows = (matchData ?? []) as MatchRow[]
       const teamIds = [...new Set(rows.flatMap(row => [row.home_team_id, row.away_team_id]))]
@@ -165,7 +165,7 @@ export function LiveScores({ compact = false, selectedMatchId = null, onMatchSel
   }, [filtered, competitionById])
   const visibleGroups = compact ? groups.map(([name, rows]) => [name, rows.slice(0, 5)] as [string, MatchRow[]]).filter(([, rows]) => rows.length) : groups
   const liveCount = matches.filter(match => match.status === 'live').length
-  const dateOptions = [-1, 0, 1, 2, 3, 4].map(offset => ({ key: dateOffsetKey(offset), label: dateLabel(offset) }))
+  const dateOptions = [-2, -1, 0, 1, 2, 3, 4, 5, 6, 7].map(offset => ({ key: dateOffsetKey(offset), label: dateLabel(offset) }))
 
   const selectedMatch = selectedMatchId ? matches.find(match => match.id === selectedMatchId) : null
   const selectedHome = selectedMatch ? teamById.get(selectedMatch.home_team_id) : undefined
