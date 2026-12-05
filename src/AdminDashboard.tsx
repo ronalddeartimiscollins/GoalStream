@@ -2,7 +2,8 @@ import { useEffect, useMemo, useState, type FormEvent } from 'react'
 import { ArrowLeft, Trash2, Pencil, ShieldAlert, Save, Database, Trophy, Users, CalendarDays, RefreshCw } from 'lucide-react'
 import { competitions as seedCompetitions, type Competition } from './data/competitions'
 import type { FootballMatch, FootballTeam } from './footballData'
-import { makeId, loadAdminData, writeAdminData, type AdminData } from './adminStore'\nimport { supabase } from './supabase'
+import { makeId, loadAdminData, writeAdminData, type AdminData } from './adminStore'
+import { supabase } from './supabase'
 type Section='competitions'|'teams'|'matches'
 const toLocalDateTimeInput=(value:string)=>{const d=new Date(value);const pad=(n:number)=>String(n).padStart(2,'0');return `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`}
 const fresh=():AdminData=>({competitions:[],teams:[],matches:[]})
@@ -28,7 +29,8 @@ export function AdminDashboard({onBack}:{onBack:()=>void}){
  return <section className="admin-dashboard">
  <button className="back-link" onClick={onBack}><ArrowLeft size={15}/> Back to Settings</button>
  <div className="page-title"><span className="eyebrow">GOALSTREAM CONTROL ROOM</span><h1>Admin dashboard</h1><p>Manage your football catalogue.</p></div>
- <div className="admin-warning"><ShieldAlert size={18}/><div><b>Database connected</b><span>Records are now stored in the shared GoalStream database. Only authorised admins can change them.</span></div></div>\n <div className="admin-sync-card"><div><b>Live score data</b><span>Fetch current live fixtures from API-Football. Only administrators can run a sync.</span></div><button type="button" className="admin-sync-button" onClick={syncLiveScores} disabled={syncing}><RefreshCw size={14} className={syncing?'spin':''}/>{syncing?'Syncing…':'Sync live scores'}</button>{syncMessage&&<p role="status">{syncMessage}</p>}</div>
+ <div className="admin-warning"><ShieldAlert size={18}/><div><b>Database connected</b><span>Records are now stored in the shared GoalStream database. Only authorised admins can change them.</span></div></div>
+ <div className="admin-sync-card"><div><b>Live score data</b><span>Fetch current live fixtures from API-Football. Only administrators can run a sync.</span></div><button type="button" className="admin-sync-button" onClick={syncLiveScores} disabled={syncing}><RefreshCw size={14} className={syncing?'spin':''}/>{syncing?'Syncing…':'Sync live scores'}</button>{syncMessage&&<p role="status">{syncMessage}</p>}</div>
  <div className="admin-stats"><div><Trophy/><b>{allComps.length}</b><span>Leagues</span></div><div><Users/><b>{allTeams.length}</b><span>Teams</span></div><div><CalendarDays/><b>{data.matches.length}</b><span>Matches</span></div></div>
  <div className="admin-tabs">{nav.map(({id,label,Icon,count})=><button key={id} className={section===id?'selected':''} onClick={()=>{setSection(id);reset();setMessage('')}}><Icon size={15}/>{label}<span>{count}</span></button>)}</div>
  <form className="admin-form" onSubmit={submit}>
