@@ -710,3 +710,15 @@
  .match-centre-score{font-size:21px}
  .match-watch-button{min-width:90px;padding:8px 7px}
 }
+
+
+/* Dedicated Match Centre page */
+.match-detail-page{max-width:920px;margin:0 auto;padding-top:12px}
+.match-detail-back{display:inline-flex;align-items:center;gap:9px;border:1px solid var(--line,#2a3540);background:transparent;color:var(--muted,#9aa8b5);border-radius:9px;padding:9px 13px;font-size:12px;font-weight:700;cursor:pointer;margin-bottom:24px;transition:color .16s,border-color .16s,background .16s}
+.match-detail-back:hover{color:var(--text,#f4f7f8);border-color:#c8f169;background:#c8f1690d}
+.match-detail-heading{margin:0 0 22px}
+.match-detail-heading h1{margin:8px 0 6px;font:700 clamp(24px,4vw,36px) 'Space Grotesk',sans-serif;letter-spacing:-1.2px;color:var(--text,#f4f7f8)}
+.match-detail-heading h1 span{color:var(--muted,#8d9aa6);font-weight:500}
+.match-detail-heading p{margin:0;color:var(--muted,#9aa8b5);font-size:12px}
+.match-detail-panel{margin-top:0}
+@media(max-width:600px){.match-detail-page{padding-top:4px}.match-detail-back{margin-bottom:18px}.match-detail-heading{margin-bottom:17px}}
