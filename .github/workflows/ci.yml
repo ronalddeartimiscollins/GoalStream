@@ -2,9 +2,9 @@ name: GoalStream CI
 
 on:
   pull_request:
-    branches: [main]
+    branches: [main, develop]
   push:
-    branches: [main, "fix/**", "feat/**"]
+    branches: [main, develop, "fix/**", "feat/**"]
 
 permissions:
   contents: read
