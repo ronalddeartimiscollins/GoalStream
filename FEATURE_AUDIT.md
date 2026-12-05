@@ -150,3 +150,10 @@ The mobile layout has already passed the seven-viewport smoke workflow, and the 
 - **Performance checks:** four admin policies have auth.uid() init-plan warnings; five authenticated SELECT paths have overlapping permissive policies; four foreign keys are missing covering indexes (match_events.team_id, matches.home_team_id, matches.away_team_id, premium_payments.plan_id); one premium_payments user_id index is currently unused. Treat index changes as measured database work, not automatic cleanup.
 - Supabase reports both premium-admin and sync-football Edge Functions active. premium-admin has platform JWT verification enabled; sync-football has it disabled for its custom cron-secret path and performs explicit user/admin validation for interactive requests. No function was deployed or changed during this audit.
 - The Premium Dashboard now labels the metric “Premium Access” and explains that role-based access is not the same as verified paid billing. The account entitlement UI remains manual/admin-managed until a payment provider and signed webhook flow exist.
+
+### Admin save failure recovery — 2026-12-05
+
+- Added a UI-level in-flight guard so Admin record edit/delete actions and repeat saves are disabled while a save is running.
+- When a multi-request save fails, the UI attempts to reload the authoritative catalogue from Supabase and warns that earlier requests may already have succeeded. This prevents the interface from silently treating an uncertain partial write as a clean rollback.
+- This is not atomic CRUD. A transactional server-side operation still requires exact recovery/reconciliation of the eight applied migration definitions missing from the repository. No production schema or migration was changed.
+- Verification: TypeScript/production build passed on code commit `1c00ee3cd181a6fddb6586f8d17f65e04a11be2a` (push run #47537583538 and PR run #47537586994); Deno Edge Function type-check passed (run #47537586988).
