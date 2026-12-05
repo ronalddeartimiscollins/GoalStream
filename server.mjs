@@ -44,7 +44,8 @@ function sendFootballImage(res, image, headOnly = false) {
     'content-length': image.body.length,
     'cache-control': 'public, max-age=86400, stale-while-revalidate=604800',
     'x-content-type-options': 'nosniff',
-    'cross-origin-resource-policy': 'same-origin'
+    'cross-origin-resource-policy': 'same-origin',
+    'x-goalstream-image-proxy': 'ok'
   })
   res.end(headOnly ? undefined : image.body)
 }
@@ -79,12 +80,16 @@ const server = http.createServer(async (req, res) => {
       }
       const upstream = await fetch(imageUrl, {
         method: req.method,
-        headers: { accept: 'image/png,image/jpeg,image/webp,image/svg+xml' },
+        headers: {
+          accept: 'image/avif,image/webp,image/png,image/jpeg,image/svg+xml,*/*;q=0.8',
+          'user-agent': 'Mozilla/5.0 (compatible; GoalStreamImageProxy/1.0; +https://goalstream-myanmar-mobile-v2.onrender.com)',
+          referer: 'https://goalstream-myanmar-mobile-v2.onrender.com/'
+        },
         redirect: 'manual',
-        signal: AbortSignal.timeout(10000)
+        signal: AbortSignal.timeout(15000)
       })
       if (!upstream.ok || upstream.status >= 300) {
-        res.writeHead(upstream.status === 404 ? 404 : 502, { 'cache-control': 'public, max-age=300' })
+        res.writeHead(upstream.status === 404 ? 404 : 502, { 'cache-control': 'no-store', 'x-goalstream-image-proxy': 'upstream-error' })
         res.end()
         return
       }
