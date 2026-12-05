@@ -2,12 +2,12 @@ name: Supabase Edge Function CI
 
 on:
   push:
-    branches: [main, "fix/**", "feat/**"]
+    branches: [main, develop, "fix/**", "feat/**"]
     paths:
       - "supabase/functions/**"
       - ".github/workflows/edge-function-check.yml"
   pull_request:
-    branches: [main, "fix/**"]
+    branches: [main, develop, "fix/**"]
     paths:
       - "supabase/functions/**"
       - ".github/workflows/edge-function-check.yml"
