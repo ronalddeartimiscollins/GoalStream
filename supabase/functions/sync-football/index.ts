@@ -193,7 +193,7 @@ Deno.serve(async (req: Request) => {
           usedExisting.add(id);
           const season = seasonFor(entry);
           const existingStatus = String(existing?.data_status ?? "");
-          const existingSeason = Number(existingStatus.match(/:(\\d{4})$/)?.[1] ?? 0);
+          const existingSeason = Number(existingStatus.match(/:(\d{4})$/)?.[1] ?? 0);
           const alreadySynced = season > 0 && existingSeason === season && existingStatus.includes(":complete:");
           const noSeasonAlreadyHandled = season === 0 && existingStatus.endsWith(":complete:no-season");
           const preservedStatus = alreadySynced || noSeasonAlreadyHandled ? existingStatus : "api-football-directory:pending:" + season;
@@ -220,11 +220,13 @@ Deno.serve(async (req: Request) => {
           const { error } = await admin.from("competitions").upsert(catalogueRows.slice(offset, offset + 100), { onConflict: "id" });
           if (error) return json({ error: "Could not save the global competition catalogue.", details: error.message, saved_before_error: offset, expected: catalogueRows.length }, 500);
         }
-        const sentinel = catalogueRows.find((row: any) => /:\\d{4}$/.test(row.data_status)) ?? catalogueRows[0];
+        const preferredSentinel = readyMarker ? catalogueRows.find((row: any) => row.id === readyMarker.id) : null;
+        const sentinel = preferredSentinel ?? catalogueRows.find((row: any) => /:\d{4}$/.test(row.data_status)) ?? catalogueRows[0];
         const sentinelSeason = Number(String(sentinel.data_status).match(/:(\d{4})$/)?.[1] ?? 0);
-        const sentinelStatus = sentinelSeason
-          ? "api-football-directory:ready:pending:" + sentinelSeason
-          : "api-football-directory:ready:complete:no-season";
+        const sentinelIsComplete = String(sentinel.data_status).includes(":complete:");
+        const sentinelStatus = sentinelIsComplete
+          ? sentinelSeason ? "api-football-directory:ready:complete:" + sentinelSeason : "api-football-directory:ready:complete:no-season"
+          : sentinelSeason ? "api-football-directory:ready:pending:" + sentinelSeason : "api-football-directory:ready:complete:no-season";
         const { error: markerError } = await admin.from("competitions")
           .update({ data_status: sentinelStatus })
           .eq("id", sentinel.id);
