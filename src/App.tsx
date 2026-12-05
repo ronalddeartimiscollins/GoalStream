@@ -23,7 +23,8 @@ export default function App() {
 
   const go = (next: Tab) => { setSelectedMatchId(null); setTab(next) }
 
-  return <div className="app-shell">
+  return <>
+  <div className="app-shell">
     <header className="topbar">
       <button className="brand" onClick={() => go('Home')} aria-label="GoalStream home"><span className="brand-mark"><Activity size={20}/></span><span>goal<span>stream</span><small>FOOTBALL, LIVE.</small></span></button>
       <div className="top-actions"><span className="api-status"><i/> LIVE SCORES BETA</span><button className="icon-btn" aria-label="Service information" onClick={() => setNotice(v => !v)}>{notice ? <X size={18}/> : <CirclePlay size={18}/>}</button><span className="avatar">GS</span></div>
