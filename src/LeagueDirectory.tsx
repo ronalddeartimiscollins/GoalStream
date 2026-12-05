@@ -42,8 +42,20 @@ const CONTINENT_COUNTRIES: Record<string, FootballRegion> = {
   'South Africa':'Africa',Egypt:'Africa',Morocco:'Africa',Tunisia:'Africa',Algeria:'Africa',
   Ghana:'Africa',Nigeria:'Africa',England:'Europe',Scotland:'Europe',Wales:'Europe',
   Spain:'Europe',Italy:'Europe',Germany:'Europe',France:'Europe',Netherlands:'Europe',
-  Portugal:'Europe',Belgium:'Europe',Türkiye:'Europe',Turkey:'Europe',Russia:'Europe'
-}
+  Portugal:'Europe',Belgium:'Europe',Türkiye:'Europe',Turkey:'Europe',Russia:'Europe',
+  Angola:'Africa',Armenia:'Europe',Aruba:'North America',Azerbaijan:'Asia',Bahrain:'Asia',
+  Belarus:'Europe',Bosnia:'Europe',Bulgaria:'Europe','Burkina-Faso':'Africa',Burundi:'Africa',
+  Cambodia:'Asia',Cameroon:'Africa',Congo:'Africa','Congo-DR':'Africa',Croatia:'Europe',Cyprus:'Europe',
+  Ethiopia:'Africa',Georgia:'Europe',Gibraltar:'Europe','Hong-Kong':'Asia',Hungary:'Europe',Iran:'Asia',
+  Iraq:'Asia',Israel:'Asia','Ivory-Coast':'Africa',Kenya:'Africa',Kuwait:'Asia',Laos:'Asia',
+  Lebanon:'Asia',Lesotho:'Africa',Libya:'Africa',Macedonia:'Europe',Malawi:'Africa',Mali:'Africa',
+  Malta:'Europe',Mauritania:'Africa',Moldova:'Europe',Montenegro:'Europe',Oman:'Asia',Philippines:'Asia',
+  Romania:'Europe',Rwanda:'Africa',Serbia:'Europe',Singapore:'Asia',Slovakia:'Europe',Sudan:'Africa',
+  Syria:'Asia',Tanzania:'Africa','Trinidad-And-Tobago':'North America',Uzbekistan:'Asia',Zambia:'Africa',
+  'South-Africa':'Africa','Saudi-Arabia':'Asia','South-Korea':'Asia','United-Arab-Emirates':'Asia',
+  'United States / Canada':'North America',USA:'North America',World:'Continental'
+};
+
 const normalizeKind = (kind: string | null): Competition['kind'] =>
   kind === 'continental' ? 'continental' : kind === 'international' ? 'international' : 'domestic'
 function toCompetition(row: CompetitionRow): DirectoryCompetition {
