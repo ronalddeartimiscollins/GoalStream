@@ -37,19 +37,6 @@ const statusFor = (short: string) => {
   return "scheduled";
 };
 
-const yangonDate = (date: Date) => {
-  const parts = new Intl.DateTimeFormat("en-GB", {
-    timeZone: "Asia/Yangon", year: "numeric", month: "2-digit", day: "2-digit",
-  }).formatToParts(date);
-  const part = (type: string) => parts.find((item) => item.type === type)?.value ?? "";
-  return `${part("year")}-${part("month")}-${part("day")}`;
-};
-
-const shiftIsoDate = (value: string, days: number) => {
-  const [year, month, day] = value.split("-").map(Number);
-  return new Date(Date.UTC(year, month - 1, day + days)).toISOString().slice(0, 10);
-};
-
 Deno.serve(async (req: Request) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
   if (req.method !== "POST") return json({ error: "Method not allowed" }, 405);
@@ -302,15 +289,10 @@ Deno.serve(async (req: Request) => {
 
   let endpoint: string;
   if (mode === "live") {
-    // The live=all feed drops a fixture as soon as it finishes. If we only
-    // upsert that feed, old rows remain marked live forever. Reconcile a
-    // rolling Myanmar-time window with one provider request so live, finished,
-    // yesterday's results and tomorrow's fixtures all receive current status.
-    const today = yangonDate(new Date());
-    const from = shiftIsoDate(today, -2);
-    const to = shiftIsoDate(today, 7);
-    const season = new Date().getUTCFullYear();
-    endpoint = `https://v3.football.api-sports.io/fixtures?season=${season}&from=${from}&to=${to}&timezone=Asia%2FYangon`;
+    // The free API plan rejects explicit current-season range queries.
+    // Use the provider's rolling last/next fixture selectors without a season
+    // filter, then reconcile only the fixtures actually returned by the API.
+    endpoint = "https://v3.football.api-sports.io/fixtures?last=99&next=99&timezone=Asia%2FYangon";
   } else if (mode === "date") {
     if (!body.date || !/^\d{4}-\d{2}-\d{2}$/.test(body.date)) return json({ error: "Provide a date in YYYY-MM-DD format." }, 400);
     endpoint = `https://v3.football.api-sports.io/fixtures?date=${body.date}&timezone=Asia%2FYangon`;
