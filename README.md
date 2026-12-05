@@ -20,6 +20,14 @@ Initial approach:
 
 Free development does not grant permission to retransmit matches. Live video must still use a feed that GoalStream is authorised to distribute in Myanmar. Until an authorised feed is connected, the app should continue to show a safe unavailable/coming-soon state rather than an unlicensed stream.
 
+## Football data architecture
+
+- `src/data/competitions.ts` is the typed, free local starter catalogue. Every competition has a stable internal ID, country, region, tier, category and seed-data status.
+- `src/footballData.ts` is the local-first data access layer. Search and region filters run locally without API keys, paid services or network calls.
+- The data layer defines typed entities for teams, matches and league standings, plus a `FootballDataProvider` interface so a legitimate provider can be connected later without rewriting the UI.
+- Team, match and standings collections intentionally start empty. Do not invent fixtures, scores, tables, team membership or live status. Populate them only from verified data.
+- Competition directory entries do not confer broadcast rights. The separate streaming API remains fail-closed until Myanmar-territory rights are verified.
+
 ## League directory
 
 - The app includes a free local starter directory of domestic leagues and continental competitions across Europe, Asia, Africa, North America, South America and Oceania.
