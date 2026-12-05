@@ -8,11 +8,11 @@ const WatchPage = lazy(() => import('./Watch').then(module => ({ default: module
 const NewsPage = lazy(() => import('./News').then(module => ({ default: module.NewsPage })))
 
 type Tab = 'Home' | 'Watch' | 'Schedule' | 'News' | 'Profile' | 'Leagues'
-const tabs: { name: Exclude<Tab, 'Leagues'>; icon: typeof Home }[] = [
+const tabs: { name: Exclude<Tab, 'News'>; icon: typeof Home }[] = [
   { name: 'Home', icon: Home },
   { name: 'Watch', icon: Tv },
   { name: 'Schedule', icon: CalendarDays },
-  { name: 'News', icon: Newspaper },
+  { name: 'Leagues', icon: Trophy },
   { name: 'Profile', icon: UserRound }
 ]
 
@@ -50,7 +50,7 @@ export default function App() {
       </>}
       </Suspense>
     </main>
-    <nav className="bottom-nav" aria-label="Main navigation">{tabs.map(({name, icon: Icon}) => <button key={name} className={tab === name || (name === 'Schedule' && tab === 'Leagues') ? 'active' : ''} onClick={() => go(name)} aria-current={tab === name ? 'page' : undefined}><span className="nav-icon"><Icon size={19}/></span><small>{name}</small></button>)}</nav>
+    <nav className="bottom-nav" aria-label="Main navigation">{tabs.map(({name, icon: Icon}) => <button key={name} className={tab === name ? 'active' : ''} onClick={() => go(name)} aria-current={tab === name ? 'page' : undefined}><span className="nav-icon"><Icon size={19}/></span><small>{name}</small></button>)}</nav>
     <footer className="footer-note">GOALSTREAM <span>·</span> FOOTBALL, LIVE.</footer>
   </div>
 }
