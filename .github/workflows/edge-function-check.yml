@@ -23,7 +23,6 @@ jobs:
         uses: denoland/setup-deno@v2
         with:
           deno-version: v2.x
-      - name: Install Deno npm dependencies
-        run: deno install
       - name: Type-check Edge Function
-        run: deno check supabase/functions/sync-football/index.ts
+        working-directory: supabase/functions/sync-football
+        run: deno check index.ts
