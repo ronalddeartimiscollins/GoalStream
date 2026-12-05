@@ -74,7 +74,7 @@ The mobile layout has already passed the seven-viewport smoke workflow, and the 
 ### Source-level findings
 
 - The Live Scores screen queries matches in a rolling window (seven days back and 30 days ahead), then resolves team and competition names and fetches events for the returned match IDs.
-- The client refreshes the database every 60 seconds; the upstream sync function is separate. Polling is not evidence that provider sync is running.
+- The client refreshes the database every 60 seconds; the upstream sync function is separate. The Live Scores query limit was increased from 150 to 500 so a fuller fixture window is not silently truncated as the schedule is repopulated. Polling is not evidence that provider sync is running.
 - The deployed sync Edge Function's scheduled `live` mode requested only `fixtures?live=all`; API-Football removes fixtures from that feed once they are no longer in play, so finished fixtures were never refreshed in GoalStream. The provider supports date ranges (`from`/`to`) with a selected timezone. The feature branch now changes scheduled `live` mode to reconcile yesterday through tomorrow in `Asia/Yangon`, using the same single API request per run, and maps API status `INT` to in-play rather than postponed.
 - Match-event timeline sorting previously treated missing minutes as minute zero and ignored added time. It now places unknown-minute events last and sorts known events by minute and added time.
 - Manual refresh and interval refresh could overlap; an older request could complete after a newer request and overwrite fresher state. Live Scores now aborts the previous request before starting a new one, passes the abort signal to Supabase queries, and aborts the active request on component unmount.
