@@ -731,3 +731,24 @@
 .match-filter-rail button span{background:#c8f169;color:#10170c}
 .match-detail-heading{margin:0 0 18px}
 .match-detail-heading p{margin:8px 0 0;font-size:11px}
+
+
+/* Neutral live-match styling and slightly clearer Match Centre typography */
+.live-score-card.is-live{border-left:1px solid #ffffff10}
+.live-score-status.live{color:#a4b0ba}
+.live-score-status.live i{background:#a4b0ba;box-shadow:none}
+.live-score-number.live{color:#f1f5f7}
+.match-centre-status{color:#a4b0ba}
+.match-centre-side b{font-size:12px;line-height:1.4}
+.match-centre-info b{font-size:11px}
+.match-centre-empty b{font-size:12px}
+.match-centre-empty span{font-size:10px}
+.match-centre-tabs button{font-size:11px}
+@media(max-width:600px){
+ .match-centre-side b{font-size:11px}
+ .match-centre-info b{font-size:11px}
+ .match-centre-tabs button{font-size:11px}
+}
+@media(max-width:380px){
+ .match-centre-side b{font-size:10px}
+}
