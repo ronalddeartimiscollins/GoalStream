@@ -29,13 +29,13 @@ const matches = [
   },
 ]
 const teams = [
-  { id: 'team-river', name: 'River City FC', crest_url: null, country: 'Testland' },
-  { id: 'team-harbor', name: 'Harbor United', crest_url: null, country: 'Testland' },
-  { id: 'team-mountain', name: 'Mountain Athletic', crest_url: null, country: 'Testland' },
-  { id: 'team-lakeside', name: 'Lakeside Rovers', crest_url: null, country: 'Testland' },
+  { id: 'team-river', name: 'River City FC', crest_url: 'https://media.api-sports.io/football/teams/50.png', country: 'Testland', competition_ids: ['competition-premier'] },
+  { id: 'team-harbor', name: 'Harbor United', crest_url: null, country: 'Testland', competition_ids: ['competition-premier'] },
+  { id: 'team-mountain', name: 'Mountain Athletic', crest_url: null, country: 'Testland', competition_ids: ['competition-premier'] },
+  { id: 'team-lakeside', name: 'Lakeside Rovers', crest_url: null, country: 'Testland', competition_ids: ['competition-premier'] },
 ]
 const competitions = [
-  { id: 'competition-premier', name: 'GoalStream Test Premier League', country: 'Testland' },
+  { id: 'competition-premier', name: 'GoalStream Test Premier League', country: 'Testland', region: 'Europe', tier: 'Top division', flag: '🏆', kind: 'domestic', logo_url: null },
 ]
 const events = [
   {
@@ -50,6 +50,7 @@ const extraTeams = Array.from({ length: 300 }, (_, index) => ({
   name: 'Test Club ' + index,
   crest_url: null,
   country: 'Testland',
+  competition_ids: ['competition-premier'],
 }))
 const extraMatches = Array.from({ length: 150 }, (_, index) => ({
   id: 'fixture-extra-' + index,
@@ -96,11 +97,16 @@ try {
       let payload = []
       if (pathname.endsWith('/matches')) payload = matches
       else if (pathname.endsWith('/teams')) {
-        teamRequestCount++
-        longestTeamRequest = Math.max(longestTeamRequest, request.url().length)
-        const idFilter = new URL(request.url()).searchParams.get('id') ?? ''
-        const requestedIds = idFilter.startsWith('in.(') ? idFilter.slice(4, -1).split(',') : []
-        payload = teams.filter(team => requestedIds.includes(team.id))
+        const params = new URL(request.url()).searchParams
+        if (params.has('competition_ids')) {
+          payload = teams.filter(team => team.competition_ids?.includes('competition-premier'))
+        } else {
+          teamRequestCount++
+          longestTeamRequest = Math.max(longestTeamRequest, request.url().length)
+          const idFilter = params.get('id') ?? ''
+          const requestedIds = idFilter.startsWith('in.(') ? idFilter.slice(4, -1).split(',') : []
+          payload = teams.filter(team => requestedIds.includes(team.id))
+        }
       }
       else if (pathname.endsWith('/competitions')) payload = competitions
       else if (pathname.endsWith('/match_events')) {
@@ -170,7 +176,21 @@ try {
 
       const finalOverflow = await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth)
       if (finalOverflow) failures.push('[' + viewport.name + '] horizontal overflow after switching matches')
-      console.log('PASS ' + viewport.name + ': ' + viewport.width + 'x' + viewport.height + ' — click-through, tabs, stale-data guard and responsive layout')
+
+      await page.getByRole('button', { name: 'Leagues' }).click()
+      await page.getByRole('heading', { name: 'Leagues around the world' }).waitFor()
+      const leagueCard = page.getByRole('button', { name: /GoalStream Test Premier League/ })
+      await leagueCard.waitFor({ state: 'visible' })
+      await leagueCard.click()
+      await page.getByRole('heading', { name: 'GoalStream Test Premier League' }).waitFor()
+      await page.getByText('River City FC').waitFor()
+      const crest = page.locator('img[alt="River City FC"]')
+      if (await crest.getAttribute('src') !== 'https://media.api-sports.io/football/teams/50.png') {
+        failures.push('[' + viewport.name + '] team badge URL was not rendered')
+      }
+      const leagueOverflow = await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth)
+      if (leagueOverflow) failures.push('[' + viewport.name + '] horizontal overflow in Leagues directory')
+      console.log('PASS ' + viewport.name + ': ' + viewport.width + 'x' + viewport.height + ' — Match Centre and global Leagues directory')
     } catch (error) {
       failures.push('[' + viewport.name + '] ' + (error instanceof Error ? error.message : String(error)))
     } finally {
