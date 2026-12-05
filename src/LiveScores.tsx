@@ -93,7 +93,8 @@ export function LiveScores({ compact = false, selectedMatchId = null, onMatchSel
   }, [selectedMatchId])
 
   const load = useCallback(async (manual = false) => {
-    if (!supabase) { setError('GoalStream database is not configured.'); setLoading(false); return }
+    const client = supabase
+    if (!client) { setError('GoalStream database is not configured.'); setLoading(false); return }
     activeLoad.current?.abort()
     const controller = new AbortController()
     activeLoad.current = controller
@@ -105,7 +106,7 @@ export function LiveScores({ compact = false, selectedMatchId = null, onMatchSel
       const rows: MatchRow[] = []
       const pageSize = 1000
       for (let page = 0; ; page++) {
-        const { data: matchData, error: matchError } = await supabase.from('matches')
+        const { data: matchData, error: matchError } = await client.from('matches')
           .select('id,kickoff_at,status,home_score,away_score,elapsed_minute,competition_id,home_team_id,away_team_id')
           .gte('kickoff_at', from).lte('kickoff_at', to).order('kickoff_at', { ascending: true })
           .range(page * pageSize, (page + 1) * pageSize - 1).abortSignal(controller.signal)
@@ -116,15 +117,24 @@ export function LiveScores({ compact = false, selectedMatchId = null, onMatchSel
       }
       const teamIds = [...new Set(rows.flatMap(row => [row.home_team_id, row.away_team_id]))]
       const competitionIds = [...new Set(rows.map(row => row.competition_id))]
-      const [teamResult, competitionResult] = await Promise.all([
-        teamIds.length ? supabase.from('teams').select('id,name,crest_url,country').in('id', teamIds).abortSignal(controller.signal) : Promise.resolve({ data: [], error: null }),
-        competitionIds.length ? supabase.from('competitions').select('id,name,country').in('id', competitionIds).abortSignal(controller.signal) : Promise.resolve({ data: [], error: null })
+      // Keep PostgREST URLs bounded: production match windows can reference
+      // more than 1,600 teams, which is too large for a single .in() request.
+      const chunkIds = (ids: string[], size = 100) => {
+        const chunks: string[][] = []
+        for (let index = 0; index < ids.length; index += size) chunks.push(ids.slice(index, index + size))
+        return chunks
+      }
+      const [teamResults, competitionResults] = await Promise.all([
+        Promise.all(chunkIds(teamIds).map(ids => client.from('teams')
+          .select('id,name,crest_url,country').in('id', ids).abortSignal(controller.signal))),
+        Promise.all(chunkIds(competitionIds).map(ids => client.from('competitions')
+          .select('id,name,country').in('id', ids).abortSignal(controller.signal)))
       ])
-      if (teamResult.error) throw teamResult.error
-      if (competitionResult.error) throw competitionResult.error
+      for (const result of teamResults) if (result.error) throw result.error
+      for (const result of competitionResults) if (result.error) throw result.error
       setMatches(rows)
-      setTeams((teamResult.data ?? []) as TeamRow[])
-      setCompetitions((competitionResult.data ?? []) as CompetitionRow[])
+      setTeams(teamResults.flatMap(result => result.data ?? []) as TeamRow[])
+      setCompetitions(competitionResults.flatMap(result => result.data ?? []) as CompetitionRow[])
       setError('')
     } catch (cause) {
       if (controller.signal.aborted) return

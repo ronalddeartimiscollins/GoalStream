@@ -45,6 +45,26 @@ const events = [
   },
 ]
 
+const extraTeams = Array.from({ length: 300 }, (_, index) => ({
+  id: 'team-extra-' + index,
+  name: 'Test Club ' + index,
+  crest_url: null,
+  country: 'Testland',
+}))
+const extraMatches = Array.from({ length: 150 }, (_, index) => ({
+  id: 'fixture-extra-' + index,
+  kickoff_at: new Date(Date.now() + 5 * 86400000 + index * 1000).toISOString(),
+  status: 'scheduled',
+  home_score: null,
+  away_score: null,
+  elapsed_minute: null,
+  competition_id: 'competition-premier',
+  home_team_id: 'team-extra-' + (index * 2),
+  away_team_id: 'team-extra-' + (index * 2 + 1),
+}))
+teams.push(...extraTeams)
+matches.push(...extraMatches)
+
 const corsHeaders = {
   'access-control-allow-origin': '*',
   'access-control-allow-methods': 'GET, POST, PUT, PATCH, DELETE, OPTIONS',
@@ -54,6 +74,8 @@ const corsHeaders = {
 
 const browser = await chromium.launch({ headless: true })
 const failures = []
+let teamRequestCount = 0
+let longestTeamRequest = 0
 
 try {
   for (const viewport of viewports) {
@@ -73,7 +95,13 @@ try {
       const pathname = new URL(request.url()).pathname
       let payload = []
       if (pathname.endsWith('/matches')) payload = matches
-      else if (pathname.endsWith('/teams')) payload = teams
+      else if (pathname.endsWith('/teams')) {
+        teamRequestCount++
+        longestTeamRequest = Math.max(longestTeamRequest, request.url().length)
+        const idFilter = new URL(request.url()).searchParams.get('id') ?? ''
+        const requestedIds = idFilter.startsWith('in.(') ? idFilter.slice(4, -1).split(',') : []
+        payload = teams.filter(team => requestedIds.includes(team.id))
+      }
       else if (pathname.endsWith('/competitions')) payload = competitions
       else if (pathname.endsWith('/match_events')) {
         const url = new URL(request.url())
@@ -104,6 +132,8 @@ try {
       })
       await liveCard.waitFor({ state: 'visible', timeout: 15000 })
 
+      if (teamRequestCount < 4) failures.push('[' + viewport.name + '] expected chunked team lookups; saw ' + teamRequestCount + ' requests')
+      if (longestTeamRequest > 12000) failures.push('[' + viewport.name + '] team lookup URL exceeded safe size: ' + longestTeamRequest)
       const homeOverflow = await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth)
       if (homeOverflow) failures.push('[' + viewport.name + '] horizontal overflow on Home')
 
