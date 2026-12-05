@@ -212,3 +212,15 @@ These are source-level observations from the current feature branch, not claims 
 - Build output showed the lazy HLS VideoPlayer chunk (about 600 KB minified) was still included in the PWA service-worker precache, causing mobile installs/startup to download player code before any authorised stream was selected.
 - Added a Workbox glob exclusion for VideoPlayer chunks so the lazy player remains on-demand. Extended the Playwright workflow to fail if the generated service worker precaches the HLS player.
 - Verification: Playwright run #47539392955 passed the seven Match Centre viewport/click-through checks and the PWA precache assertion. Latest branch CI/E2E checks are being repeated after the migration-reference cleanup.
+
+### 2026-12-05 — Production release and football provider limits
+
+- PR #3 (mobile responsiveness, Match Centre, Admin/data reliability, PWA and QA) merged into main. PR #4 restored the supported API-Football live=all sync and corrected INT status mapping; both merges passed CI.
+- Production sync-football Edge Function version 20 is active. The existing two-hour cron schedule was not changed. Verify its next scheduled run at 18:00 UTC; do not spend additional provider requests manually today.
+- Cloudflare Workers Builds has not started the main-branch release build yet. The main push build and a manual build are queued; the production Worker remains on version 25. Production UI deployment is pending and must be verified through a successful Cloudflare build and new Worker deployment version.
+- API-Football Free plan rejected explicit season=2026 and the Last parameter. A range-only from/to/timezone request was also rejected. A date=today request reached the provider but the sequential Edge Function processing hit WORKER_RESOURCE_LIMIT (546) after about 38.6 seconds; partial writes populated some same-day fixtures, but the function did not complete successfully.
+- Current application API budget is 22/25 requests for 2026-12-05. Existing two-hour live sync calls will use the remaining daily budget; do not trigger more manual calls today.
+- Current production snapshot: 255 live, 449 finished, 65 scheduled, 36 postponed and 1 cancelled. No fixtures are scheduled in the next seven days. The restored live=all path refreshes live fixtures but does not provide a full upcoming schedule or reliably reconcile all finished fixtures.
+- Next safe data task: add validated status-filtered date queries (starting with a single future date + status=NS), optimize/batch fixture writes, test after the UTC quota reset, then only add daily schedule jobs if the request succeeds within Edge Function limits. A seven-day schedule would require multiple provider calls and must remain within the 25-request application budget.
+- No paid API plan has been purchased. Do not buy a provider plan without separate cost approval. Consider a verified alternative provider if Free plan access is insufficient.
+- Production schema, migrations and cron cadence remain unchanged. The untracked user_roles SQL reference was moved to supabase/manual/user_roles_reference.sql; do not apply it until migration history is reconciled.
