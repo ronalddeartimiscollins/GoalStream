@@ -74,7 +74,13 @@ export function LeagueDirectory(){
   void loadLeagueLogos()
   return ()=>{cancelled=true}
  },[])
- const filtered=useMemo(()=>listCompetitions({search:query,region}),[query,region])
+ const allCompetitions=useMemo(()=>listCompetitions({search:query}),[query])
+ const filtered=useMemo(()=>allCompetitions.filter(item=>{
+  if(region==='All')return true
+  // Continental tournaments belong in their participating confederation's region.
+  if(region==='Asia' && item.kind==='continental' && item.country==='Asia')return true
+  return item.region.trim().toLocaleLowerCase()===region.toLocaleLowerCase()
+ }),[allCompetitions,region])
  const total=listCompetitions().length
  if(selected) return <TeamDirectory competition={selected} onBack={()=>setSelected(null)}/>
  return <section className="league-directory">
