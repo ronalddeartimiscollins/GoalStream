@@ -148,6 +148,22 @@ try {
       const liveCentre = page.locator('[aria-label="Match centre: River City FC vs Harbor United"]')
       await liveCentre.waitFor({ state: 'visible', timeout: 10000 })
       await page.getByText('GOALSTREAM MATCH CENTRE').waitFor()
+      const visualMetrics = await page.evaluate(() => {
+        const score = document.querySelector('.match-centre-score')
+        const crest = document.querySelector('.match-centre-side .live-score-crest, .match-centre-side img')
+        const tab = document.querySelector('.match-centre-tabs button')
+        const panel = document.querySelector('.match-centre-panel')
+        return {
+          scoreFont: score ? parseFloat(getComputedStyle(score).fontSize) : 0,
+          crestWidth: crest ? crest.getBoundingClientRect().width : 0,
+          tabHeight: tab ? tab.getBoundingClientRect().height : 0,
+          panelWidth: panel ? panel.getBoundingClientRect().width : 0,
+        }
+      })
+      if (visualMetrics.panelWidth < viewport.width * 0.72) failures.push('[' + viewport.name + '] Match Centre panel is unexpectedly narrow: ' + visualMetrics.panelWidth)
+      if (viewport.width <= 640 && visualMetrics.scoreFont < 40) failures.push('[' + viewport.name + '] mobile score is too small: ' + visualMetrics.scoreFont + 'px')
+      if (viewport.width <= 640 && visualMetrics.crestWidth < 50) failures.push('[' + viewport.name + '] mobile team crest is too small: ' + visualMetrics.crestWidth + 'px')
+      if (visualMetrics.tabHeight < 44) failures.push('[' + viewport.name + '] Match Centre tab touch target is too short: ' + visualMetrics.tabHeight + 'px')
       if (await page.locator('.match-centre-side .live-score-crest').count() < 2) failures.push('[' + viewport.name + '] Team crest fallback initials did not render for failed/missing images')
       await page.getByText('Alex Striker').waitFor()
       const score = await page.locator('.match-centre-score').getAttribute('aria-label')
