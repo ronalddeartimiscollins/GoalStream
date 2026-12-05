@@ -80,8 +80,11 @@ The mobile layout has already passed the seven-viewport smoke workflow, and the 
 - Manual refresh and interval refresh could overlap; an older request could complete after a newer request and overwrite fresher state. Live Scores now aborts the previous request before starting a new one, passes the abort signal to Supabase queries, and aborts the active request on component unmount.
 - Invalid kickoff timestamps now display `Kick-off TBC` rather than risking an invalid-date formatting exception; invalid timestamps do not match date filters.
 - Match Centre Line Up, H2H, Prediction and Stats remain intentionally unavailable until verified data sources are connected.
-- Watch Now remains an availability notice because the Worker currently has no authorised event feed; do not bypass this fail-closed behavior.
+- The match-detail view previously had markup for its hero, tabs and timeline but no matching component styles in `product.css`; this caused the page to look like unstyled/default UI. Added a dedicated responsive visual system for the match hero, score, team crests, status, tabs, info cards, event timeline and empty states.
+- Removed the misleading `Watch Now` action from match details. It now displays the current official-broadcast availability state without implying a playable stream exists. Match detail tabs reset to Overview when another match is selected.
+- Match events are now fetched only for the selected match instead of querying events for every fixture on initial list load. Fixture queries are paginated in 1,000-row batches to avoid silent truncation.
 - The repository currently has no automated unit/integration test files or tracked scheduler/cron configuration. The connected Supabase project does have active cron jobs: live sync every two hours and daily logo sync. Recent live-sync runs succeeded at 10:00, 12:00 and 14:00 UTC on 2026-12-05, but success alone did not ensure finished-status reconciliation.
+- API-Football documents `from`, `to` and `timezone` filters for fixtures, with a one-call-per-day recommendation when there are no fixtures in progress. The current Supabase schedule is already every two hours; this branch keeps the same cron/request count and broadens the existing request to cover two days back through seven days ahead. The app query window now matches that period and paginates fixture reads.
 
 ### Change and verification
 
@@ -100,3 +103,22 @@ The mobile layout has already passed the seven-viewport smoke workflow, and the 
 - The database migration history lists eight core/schema/scheduler migrations plus the tracked RLS hardening migration. Those eight baseline migrations are not present in the repository; the repository's `user_roles` migration is also not listed in the live migration history. Reconcile migration history before any future fresh-project provisioning or schema change.
 - Supabase advisor warnings currently include four RLS init-plan findings, five overlapping permissive SELECT-policy findings, and disabled leaked-password protection. No production changes were made to address them.
 - All Supabase operations in this audit were read-only. The feature-branch Edge Function change has not been deployed to Supabase.
+
+
+## Match Detail premium UI and upcoming-fixture pass — 2026-12-05
+
+### Match Detail UI
+
+- Added a premium responsive match-centre layout in `src/product.css`: stadium-style score hero, crest containers, status pills, official broadcast availability state, horizontally scrollable tabs, competition/kickoff/status cards, event timeline, and polished unavailable-data states.
+- Removed the misleading Watch Now button because the Worker has no authorised playback event to open. The detail page now states broadcast availability without suggesting a playable stream.
+- Reset the selected tab to Overview when the user opens a different match.
+- Load match events only for the selected match, reducing unnecessary initial requests.
+- Paginate fixture reads in 1,000-row batches rather than silently limiting the entire schedule.
+
+### Upcoming fixture coverage
+
+- The existing sync cron runs every two hours and is quota guarded. Do not add another cron or another provider request without checking the daily quota and getting approval.
+- Broadened the existing single scheduled Fixtures request from yesterday-through-tomorrow to a rolling window of two days back through seven days ahead, using the API-Football `from`, `to`, and `timezone=Asia/Yangon` parameters.
+- Aligned the client query window and date rail to the same rolling period. This makes upcoming fixtures available for the next week when the existing scheduled sync populates them.
+- API-Football recommends once-daily fixture calls when no fixtures are in progress; the current two-hour schedule is existing production configuration and was not changed.
+- The branch changes have not been deployed to Render or Supabase. The production cron and database remain unchanged.
