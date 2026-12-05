@@ -722,3 +722,12 @@
 .match-detail-heading p{margin:0;color:var(--muted,#9aa8b5);font-size:12px}
 .match-detail-panel{margin-top:0}
 @media(max-width:600px){.match-detail-page{padding-top:4px}.match-detail-back{margin-bottom:18px}.match-detail-heading{margin-bottom:17px}}
+
+
+/* Match Centre polish: use GoalStream lime for live states and keep the header quiet */
+.live-score-card.is-live{border-left:2px solid #c8f169}
+.live-score-status.live{color:#c8f169}
+.live-score-status.live i{background:#c8f169;box-shadow:0 0 0 3px #c8f16922}
+.match-filter-rail button span{background:#c8f169;color:#10170c}
+.match-detail-heading{margin:0 0 18px}
+.match-detail-heading p{margin:8px 0 0;font-size:11px}
