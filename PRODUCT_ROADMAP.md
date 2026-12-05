@@ -99,8 +99,10 @@ These are source-level observations from the current feature branch, not claims 
 - Updated `src/News.tsx` to validate the ESPN response shape, discard malformed articles, allow only HTTPS story/image URLs, and safely format invalid publication dates.
 - Updated `src/streaming.ts` to reject malformed broadcast events and display only records with approved rights and a valid live/upcoming status.
 - Updated Admin team deletion to block deletion when existing matches still reference that team, and added a confirmation before deleting a team or match. This reduces accidental and referential-integrity failures; backend deletion remains non-transactional and still needs a server-side atomic design.
+- Replaced outdated Vercel-specific setup guidance in the Account screen with hosting-neutral deployment guidance.
 - Updated `.github/workflows/ci.yml` so pushes to `feat/**` branches run the TypeScript and production build checks.
 - GitHub Actions TypeScript and production build check passed for the News/CI changes (run #46) and the Admin delete-guard changes (run #48).
 - Remaining high-priority findings: unfinished Match Centre data panels; Watch backend intentionally has no authorised streams; Admin CRUD is multi-request and not atomic; Premium checkout provider is not connected; migration/RLS reconciliation remains outstanding.
 
 - GitHub Actions run #48 passed TypeScript and production build checks for the Admin delete-guard commit. The streaming-event validation change was committed immediately afterward and is included in the latest branch state; its final build verification is pending.
+- Final build verification is running again for the latest Account setup-copy change; verify the run before closing this work session.
