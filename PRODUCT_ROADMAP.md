@@ -189,3 +189,10 @@ These are source-level observations from the current feature branch, not claims 
 6. Render visual QA is recorded separately from CI and does not imply production deployment.
 
 **Guardrails:** Work on `feat/product-feature-audit`; no merge, production deploy, schema changes, paid provider, or invented football data. The existing Match Centre visual foundation is already in `src/LiveScores.tsx` and `src/product.css`; next implementation pass should refine and test it rather than rebuild blindly.
+
+### Match Centre implementation progress — 2026-12-05
+
+- Added accessible labels to each match-card action so assistive technology announces the actual home/away teams and match status before opening the detail view.
+- Added polite live-region announcements for the selected match score, preserving visual score display while making refreshed scores available to screen readers.
+- Added clear keyboard focus indicators to match cards, Match Centre tabs and Back navigation; improved touch handling, team-name clamping and reduced-motion behavior.
+- Verification is pending for this incremental implementation; run CI and add click-through/viewport regression coverage before considering the P1 task complete. Render visual QA remains pending because the Render test site is still connected to `fix/mobile-responsive`.
