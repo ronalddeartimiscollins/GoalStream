@@ -75,16 +75,28 @@ The mobile layout has already passed the seven-viewport smoke workflow, and the 
 
 - The Live Scores screen queries matches in a rolling window (seven days back and 30 days ahead), then resolves team and competition names and fetches events for the returned match IDs.
 - The client refreshes the database every 60 seconds; the upstream sync function is separate. Polling is not evidence that provider sync is running.
-- The sync Edge Function requests API-Football fixtures with `timezone=Asia/Yangon` for both live and date modes, and persists the provider's ISO kickoff timestamp. The UI formats kickoff and date grouping in `Asia/Yangon`.
+- The deployed sync Edge Function's scheduled `live` mode requested only `fixtures?live=all`; API-Football removes fixtures from that feed once they are no longer in play, so finished fixtures were never refreshed in GoalStream. The provider supports date ranges (`from`/`to`) with a selected timezone. The feature branch now changes scheduled `live` mode to reconcile yesterday through tomorrow in `Asia/Yangon`, using the same single API request per run, and maps API status `INT` to in-play rather than postponed.
 - Match-event timeline sorting previously treated missing minutes as minute zero and ignored added time. It now places unknown-minute events last and sorts known events by minute and added time.
 - Manual refresh and interval refresh could overlap; an older request could complete after a newer request and overwrite fresher state. Live Scores now aborts the previous request before starting a new one, passes the abort signal to Supabase queries, and aborts the active request on component unmount.
 - Invalid kickoff timestamps now display `Kick-off TBC` rather than risking an invalid-date formatting exception; invalid timestamps do not match date filters.
 - Match Centre Line Up, H2H, Prediction and Stats remain intentionally unavailable until verified data sources are connected.
 - Watch Now remains an availability notice because the Worker currently has no authorised event feed; do not bypass this fail-closed behavior.
-- The repository currently has no automated unit/integration test files or tracked scheduler/cron configuration. Verify actual sync schedule and provider quota in Supabase before making a freshness claim.
+- The repository currently has no automated unit/integration test files or tracked scheduler/cron configuration. The connected Supabase project does have active cron jobs: live sync every two hours and daily logo sync. Recent live-sync runs succeeded at 10:00, 12:00 and 14:00 UTC on 2026-12-05, but success alone did not ensure finished-status reconciliation.
 
 ### Change and verification
 
 - Updated `src/LiveScores.tsx` with request cancellation, stale-response protection, safe Myanmar-time formatting for invalid timestamps, and correct added-time ordering for match events.
 - TypeScript and production build verification for this change: GitHub Actions run #58 passed.
 - No provider API calls, production database changes, or stream access were performed.
+
+
+### Live Supabase read-only evidence — 2026-12-05
+
+- Connected project: GoalStream (`ioxmfljfrflywuucryxf`), status `ACTIVE_HEALTHY`.
+- Active scheduled jobs: `goalstream-two-hour-live-sync` at `0 */2 * * *`; `goalstream-daily-logo-sync` at `30 2 * * *`.
+- The live-sync job was configured to call mode `live`; its recent runs at 10:00, 12:00 and 14:00 UTC succeeded.
+- At 15:09 UTC, a read-only snapshot showed 223 rows with status `live`, zero `finished`, zero `scheduled`, and 91 rows whose kickoff was more than three hours earlier. Oldest kickoff in the live set was 07:00 UTC; latest sync was 14:00 UTC. This is strong evidence of stale status records, although provider fixture-level status should be rechecked after the branch fix is deployed.
+- Daily API budget usage was 17 of 25 at the time of the snapshot. The proposed change uses one request per scheduled run, same as the existing live sync.
+- The database migration history lists eight core/schema/scheduler migrations plus the tracked RLS hardening migration. Those eight baseline migrations are not present in the repository; the repository's `user_roles` migration is also not listed in the live migration history. Reconcile migration history before any future fresh-project provisioning or schema change.
+- Supabase advisor warnings currently include four RLS init-plan findings, five overlapping permissive SELECT-policy findings, and disabled leaked-password protection. No production changes were made to address them.
+- All Supabase operations in this audit were read-only. The feature-branch Edge Function change has not been deployed to Supabase.
