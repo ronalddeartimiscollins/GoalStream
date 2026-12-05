@@ -157,3 +157,11 @@ These are source-level observations from the current feature branch, not claims 
 - Clarified Premium UI copy so manual role-based Premium access is not confused with verified paid billing.
 - Admin pagination code passed TypeScript and production build in GitHub Actions run #93. Latest documentation-only commit has its own CI run in progress; latest Deno checks passed through run #28 when completed.
 - Continue Phase 1 audit and integration-test coverage. Keep Render branch deployment and production release separate from this work.
+
+### 2026-12-05 — Admin save recovery and duplicate-action guard
+
+- Prevented overlapping Admin Dashboard saves and disabled edit/delete controls while a save is in progress.
+- If the multi-request Admin write fails, the dashboard now attempts to reload authoritative records from Supabase and explains that earlier requests may already have succeeded. If the recovery read also fails, the UI tells the administrator to reload before retrying.
+- This improves recovery and reduces accidental repeated actions, but does not make the current multi-request write atomic. A transactional server-side operation remains blocked on recovering and reconciling the eight missing applied migration definitions.
+- Verification: frontend TypeScript/production build passed on commit `1c00ee3cd181a6fddb6586f8d17f65e04a11be2a` (push run #47537583538); Supabase Edge Function type-check passed (run #47537586988). A duplicate PR-triggered frontend run was still in progress at the time of this note.
+- No production database, migrations, Edge Functions, Cloudflare resources, DNS, or deployment settings were changed.
