@@ -46,7 +46,7 @@ export function AdminDashboard({onBack}:{onBack:()=>void}){
    <article className="admin-overview-card admin-overview-secure"><span className="admin-overview-icon"><ShieldAlert size={18}/></span><div><small>ACCESS CONTROL</small><b>Protected</b><span>Authorised admins only</span></div></article>
   </div>
   <section className="admin-operations-panel">
-   <div className="admin-panel-heading"><div><span className="eyebrow">LIVE DATA PIPELINE</span><h2>Football operations</h2><p>Refresh scores, fixtures, match events and official team crests.</p></div><span className="admin-panel-tag"><span className="admin-status-pulse"></span> SYNC TOOLS</span></div>
+   <div className="admin-panel-heading"><div><span className="eyebrow">DATA CENTRE</span><h2>Live data tools</h2><p>Keep scores, fixtures, match events and team crests up to date.</p></div><span className="admin-panel-tag"><span className="admin-status-pulse"></span> SYNC TOOLS</span></div>
    <div className="admin-operation-grid">
     <button type="button" className="admin-operation-action primary" onClick={syncLiveScores} disabled={syncing}><span className="admin-operation-icon"><RefreshCw size={17} className={syncing?'spin':''}/></span><span><b>{syncing?'Syncing live scores…':'Sync live scores'}</b><small>Update active fixtures and results</small></span></button>
     <div className="admin-operation-action admin-operation-date"><span className="admin-operation-icon"><CalendarDays size={17}/></span><label htmlFor="goalstream-sync-date"><b>Sync fixtures by date</b><small>Choose a match day to import</small><input id="goalstream-sync-date" type="date" value={syncDate} onChange={e=>setSyncDate(e.target.value)} disabled={syncing}/></label><button type="button" onClick={syncMatchesForDate} disabled={syncing||!syncDate}>{syncing?'Working…':'Sync date'}</button></div>
@@ -56,8 +56,10 @@ export function AdminDashboard({onBack}:{onBack:()=>void}){
    {syncMessage&&<p className="admin-operation-feedback" role="status">{syncMessage}</p>}
   </section>
   <div className="admin-premium-wrap"><PremiumDashboard/></div>
-  <section className="admin-management-panel">
-   <div className="admin-panel-heading"><div><span className="eyebrow">FOOTBALL CATALOGUE</span><h2>Team & match management</h2><p>Maintain club details and manually manage individual fixtures.</p></div></div>
+  <details className="admin-advanced-panel">
+   <summary><span><b>Advanced database management</b><small>Manual team edits and individual fixture management</small></span><span className="admin-advanced-chevron">+</span></summary>
+   <section className="admin-management-panel">
+   <div className="admin-panel-heading"><div><span className="eyebrow">DATABASE MANAGEMENT</span><h2>Teams & matches</h2><p>Use these tools for manual corrections or to add individual records.</p></div></div>
    <div className="admin-tabs admin-premium-tabs">{nav.map(({id,label,Icon,count})=><button key={id} className={section===id?'selected':''} onClick={()=>{setSection(id);reset();setMessage('')}}><Icon size={16}/>{label}<span>{count.toLocaleString()}</span></button>)}</div>
    <div className="admin-workspace admin-premium-workspace">
     <form className="admin-form admin-premium-form" onSubmit={submit}>
@@ -81,6 +83,7 @@ export function AdminDashboard({onBack}:{onBack:()=>void}){
     </div>
    </div>
   </section>
+  </details>
   <p className="admin-security-note"><ShieldAlert size={15}/> Admin permissions remain enforced by Supabase. Changes are saved to the shared GoalStream database.</p>
  </section>
 }
