@@ -93,3 +93,14 @@
 .account-setup-note span{font-size:9px;line-height:1.6;color:#c0a783}
 .account-signout{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;padding:11px;margin-top:14px;border:1px solid #ffffff18;border-radius:8px;background:#111925;color:#aab7c1;font-size:10px}
 .account-muted{font-size:9px;color:#8e9ba7;text-align:center}
+
+
+/* Polished administrator email and password form */
+.admin-login-form{display:grid;gap:9px;margin-top:15px;padding:15px;background:#0c141e;border:1px solid #ffffff12;border-radius:11px}
+.admin-login-form label{display:block;margin:3px 0 0;color:#b9c5ce;font-size:10px;font-weight:600;letter-spacing:.2px}
+.admin-login-form input{display:block;width:100%;height:44px;padding:0 13px;background:#080e17;border:1px solid #ffffff20;border-radius:8px;color:#f3f5f8;font:12px 'DM Sans';outline:none;transition:border-color .18s,box-shadow .18s}
+.admin-login-form input:focus{border-color:#c8f169aa;box-shadow:0 0 0 3px #c8f16915}
+.admin-login-form input::placeholder{color:#657481}
+.admin-login-form .account-secondary{height:44px;margin-top:7px;font-size:11px}
+.admin-login-form .account-secondary:hover:not(:disabled){background:#c8f169;color:#101710;border-color:#c8f169}
+@media(min-width:700px){.admin-access-card{padding:19px}.admin-login-form{padding:18px}}
