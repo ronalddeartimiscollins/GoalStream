@@ -70,3 +70,14 @@ GoalStream will be built in stages. The immediate product focus is **Live Scores
 - Do not start Live Streaming implementation until the earlier phases are complete.
 - Do not add unauthorised or scraped streaming links.
 - Prefer automated, reliable data updates over manual score entry.
+
+## Production status update — 2026-12-05 16:16 UTC
+- [x] PR #3 merged into main: mobile responsiveness, premium Match Centre, Admin/data hardening, Playwright QA and PWA lazy-player precache fix.
+- [x] PR #4 merged into main: restore the previously working API-Football live=all sync and correct INT as in-play.
+- [x] Production sync-football Edge Function version 20 deployed with the restored live=all path. Existing two-hour cron cadence is unchanged.
+- [ ] Cloudflare Production Worker release is not yet deployed: Cloudflare Workers Builds has two main-branch builds queued; current production Worker version remains 25. Do not claim the new UI is live until a build completes and the deployed version is verified.
+- [ ] Verify the next scheduled sync at 18:00 UTC; do not manually invoke API-Football again today. App request usage is 22/25 for 2026-12-05.
+- [ ] Build a low-cost upcoming-fixture plan around date + status filters. API-Football Free rejects season=2026 and the Last parameter; a date=today request returned 546 WORKER_RESOURCE_LIMIT after about 38.6 seconds while processing a large global slate. Do not add daily schedule jobs until a filtered request is tested after the quota reset and function processing is optimized.
+- [ ] The date=today attempt partially populated today's results/statuses, but upcoming_7d remains 0. The live=all function does not supply a future schedule or reconcile every finished match.
+- [ ] Evaluate a verified alternative football data source or obtain explicit approval for a provider plan with current-season/range access. No paid plan or service has been purchased.
+- [ ] Keep schema/migration work blocked until the eight missing applied migration definitions and the untracked user_roles history are reconciled. The user_roles SQL reference is now outside supabase/migrations.
