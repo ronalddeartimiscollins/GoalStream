@@ -106,11 +106,12 @@ Deno.serve(async (req: Request) => {
         limit: response.headers.get("x-ratelimit-requests-limit"),
       };
     };
-    const readAll = async (table: string, columns: string) => {
+    const readAll = async (table: string, columns: string, activeOnly = true) => {
       const rows: any[] = [];
       for (let from = 0; ; from += 1000) {
-        const { data, error } = await admin.from(table).select(columns)
-          .eq("is_active", true).order("id").range(from, from + 999);
+        let query = admin.from(table).select(columns);
+        if (activeOnly) query = query.eq("is_active", true);
+        const { data, error } = await query.order("id").range(from, from + 999);
         if (error) throw error;
         const batch = data ?? [];
         rows.push(...batch);
@@ -243,7 +244,7 @@ Deno.serve(async (req: Request) => {
         catalogueCount = catalogueRows.length;
       }
 
-      const teams = await readAll("teams", "id,name,country,competition_ids,api_football_id,crest_url,logo_url,slug");
+      const teams = await readAll("teams", "id,name,country,competition_ids,api_football_id,crest_url,logo_url,slug,is_active", false);
       const byTeamProviderId = new Map<string, any>();
       const byTeamNameCountry = new Map<string, any[]>();
       for (const team of teams) {
