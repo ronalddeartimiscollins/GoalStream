@@ -97,9 +97,10 @@ These are source-level observations from the current feature branch, not claims 
 - Added this roadmap as the project-wide priority tracker.
 - Reviewed the Home/navigation, Live Scores/Match Centre, Watch/HLS, News, Account, Admin, Premium, football data, sync Edge Function, and Worker source paths.
 - Updated `src/News.tsx` to validate the ESPN response shape, discard malformed articles, allow only HTTPS story/image URLs, and safely format invalid publication dates.
+- Updated `src/streaming.ts` to reject malformed broadcast events and display only records with approved rights and a valid live/upcoming status.
 - Updated Admin team deletion to block deletion when existing matches still reference that team, and added a confirmation before deleting a team or match. This reduces accidental and referential-integrity failures; backend deletion remains non-transactional and still needs a server-side atomic design.
 - Updated `.github/workflows/ci.yml` so pushes to `feat/**` branches run the TypeScript and production build checks.
-- GitHub Actions TypeScript and production build check passed for commit `74045433ff119d7ad6be5ac8e5be6535ce8597b2` (run #46).
+- GitHub Actions TypeScript and production build check passed for the News/CI changes (run #46) and the Admin delete-guard changes (run #48).
 - Remaining high-priority findings: unfinished Match Centre data panels; Watch backend intentionally has no authorised streams; Admin CRUD is multi-request and not atomic; Premium checkout provider is not connected; migration/RLS reconciliation remains outstanding.
 
-- A second build check is expected for the Admin delete-guard commit; verify its result before treating that change as build-verified.
+- GitHub Actions run #48 passed TypeScript and production build checks for the Admin delete-guard commit. The streaming-event validation change was committed immediately afterward and is included in the latest branch state; its final build verification is pending.
