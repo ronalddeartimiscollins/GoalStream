@@ -20,8 +20,15 @@ export function readAdminData(): AdminData {
 
 function cacheAdminData(value: AdminData): void {
   if (typeof window === 'undefined') return
-  window.localStorage.setItem(KEY, JSON.stringify(value))
-  window.dispatchEvent(new Event('goalstream-admin-data-updated'))
+  // This cache is only an optional UI convenience; Supabase remains the source of truth.
+  // Storage can be unavailable or full (for example, private browsing or quota limits),
+  // so a cache failure must never turn a successful database operation into an error.
+  try {
+    window.localStorage.setItem(KEY, JSON.stringify(value))
+    window.dispatchEvent(new Event('goalstream-admin-data-updated'))
+  } catch {
+    // Ignore optional cache failures. The next read can fetch fresh data from Supabase.
+  }
 }
 
 export async function loadAdminData(): Promise<AdminData> {
