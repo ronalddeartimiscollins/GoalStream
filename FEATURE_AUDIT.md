@@ -1,0 +1,68 @@
+# GoalStream feature audit
+
+Date: 2026-12-05  
+Repository: `ronalddeartimiscollins/GoalStream`  
+Working branch: `feat/product-feature-audit`  
+Audit type: source-level end-to-end architecture review. Runtime integration tests are tracked separately; no production data or services were changed.
+
+## Executive summary
+
+The mobile layout has already passed the seven-viewport smoke workflow, and the user reports the Render test site looks good on a physical phone. The application shell and most feature screens exist, but several important product capabilities are intentionally incomplete or still need live integration verification. GoalStream is not yet ready to claim full streaming, payment, or match-centre functionality.
+
+## Feature status
+
+| Area | Source-level status | Remaining verification |
+|---|---|---|
+| Home and navigation | Implemented: Home, Watch, Schedule, News, Profile; League Directory is reachable from Home | Check all navigation transitions and browser history/accessibility in E2E |
+| Live Scores | Supabase-backed match, team, competition and event queries; refresh button and 60-second polling | Verify real provider ingestion, freshness, timezone boundaries, stale/error handling and query permissions |
+| Match Centre | Overview and match-event timeline use stored data | Line Up, H2H, Prediction and Stats are explicit unavailable placeholders; connect verified data sources before presenting them as complete |
+| Watch / HLS | Rights-filtered event parsing and HLS/native player are implemented | Worker currently returns an empty schedule and 404 for playback; authorised rights-reviewed backend is a release blocker |
+| Schedule | Reuses Live Scores with date and status filters | Test date edges, Myanmar Time display, refresh and long-running polling |
+| Football News | ESPN public endpoint with response validation, HTTPS-only article/image URLs, loading/error/empty/retry states | External provider availability, CORS and schema changes need runtime monitoring |
+| Profile / Auth | Supabase email/password session handling, role lookup and sign-out | Test expired/refresh sessions, failed role lookup, cross-account transitions and unauthorized access |
+| Admin Dashboard | Supabase-backed teams/matches/competitions, sync tools, delete confirmation and team-reference guard | CRUD spans multiple requests and is not transactional; test partial failures, concurrent edits, RLS denial and rollback behavior |
+| Premium Dashboard | Trusted Edge Function checks signed-in user, approved admin email and database admin role; plan and role administration UI exists | Payment provider is not connected; paid checkout, webhook verification and trustworthy revenue reporting are not implemented |
+| League Directory | Local competition catalogue, search/region filtering, team listing and optional ESPN logo discovery | Confirm catalogue completeness expectations, provider fallback and directory data consistency |
+
+## Findings by priority
+
+### P1 — release-blocking product gaps
+
+1. **Authorised streaming backend is absent.** The Worker deliberately returns `{ events: [] }` for `GET /api/streams` and 404 for playback. This is a safe fail-closed state, not a defect to bypass. Implement only after written Myanmar-territory broadcast rights and a trusted playback provider are available.
+2. **Payment provider is not connected.** The Premium Edge Function reports `paymentProviderConnected: false`. Do not activate paid subscriptions or describe dashboard revenue as collected revenue until provider checkout, signed webhook verification, idempotency and reconciliation exist.
+3. **Match Centre data panels are unfinished.** Line Up, H2H, Prediction and Stats currently render explicit unavailable/coming-soon messages. Do not populate them with guessed data.
+4. **Admin writes are not atomic.** `src/adminStore.ts` performs upserts across multiple tables and then per-row deletes. A mid-operation failure can leave a partially applied change. The next architectural improvement should be a trusted transactional server-side operation (for example, a reviewed database RPC) with audit logging and tests; do not improvise a schema migration against production.
+
+### P2 — reliability and quality work
+
+5. **Live-score freshness is not proven end-to-end.** The UI polls the database every 60 seconds, but that alone does not ensure the upstream football provider is syncing at an appropriate cadence. Verify scheduler history, quota, provider timestamps and alerting.
+6. **News depends on a third-party browser endpoint.** Parsing and URL validation are present, but provider uptime, CORS and response changes remain external dependencies.
+7. **Authentication needs scenario testing.** The source has session retrieval, auth-state subscription and role lookup, but no automated tests currently exercise refresh, expiry, sign-out, or unauthorized role transitions.
+8. **Automated test coverage is limited.** CI currently performs dependency installation, TypeScript checking and a Vite production build. There are no dedicated unit/integration/E2E scripts in `package.json`.
+
+## Fix applied during this audit
+
+- **Admin optional cache resilience:** `cacheAdminData` now catches browser storage failures. Supabase remains the source of truth, and a full/unavailable `localStorage` can no longer turn an otherwise successful database load/write into an Admin error.
+- Verification for this commit: GitHub Actions CI is expected to run on the feature branch; do not mark the fix verified until its run completes successfully.
+
+## Existing verification evidence
+
+- Mobile layout smoke tests previously passed at 320x740, 360x800, 375x812, 390x844, 430x932, 768x1024 and 844x390.
+- User-reported physical-phone check: the Render test URL opened and looked good. This is visual/availability feedback, not proof of every backend action.
+- Before the cache fix, the latest feature-branch CI run completed successfully for TypeScript and Vite production build. The cache-fix commit requires its own CI result.
+- No live stream, payment transaction, production migration, or production deployment was performed as part of this audit.
+
+## Next execution order
+
+1. Verify CI for the Admin cache fix.
+2. Add focused automated tests around data parsing, match filtering and admin data operations.
+3. Design a transactional Admin write/delete endpoint or database RPC, first against isolated test data.
+4. Trace the football sync scheduler and confirm freshness/quota evidence.
+5. Add auth/role integration tests and review Supabase RLS/grants.
+6. Keep streaming and payment disabled until their rights/provider/security prerequisites are satisfied.
+
+## Guardrails
+
+- Work only on `feat/product-feature-audit` until changes are reviewed.
+- Do not merge PRs, deploy Cloudflare production, change production Supabase data/settings, alter DNS, or incur paid costs without separate explicit approval.
+- Preserve fail-closed streaming and never fabricate scores, lineups, predictions, payments or rights approvals.
