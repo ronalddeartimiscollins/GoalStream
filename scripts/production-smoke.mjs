@@ -1,5 +1,6 @@
 import { chromium } from 'playwright'
 
+// Re-run this workflow after each production Worker release to verify real Supabase-backed Match Centre navigation.
 const productionURL = 'https://goalstream.ronalddeartimiscollins.workers.dev'
 const viewports = [
   { name: 'phone', width: 390, height: 844 },
