@@ -30,7 +30,7 @@ const RESPONSE_HEADERS = [
   'range-unit'
 ]
 
-export default async (event) => {
+export const handler = async (event) => {
   const requestUrl = new URL(event.rawUrl || `https://netlify.local${event.path || '/'}`)
   let upstreamPath = requestUrl.pathname
 
