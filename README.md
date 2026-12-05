@@ -6,6 +6,20 @@ A Myanmar-focused, free-to-watch football streaming platform prototype built wit
 
 GoalStream is a **live football video platform**, not a live-score app. The intended model is free viewing supported by advertising and sponsorship. It is intended to catalogue professional football leagues and competitions worldwide, while excluding Myanmar football clubs. Live video will be available only for events covered by written digital/OTT distribution permission for the Myanmar territory. A worldwide catalogue does not mean worldwide live-streaming rights.
 
+## Free-first development approach
+
+GoalStream will be built and tested using free tools and free service tiers wherever possible. Do not introduce paid subscriptions, paid APIs, paid hosting, or paid developer tools as prerequisites for the initial build.
+
+Initial approach:
+- Keep the application deployable on an available free hosting tier.
+- Prefer local/static competition catalogue data and open-source libraries while the directory is being developed.
+- Use free database or authentication tiers only when needed, and keep the app usable in development without requiring paid services.
+- Build the admin and catalogue workflows before connecting any live broadcast provider.
+- Keep API keys and provider secrets on the server; never expose secrets in browser code.
+- Clearly identify free-tier limits and avoid silently switching to a paid plan.
+
+Free development does not grant permission to retransmit matches. Live video must still use a feed that GoalStream is authorised to distribute in Myanmar. Until an authorised feed is connected, the app should continue to show a safe unavailable/coming-soon state rather than an unlicensed stream.
+
 ## Run locally
 
 ```bash
