@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import type { FormEvent } from 'react'
 import type { Session } from '@supabase/supabase-js'
 import { ArrowLeft, Crown, LogIn, LogOut, ShieldAlert, ShieldCheck, UserRound } from 'lucide-react'
 import { AdminDashboard } from './AdminDashboard'
@@ -62,7 +63,7 @@ export function AccountPanel() {
     return () => { active = false }
   }, [session?.user.id])
 
-  const adminSignIn = async (event: React.FormEvent<HTMLFormElement>) => {
+  const adminSignIn = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
     if (!supabase) {
       setError('Supabase is not connected. Check the Vercel environment variables.')
