@@ -1,14 +1,19 @@
-import { useState } from 'react'
-import { Activity, CalendarDays, ChevronRight, CirclePlay, Heart, Home, ShieldCheck, Settings, X, Trophy } from 'lucide-react'
-import { LeagueDirectory } from './LeagueDirectory'
-import { AccountPanel } from './AccountPanel'
-import { LiveScores } from './LiveScores'
+import { lazy, Suspense, useState } from 'react'
+import './product.css'
+import { Activity, CalendarDays, ChevronRight, CirclePlay, Home, Newspaper, ShieldCheck, Tv, UserRound, X, Trophy } from 'lucide-react'
+const LeagueDirectory = lazy(() => import('./LeagueDirectory').then(module => ({ default: module.LeagueDirectory })))
+const AccountPanel = lazy(() => import('./AccountPanel').then(module => ({ default: module.AccountPanel })))
+const LiveScores = lazy(() => import('./LiveScores').then(module => ({ default: module.LiveScores })))
+const WatchPage = lazy(() => import('./Watch').then(module => ({ default: module.WatchPage })))
+const NewsPage = lazy(() => import('./News').then(module => ({ default: module.NewsPage })))
 
-type Tab = 'Home' | 'Matches' | 'Favourite' | 'Leagues' | 'Settings'
-const tabs: { name: Tab; icon: typeof Home }[] = [
-  { name: 'Home', icon: Home }, { name: 'Matches', icon: CalendarDays },
-  { name: 'Favourite', icon: Heart }, { name: 'Leagues', icon: Trophy },
-  { name: 'Settings', icon: Settings }
+type Tab = 'Home' | 'Watch' | 'Schedule' | 'News' | 'Profile' | 'Leagues'
+const tabs: { name: Exclude<Tab, 'Leagues'>; icon: typeof Home }[] = [
+  { name: 'Home', icon: Home },
+  { name: 'Watch', icon: Tv },
+  { name: 'Schedule', icon: CalendarDays },
+  { name: 'News', icon: Newspaper },
+  { name: 'Profile', icon: UserRound }
 ]
 
 export default function App() {
@@ -20,26 +25,33 @@ export default function App() {
 
   return <div className="app-shell">
     <header className="topbar">
-      <button className="brand" onClick={() => go('Home')}><span className="brand-mark"><Activity size={20}/></span><span>goal<span>stream</span><small>FOOTBALL, LIVE.</small></span></button>
-      <div className="top-actions"><span className="api-status"><i/> LIVE SCORES BETA</span><button className="icon-btn" aria-label="Notifications" onClick={() => setNotice(v => !v)}>{notice ? <X size={18}/> : <CirclePlay size={18}/>}</button><span className="avatar">GS</span></div>
+      <button className="brand" onClick={() => go('Home')} aria-label="GoalStream home"><span className="brand-mark"><Activity size={20}/></span><span>goal<span>stream</span><small>FOOTBALL, LIVE.</small></span></button>
+      <div className="top-actions"><span className="api-status"><i/> LIVE SCORES BETA</span><button className="icon-btn" aria-label="Service information" onClick={() => setNotice(v => !v)}>{notice ? <X size={18}/> : <CirclePlay size={18}/>}</button><span className="avatar">GS</span></div>
     </header>
-    {notice && <div className="notice-banner"><span>Live scores are being connected. Fixtures will appear after the first provider sync.</span><button onClick={() => setNotice(false)}><X size={15}/></button></div>}
+    {notice && <div className="notice-banner"><span>GoalStream combines verified football data with authorised broadcasts. Stream availability depends on publishing and rights approval.</span><button onClick={() => setNotice(false)} aria-label="Close notice"><X size={15}/></button></div>}
     <main className="main-content">
+      <Suspense fallback={<div className="page-loading">Loading GoalStream…</div>}>
       {selectedMatchId ? <LiveScores selectedMatchId={selectedMatchId} onBack={() => setSelectedMatchId(null)}/> : <>
         {tab === 'Home' && <>
-          <section className="welcome-row"><div><span className="eyebrow">FOOTBALL FROM AROUND THE WORLD</span><h1>Every match.<br/><em>Every moment.</em></h1><p>Follow live scores, upcoming matches and football from around the world.</p></div><div className="hero-ball">⚽</div></section>
-          <section className="live-strip"><div className="live-strip-icon"><CirclePlay size={18}/></div><div><b>Live football scores</b><span>Scores and upcoming matches from leagues worldwide, updated from our match database.</span></div><button onClick={() => go('Matches')}>Explore <ChevronRight size={15}/></button></section>
-          <section className="section-block"><div className="section-heading"><div><span className="eyebrow">MATCH CENTRE</span><h2>Live Scores & Upcoming Matches</h2></div><button className="text-link" onClick={() => go('Matches')}>View all <ChevronRight size={15}/></button></div><LiveScores compact onMatchSelect={setSelectedMatchId}/></section>
-          <section className="rights-card"><ShieldCheck size={20}/><div><b>Reliable football data</b><p>Match information will be synced from a football data provider. Scores may vary by competition coverage and provider update timing.</p></div></section>
+          <section className="welcome-row"><div><span className="eyebrow">FOOTBALL FROM AROUND THE WORLD</span><h1>Every match.<br/><em>Every moment.</em></h1><p>Follow live scores, discover fixtures, catch authorised broadcasts and stay close to the game.</p><div className="home-hero-actions"><button onClick={() => go('Watch')}><CirclePlay size={16}/> Watch football</button><button className="secondary" onClick={() => go('Schedule')}>View schedule <ChevronRight size={15}/></button></div></div><div className="hero-ball">⚽</div></section>
+          <section className="live-strip"><div className="live-strip-icon"><Activity size={18}/></div><div><b>Live scores and match centre</b><span>Follow verified scores, upcoming matches and match details.</span></div><button onClick={() => go('Schedule')}>Explore <ChevronRight size={15}/></button></section>
+          <section className="section-block"><div className="section-heading"><div><span className="eyebrow">MATCH CENTRE</span><h2>Live Scores & Upcoming Matches</h2></div><button className="text-link" onClick={() => go('Schedule')}>View all <ChevronRight size={15}/></button></div><LiveScores compact onMatchSelect={setSelectedMatchId}/></section>
+          <section className="home-discovery-grid">
+            <button className="home-discovery-card" onClick={() => go('Leagues')}><Trophy size={20}/><span><b>Explore leagues</b><small>Browse competitions and teams</small></span><ChevronRight size={16}/></button>
+            <button className="home-discovery-card" onClick={() => go('News')}><Newspaper size={20}/><span><b>Latest football news</b><small>Stories from around the game</small></span><ChevronRight size={16}/></button>
+          </section>
+          <section className="rights-card"><ShieldCheck size={20}/><div><b>Official broadcasts only</b><p>Video is shown only when a broadcaster or rights holder has approved the feed for GoalStream.</p></div></section>
         </>}
+        {tab === 'Watch' && <WatchPage/>}
+        {tab === 'Schedule' && <><PageTitle eyebrow="MATCHDAY" title="Match schedule" sub="Live scores, upcoming fixtures and recent results from around the world."/><LiveScores onMatchSelect={setSelectedMatchId}/></>}
+        {tab === 'News' && <NewsPage/>}
+        {tab === 'Profile' && <AccountPanel/>}
         {tab === 'Leagues' && <LeagueDirectory/>}
-        {tab === 'Matches' && <><PageTitle eyebrow="MATCHDAY" title="Matches" sub="Live scores, upcoming matches and recent results from around the world."/><LiveScores onMatchSelect={setSelectedMatchId}/></>}
-        {tab === 'Favourite' && <><PageTitle eyebrow="YOUR PICKS" title="Favourite" sub="Your saved teams, leagues and matches will appear here."/><div className="empty-state favourite-empty"><Heart size={28}/><strong>No favourites yet</strong><p>Open Leagues to explore competitions and start building your favourites.</p><button onClick={() => go('Leagues')}>Explore leagues <ChevronRight size={15}/></button></div></>}
-        {tab === 'Settings' && <AccountPanel/>}
       </>}
+      </Suspense>
     </main>
-    <nav className="bottom-nav">{tabs.map(({name, icon: Icon}) => <button key={name} className={tab === name ? 'active' : ''} onClick={() => go(name)}><span className="nav-icon"><Icon size={19}/></span><small>{name}</small></button>)}</nav>
-    <footer className="footer-note">GOALSTREAM <span>·</span> LIVE FOOTBALL SCORES</footer>
+    <nav className="bottom-nav" aria-label="Main navigation">{tabs.map(({name, icon: Icon}) => <button key={name} className={tab === name || (name === 'Schedule' && tab === 'Leagues') ? 'active' : ''} onClick={() => go(name)} aria-current={tab === name ? 'page' : undefined}><span className="nav-icon"><Icon size={19}/></span><small>{name}</small></button>)}</nav>
+    <footer className="footer-note">GOALSTREAM <span>·</span> FOOTBALL, LIVE.</footer>
   </div>
 }
 

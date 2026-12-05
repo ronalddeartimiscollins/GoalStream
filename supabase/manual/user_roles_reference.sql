@@ -1,6 +1,9 @@
+-- REFERENCE ONLY — NOT A TRACKED PRODUCTION MIGRATION.
+-- The production user_roles table exists, but this version is absent from remote migration history.
+-- Keep this file outside supabase/migrations until the complete schema history is recovered.
+-- Do not apply it with db push or run it against production without a reviewed reconciliation plan.
 -- GoalStream account roles.
--- Run this migration in the Supabase SQL Editor.
--- After the administrator signs in with Google once, run the bootstrap
+-- After the administrator signs in with email and password once, run the bootstrap
 -- statement at the bottom to assign the admin role to the approved email.
 
 create table if not exists public.user_roles (
@@ -25,9 +28,5 @@ create policy "Users can read their own role"
 -- Assign roles only from the Supabase SQL Editor or a trusted server
 -- using a server-only secret key. Never expose that key in VITE_* variables.
 
--- Run AFTER ronalddeartimiscollins@gmail.com has completed Google sign-in:
-insert into public.user_roles (user_id, role)
-select id, 'admin'
-from auth.users
-where lower(email) = lower('ronalddeartimiscollins@gmail.com')
-on conflict (user_id) do update set role = 'admin';
+-- Bootstrap an administrator only through a reviewed, private SQL operation.
+-- Do not embed administrator email addresses or user IDs in source control.

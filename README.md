@@ -39,13 +39,12 @@ Free development does not grant permission to retransmit matches. Live video mus
 ## Guest, Premium and Admin accounts
 
 - Browsing the worldwide competition catalogue and using free viewing does not require an account.
-- Premium is optional: users sign in with Google only when they want an ad-free subscription. Subscription checkout and payment verification are not connected yet, so signing in alone does not activate Premium.
-- Admin access uses Google sign-in and is restricted to `ronalddeartimiscollins@gmail.com` plus an explicit `admin` role in Supabase.
-- The app uses Supabase Auth's Google OAuth provider. Set `VITE_SUPABASE_URL` and `VITE_SUPABASE_PUBLISHABLE_KEY` in Vercel (and local development) after creating a Supabase project and enabling Google in Authentication → Providers.
-- Add the app's origin to Supabase Auth URL Configuration. In Google Cloud OAuth credentials, add the app origin as an authorised JavaScript origin and the Supabase project's callback URL as an authorised redirect URI.
-- Run `supabase/migrations/20261205000100_user_roles.sql` in the Supabase SQL Editor. The administrator must sign in with Google once before running the final bootstrap INSERT in that SQL file (or run the whole script again after first sign-in).
+- Premium is optional and remains inactive until a trusted subscription/payment verification flow is connected. The current account interface uses Supabase email/password authentication.
+- Admin access currently uses Supabase email/password sign-in and is restricted to the approved administrator email plus an explicit `admin` role in Supabase.
+- Configure `VITE_SUPABASE_URL` and `VITE_SUPABASE_PUBLISHABLE_KEY` as Cloudflare Worker build-time environment variables (or in local development), and enable the Email provider in Supabase Auth.
+- Create the administrator's Auth account and set its password in Supabase Auth. After the first sign-in, run `supabase/migrations/20261205000100_user_roles.sql` in the Supabase SQL Editor (or rerun its bootstrap INSERT) to assign the `admin` role.
 - The `user_roles` table permits authenticated users to read only their own role. Client-side role changes are not allowed; assign Premium roles only from a trusted server/payment webhook or the Supabase SQL Editor.
-- **Important prototype limitation:** custom competition/team/match CRUD still uses browser local storage. The login gate is not a replacement for server-side authorisation of admin data operations. Before public launch, move admin records to a database with strict RLS/protected server routes and audit logging.
+- Competition, team and match administration currently reads and writes Supabase tables through `src/adminStore.ts`. The public tables have RLS enabled and admin write policies; keep those policies as the source of authorization and never rely on the client-side UI gate alone. Add server-side audit logging before production launch.
 - Adding a match record does not publish it as an authorised broadcast. Broadcast publication remains a separate rights-reviewed workflow.
 
 ## Run locally
@@ -62,21 +61,28 @@ npm run build
 npm run preview
 ```
 
-## Deploy to Vercel
+## Deploy to Cloudflare Workers
 
-1. Import this GitHub repository in Vercel.
-2. Framework preset: **Vite**.
-3. Build command: `npm run build`.
-4. Output directory: `dist`.
-5. Deploy.
+GoalStream uses the existing Cloudflare Worker `goalstream` and Workers Static Assets. The tracked `wrangler.jsonc` serves the Vite `dist/` directory as a single-page application and proxies only the fixed Supabase origin through `/sb/*`.
+
+Local deployment:
+
+```bash
+npm install
+npm run build
+npx wrangler@4 deploy
+```
+
+Cloudflare Workers Builds is already connected to this GitHub repository. It builds and deploys `main` to production and creates a Preview for `fix/mobile-responsive`. The Wrangler `previews` block is required by the Preview deploy command. Preview builds intentionally omit the Supabase URL and publishable key, so the app UI does not connect to the production database. The fixed `/sb` proxy remains subject to Supabase RLS and must never be treated as a private-data boundary. Production build variables are managed in Cloudflare Workers Builds. Never commit service-role keys or stream-signing secrets.
 
 ## Current streaming MVP status
 
-- Viewer navigation has been refocused around **Home / Watch / Schedule / News / Profile**.
+- The main navigation is **Home / Watch / Schedule / News / Profile**. The worldwide league directory is reachable from Home.
+- Watch uses a rights-filtered broadcast schedule and mounts the HLS player only for approved events. The news page requests current football stories from ESPN's public soccer news feed.
 - The HLS player uses HLS.js in browsers without native HLS support and native HLS where available.
 - The player requests a playback URL from `GET /api/streams/:eventId/playback`. The server must check the event's rights status and return a short-lived playback URL.
 - The broadcast schedule is requested from `GET /api/streams`. Only events with `rightsStatus: "approved"` are displayed.
-- No real stream, match listing, or broadcast rights are fabricated. The current Vercel API handlers deliberately return an empty schedule and deny playback; they are fail-closed placeholders until a rights-cleared feed, database and provider integration are configured.
+- No real stream or broadcast rights are fabricated. The `/api/streams` and `/api/streams/:eventId/playback` backend endpoints still need to be implemented on the Cloudflare Worker or a trusted Supabase Edge Function. Until then, the Watch page displays an unavailable/empty state and playback remains fail-closed.
 
 ## Backend API contracts to implement
 

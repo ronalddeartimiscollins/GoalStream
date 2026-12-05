@@ -1,0 +1,40 @@
+name: GoalStream Match Centre QA
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - feat/**
+  pull_request:
+    branches:
+      - develop
+      - main
+
+jobs:
+  match-centre:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install project dependencies
+        run: npm install --no-package-lock
+      - name: Install Playwright
+        run: |
+          npm install --no-save --no-package-lock playwright
+          npx playwright install --with-deps chromium
+      - name: Build with isolated mock Supabase settings
+        run: npm run build
+        env:
+          VITE_SUPABASE_URL: http://127.0.0.1:54321
+          VITE_SUPABASE_PUBLISHABLE_KEY: sb_publishable_goalstream_e2e_mock_only
+      - name: Start local production preview
+        run: |
+          npm run preview -- --host 127.0.0.1 > /tmp/goalstream-preview.log 2>&1 &
+          echo $! > /tmp/goalstream-preview.pid
+      - name: Test Match Centre click-through and mobile layouts
+        run: node scripts/match-centre-qa.mjs

@@ -79,7 +79,7 @@ export function AccountPanel() {
   const adminSignIn = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
     if (!supabase) {
-      setError('Supabase is not connected. Check the Vercel environment variables.')
+      setError('Supabase is not connected. Check the deployment environment variables.')
       return
     }
     if (adminEmail.trim().toLowerCase() !== ADMIN_EMAIL) {

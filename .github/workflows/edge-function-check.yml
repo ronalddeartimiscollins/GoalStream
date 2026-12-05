@@ -1,0 +1,28 @@
+name: Supabase Edge Function CI
+
+on:
+  push:
+    branches: [main, develop, "fix/**", "feat/**"]
+    paths:
+      - "supabase/functions/**"
+      - ".github/workflows/edge-function-check.yml"
+  pull_request:
+    branches: [main, develop, "fix/**"]
+    paths:
+      - "supabase/functions/**"
+      - ".github/workflows/edge-function-check.yml"
+
+jobs:
+  check-sync-football:
+    name: Type-check sync-football Edge Function
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+      - name: Set up Deno
+        uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.x
+      - name: Type-check Edge Function
+        working-directory: supabase/functions/sync-football
+        run: deno check index.ts
