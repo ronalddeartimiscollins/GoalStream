@@ -1,11 +1,11 @@
-import { useState } from 'react'
+import { lazy, Suspense, useState } from 'react'
 import './product.css'
 import { Activity, CalendarDays, ChevronRight, CirclePlay, Home, Newspaper, ShieldCheck, Tv, UserRound, X, Trophy } from 'lucide-react'
-import { LeagueDirectory } from './LeagueDirectory'
-import { AccountPanel } from './AccountPanel'
-import { LiveScores } from './LiveScores'
-import { WatchPage } from './Watch'
-import { NewsPage } from './News'
+const LeagueDirectory = lazy(() => import('./LeagueDirectory').then(module => ({ default: module.LeagueDirectory })))
+const AccountPanel = lazy(() => import('./AccountPanel').then(module => ({ default: module.AccountPanel })))
+const LiveScores = lazy(() => import('./LiveScores').then(module => ({ default: module.LiveScores })))
+const WatchPage = lazy(() => import('./Watch').then(module => ({ default: module.WatchPage })))
+const NewsPage = lazy(() => import('./News').then(module => ({ default: module.NewsPage })))
 
 type Tab = 'Home' | 'Watch' | 'Schedule' | 'News' | 'Profile' | 'Leagues'
 const tabs: { name: Exclude<Tab, 'Leagues'>; icon: typeof Home }[] = [
@@ -30,6 +30,7 @@ export default function App() {
     </header>
     {notice && <div className="notice-banner"><span>GoalStream combines verified football data with authorised broadcasts. Stream availability depends on publishing and rights approval.</span><button onClick={() => setNotice(false)} aria-label="Close notice"><X size={15}/></button></div>}
     <main className="main-content">
+      <Suspense fallback={<div className="page-loading">Loading GoalStream…</div>}>
       {selectedMatchId ? <LiveScores selectedMatchId={selectedMatchId} onBack={() => setSelectedMatchId(null)}/> : <>
         {tab === 'Home' && <>
           <section className="welcome-row"><div><span className="eyebrow">FOOTBALL FROM AROUND THE WORLD</span><h1>Every match.<br/><em>Every moment.</em></h1><p>Follow live scores, discover fixtures, catch authorised broadcasts and stay close to the game.</p><div className="home-hero-actions"><button onClick={() => go('Watch')}><CirclePlay size={16}/> Watch football</button><button className="secondary" onClick={() => go('Schedule')}>View schedule <ChevronRight size={15}/></button></div></div><div className="hero-ball">⚽</div></section>
@@ -47,6 +48,7 @@ export default function App() {
         {tab === 'Profile' && <AccountPanel/>}
         {tab === 'Leagues' && <LeagueDirectory/>}
       </>}
+      </Suspense>
     </main>
     <nav className="bottom-nav" aria-label="Main navigation">{tabs.map(({name, icon: Icon}) => <button key={name} className={tab === name || (name === 'Schedule' && tab === 'Leagues') ? 'active' : ''} onClick={() => go(name)} aria-current={tab === name ? 'page' : undefined}><span className="nav-icon"><Icon size={19}/></span><small>{name}</small></button>)}</nav>
     <footer className="footer-note">GOALSTREAM <span>·</span> FOOTBALL, LIVE.</footer>
