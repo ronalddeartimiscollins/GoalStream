@@ -168,3 +168,14 @@ The Match Centre is a core product priority. The feature branch already contains
 - Selected-match score uses a polite live region so refreshed scores can be announced by assistive technologies.
 - Added keyboard focus visibility for match cards, tabs and Back navigation, plus touch and reduced-motion refinements.
 - This is incremental accessibility/interaction polish, not completion of the premium Match Centre task. Correct-match click-through, event rendering, small-screen regression and Render visual QA still require explicit verification. No production deploy or database changes.
+
+## Production release and Match Centre E2E update — 2026-12-05
+
+- Owner approved release changes to main and the Cloudflare production Worker on 2026-12-05. The complete release PR must be retargeted to main and all checks re-run against that base before merge.
+- Added a Playwright workflow using isolated mock Supabase responses. It verifies the exact match card opens the matching Match Centre, score and event timeline are correct, Stats/Line Up show honest unavailable states, Back returns to the list, switching to a second fixture does not retain the first score, and Overview resets on selection change.
+- All seven viewports passed: 320x740, 360x800, 375x812, 390x844, 430x932, 768x1024 and 844x390. Workflow run #47538971810 passed; frontend TypeScript/production build run #47538971973 passed.
+- The test uses mock data and does not prove the live Supabase/provider integration. Cloudflare feature Preview build succeeded, but Preview has no Supabase publishable key by design. No real-data Preview connection or production writes were made.
+- Read-only production snapshot at 2026-12-05 15:55 UTC: 223 matches marked live; 123 live matches have kickoffs more than three hours old; zero finished or scheduled rows; zero fixtures in the next seven days. The source fix to reconcile a rolling -2/+7 day window is not deployed. API usage is 17/25; the existing two-hour cron remains active and unchanged.
+- Production contains a user_roles table with RLS enabled and one row, but the corresponding repository migration version is not present in remote migration history. Eight other applied schema/scheduler migration definitions remain missing. Do not apply schema migrations or reconstruct missing SQL by guesswork.
+- The sync-football Edge Function remains at production version 15; source changes are not deployed. Review the exact diff and quota before deployment. No Supabase rows, schema, migrations, cron jobs, Edge Functions, Cloudflare production Worker or DNS were changed in this audit step.
+- The Vercel GitHub status is rate-limited for 24 hours; the configured production host is Cloudflare Workers Builds, whose feature Preview build succeeded.
