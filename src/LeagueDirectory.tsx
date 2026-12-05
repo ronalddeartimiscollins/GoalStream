@@ -36,7 +36,7 @@ const COUNTRY_FLAGS: Record<string,string> = {
 const CONTINENT_COUNTRIES: Record<string, FootballRegion> = {
   Myanmar:'Asia',India:'Asia',Thailand:'Asia',Malaysia:'Asia',Indonesia:'Asia',Vietnam:'Asia',
   Bangladesh:'Asia',Japan:'Asia','South Korea':'Asia',China:'Asia','Saudi Arabia':'Asia',
-  Qatar:'Asia',Australia:'Oceania',New Zealand:'Oceania',Brazil:'South America',
+  Qatar:'Asia',Australia:'Oceania','New Zealand':'Oceania',Brazil:'South America',
   Argentina:'South America',Colombia:'South America',Chile:'South America',Peru:'South America',
   Mexico:'North America',Canada:'North America','United States':'North America',
   'South Africa':'Africa',Egypt:'Africa',Morocco:'Africa',Tunisia:'Africa',Algeria:'Africa',
