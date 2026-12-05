@@ -153,7 +153,7 @@ export function LiveScores({ compact = false, selectedMatchId = null, onMatchSel
     {loading ? <div className="live-scores-empty"><Activity size={22}/><b>Loading match details…</b></div>
       : !selectedMatch ? <div className="live-scores-empty"><b>Match not found</b><p>This match may no longer be in the current fixture list.</p><button type="button" onClick={onBack}>Back to matches</button></div>
       : <>
-        <div className="match-detail-heading"><span className="eyebrow">MATCH CENTRE</span><h1>{selectedHome?.name ?? 'Home'} <span>vs</span> {selectedAway?.name ?? 'Away'}</h1><p>{competitionById.get(selectedMatch.competition_id)?.name ?? 'Football'} · {kickoffLabel(selectedMatch.kickoff_at)} · Myanmar Time</p></div>
+        <div className="match-detail-heading"><span className="eyebrow">MATCH CENTRE</span><p>{competitionById.get(selectedMatch.competition_id)?.name ?? 'Football'} · {kickoffLabel(selectedMatch.kickoff_at)} · Myanmar Time</p></div>
         <section className="match-centre-panel match-detail-panel" aria-label={`Match centre: ${selectedHome?.name ?? 'Home'} vs ${selectedAway?.name ?? 'Away'}`}>
           <div className="match-centre-hero">
             <div className="match-centre-side">{selectedHome?.crest_url ? <img src={selectedHome.crest_url} alt="" loading="lazy"/> : <span className="live-score-crest">{initials(selectedHome?.name ?? 'Home')}</span>}<b>{selectedHome?.name ?? 'Home team'}</b></div>
