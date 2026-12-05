@@ -1302,3 +1302,34 @@ button, input, select, textarea { touch-action: manipulation; }
 .popular-league-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
 .global-team-search{padding-top:15px;border-top:1px solid #ffffff14}
 @media(max-width:600px){.popular-league-grid{grid-template-columns:minmax(0,1fr)}}
+
+
+/* Header alignment: keep the GS initials centered inside a true circle */
+.top-actions{display:flex;align-items:center;gap:clamp(8px,2vw,17px);min-width:0}
+.api-status{white-space:nowrap;line-height:1;flex:none}
+.avatar{
+  display:inline-grid;
+  place-items:center;
+  flex:0 0 36px;
+  width:36px;
+  min-width:36px;
+  height:36px;
+  padding:0;
+  line-height:1;
+  text-align:center;
+  border-radius:50%;
+  box-sizing:border-box;
+  overflow:hidden;
+}
+@media(max-width:600px){
+  .topbar{padding-inline:14px;gap:10px}
+  .top-actions{gap:8px}
+  .api-status{font-size:8px;letter-spacing:.7px;gap:5px}
+  .avatar{flex-basis:34px;width:34px;min-width:34px;height:34px}
+}
+@media(max-width:360px){
+  .topbar{padding-inline:10px}
+  .top-actions{gap:6px}
+  .api-status{font-size:7px;letter-spacing:.4px}
+  .avatar{flex-basis:32px;width:32px;min-width:32px;height:32px}
+}
