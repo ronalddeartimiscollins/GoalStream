@@ -213,7 +213,7 @@ Deno.serve(async (req: Request) => {
           if (error) return json({ error: "Could not save the global competition catalogue.", details: error.message, saved_before_error: offset, expected: catalogueRows.length }, 500);
         }
         const sentinel = catalogueRows.find((row: any) => /:\\d{4}$/.test(row.data_status)) ?? catalogueRows[0];
-        const sentinelSeason = Number(String(sentinel.data_status).match(/:(\\d{4})$/)?.[1] ?? 0);
+        const sentinelSeason = Number(String(sentinel.data_status).match(/:(\d{4})$/)?.[1] ?? 0);
         const sentinelStatus = sentinelSeason
           ? "api-football-directory:ready:pending:" + sentinelSeason
           : "api-football-directory:ready:complete:no-season";
