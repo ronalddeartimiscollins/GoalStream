@@ -93,7 +93,8 @@ export function LiveScores({ compact = false, selectedMatchId = null, onMatchSel
   }, [selectedMatchId])
 
   const load = useCallback(async (manual = false) => {
-    if (!supabase) { setError('GoalStream database is not configured.'); setLoading(false); return }
+    const client = supabase
+    if (!client) { setError('GoalStream database is not configured.'); setLoading(false); return }
     activeLoad.current?.abort()
     const controller = new AbortController()
     activeLoad.current = controller
@@ -105,7 +106,7 @@ export function LiveScores({ compact = false, selectedMatchId = null, onMatchSel
       const rows: MatchRow[] = []
       const pageSize = 1000
       for (let page = 0; ; page++) {
-        const { data: matchData, error: matchError } = await supabase.from('matches')
+        const { data: matchData, error: matchError } = await client.from('matches')
           .select('id,kickoff_at,status,home_score,away_score,elapsed_minute,competition_id,home_team_id,away_team_id')
           .gte('kickoff_at', from).lte('kickoff_at', to).order('kickoff_at', { ascending: true })
           .range(page * pageSize, (page + 1) * pageSize - 1).abortSignal(controller.signal)
@@ -124,9 +125,9 @@ export function LiveScores({ compact = false, selectedMatchId = null, onMatchSel
         return chunks
       }
       const [teamResults, competitionResults] = await Promise.all([
-        Promise.all(chunkIds(teamIds).map(ids => supabase.from('teams')
+        Promise.all(chunkIds(teamIds).map(ids => client.from('teams')
           .select('id,name,crest_url,country').in('id', ids).abortSignal(controller.signal))),
-        Promise.all(chunkIds(competitionIds).map(ids => supabase.from('competitions')
+        Promise.all(chunkIds(competitionIds).map(ids => client.from('competitions')
           .select('id,name,country').in('id', ids).abortSignal(controller.signal)))
       ])
       for (const result of teamResults) if (result.error) throw result.error
