@@ -95,10 +95,10 @@ export function PremiumDashboard() {
     </div>
 
     <div className="premium-metrics">
-      <article><span className="premium-metric-icon"><Users size={19}/></span><div><b>{loading ? '—' : metrics?.totalUsers ?? 0}</b><span>Total Users</span><small>Registered accounts</small></div></article>
-      <article><span className="premium-metric-icon gold"><Crown size={19}/></span><div><b>{loading ? '—' : metrics?.premiumUsers ?? 0}</b><span>Premium Users</span><small>Premium access active</small></div></article>
-      <article><span className="premium-metric-icon"><UserRound size={19}/></span><div><b>{loading ? '—' : metrics?.freeUsers ?? 0}</b><span>Free Users</span><small>Free registered accounts</small></div></article>
-      <article><span className="premium-metric-icon"><Wallet size={19}/></span><div><b className="premium-revenue-value">{loading ? '—' : revenueText}</b><span>Total Revenue</span><small>{metrics?.paymentProviderConnected ? 'Recorded paid transactions' : 'Checkout not connected yet'}</small></div></article>
+      <article><span className="premium-metric-icon"><Users size={19}/></span><div><b>{loading || !metrics ? '—' : metrics.totalUsers}</b><span>Total Users</span><small>Registered accounts</small></div></article>
+      <article><span className="premium-metric-icon gold"><Crown size={19}/></span><div><b>{loading || !metrics ? '—' : metrics.premiumUsers}</b><span>Premium Users</span><small>Premium access active</small></div></article>
+      <article><span className="premium-metric-icon"><UserRound size={19}/></span><div><b>{loading || !metrics ? '—' : metrics.freeUsers}</b><span>Free Users</span><small>Free registered accounts</small></div></article>
+      <article><span className="premium-metric-icon"><Wallet size={19}/></span><div><b className="premium-revenue-value">{loading || !metrics ? '—' : revenueText}</b><span>Total Revenue</span><small>{metrics?.paymentProviderConnected ? 'Recorded paid transactions' : 'Checkout not connected yet'}</small></div></article>
     </div>
 
     {error && <div className="premium-alert error" role="alert">{error}</div>}
@@ -122,7 +122,7 @@ export function PremiumDashboard() {
       {!loading && !data?.plans.length && <div className="premium-empty">Subscription plans could not be loaded.</div>}
     </div>
 
-    <div className="premium-section-heading premium-users-heading"><div><span className="eyebrow">ACCOUNTS</span><h3>User Management</h3><p>Search registered accounts and control Premium access.</p></div><span className="premium-user-count">{data?.users.length ?? 0} accounts</span></div>
+    <div className="premium-section-heading premium-users-heading"><div><span className="eyebrow">ACCOUNTS</span><h3>User Management</h3><p>Search registered accounts and control Premium access.</p></div><span className="premium-user-count">{data ? data.users.length : '—'} accounts</span></div>
     <div className="premium-user-tools">
       <label className="premium-search"><Search size={16}/><input value={search} onChange={event => setSearch(event.target.value)} placeholder="Search by email address"/></label>
       <select value={filter} onChange={event => setFilter(event.target.value as typeof filter)} aria-label="Filter users"><option value="all">All users</option><option value="premium">Premium</option><option value="free">Free</option></select>
@@ -138,9 +138,11 @@ export function PremiumDashboard() {
 
     <div className="premium-section-heading premium-payments-heading"><div><span className="eyebrow">BILLING</span><h3>Payment & Revenue</h3><p>Verified transactions and collected revenue.</p></div><span className="premium-connection"><span/> Checkout not connected</span></div>
     <div className="premium-payment-panel">
-      {!data?.payments.length
-        ? <div className="premium-empty"><CreditCard size={24}/><b>No payment records yet</b><span>Connect a payment provider before accepting subscriptions. Revenue will appear here after verified payments arrive.</span></div>
-        : <div className="premium-payment-table"><div className="premium-payment-head"><span>USER</span><span>PLAN</span><span>AMOUNT</span><span>STATUS</span><span>DATE</span></div>{data.payments.map(payment => <div className="premium-payment-row" key={payment.id}><b>{payment.email}</b><span>{payment.plan_id ?? '—'}</span><span>{money(Number(payment.amount), payment.currency)}</span><span className={'payment-status ' + payment.status}>{payment.status}</span><span>{dateLabel(payment.created_at)}</span></div>)}</div>}
+      {!data
+        ? <div className="premium-empty"><CreditCard size={24}/><b>Payment history unavailable</b><span>Refresh the dashboard after the account data connection is restored.</span></div>
+        : !data.payments.length
+          ? <div className="premium-empty"><CreditCard size={24}/><b>No payment records yet</b><span>Connect a payment provider before accepting subscriptions. Revenue will appear here after verified payments arrive.</span></div>
+          : <div className="premium-payment-table"><div className="premium-payment-head"><span>USER</span><span>PLAN</span><span>AMOUNT</span><span>STATUS</span><span>DATE</span></div>{data.payments.map(payment => <div className="premium-payment-row" key={payment.id}><b>{payment.email}</b><span>{payment.plan_id ?? '—'}</span><span>{money(Number(payment.amount), payment.currency)}</span><span className={'payment-status ' + payment.status}>{payment.status}</span><span>{dateLabel(payment.created_at)}</span></div>)}</div>}
     </div>
     <p className="premium-footnote"><ShieldCheck size={14}/> Free accounts stay free by default. Admin access is protected and cannot be changed from this screen.</p>
   </section>
