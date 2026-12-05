@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { RefreshCw, CalendarDays, Activity, ChevronDown, Clock3, ArrowLeft } from 'lucide-react'
 import { supabase } from './supabase'
 
@@ -21,9 +21,12 @@ type MatchFilter = 'all' | 'live' | 'upcoming' | 'results'
 type MatchPanel = 'overview' | 'lineup' | 'h2h' | 'prediction' | 'stats'
 
 const initials = (name: string) => name.split(/\\s+/).slice(0, 2).map(part => part[0] ?? '').join('').toUpperCase()
-const dateKey = (value: string) => new Intl.DateTimeFormat('en-CA', {
-  timeZone: 'Asia/Yangon', year: 'numeric', month: '2-digit', day: '2-digit'
-}).format(new Date(value))
+const dateKey = (value: string) => {
+  const date = new Date(value)
+  return Number.isNaN(date.getTime()) ? '' : new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'Asia/Yangon', year: 'numeric', month: '2-digit', day: '2-digit'
+  }).format(date)
+}
 const dateOffsetKey = (offset: number) => {
   const parts = new Intl.DateTimeFormat('en-GB', {
     timeZone: 'Asia/Yangon', year: 'numeric', month: '2-digit', day: '2-digit'
@@ -31,9 +34,13 @@ const dateOffsetKey = (offset: number) => {
   const part = (type: string) => Number(parts.find(item => item.type === type)?.value ?? 0)
   return new Date(Date.UTC(part('year'), part('month') - 1, part('day') + offset)).toISOString().slice(0, 10)
 }
-const kickoffLabel = (value: string) => new Intl.DateTimeFormat('en-GB', {
-  timeZone: 'Asia/Yangon', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', hour12: true
-}).format(new Date(value))
+const kickoffLabel = (value: string) => {
+  const date = new Date(value)
+  if (Number.isNaN(date.getTime())) return 'Kick-off TBC'
+  return new Intl.DateTimeFormat('en-GB', {
+    timeZone: 'Asia/Yangon', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', hour12: true
+  }).format(date)
+}
 const statusLabel = (match: MatchRow) => {
   if (match.status === 'live') return match.elapsed_minute == null ? 'LIVE NOW' : `LIVE · ${match.elapsed_minute}'`
   if (match.status === 'finished') return 'FULL TIME'
@@ -60,9 +67,13 @@ export function LiveScores({ compact = false, selectedMatchId = null, onMatchSel
   const [watchNoticeMatchId, setWatchNoticeMatchId] = useState<string | null>(null)
   const [filter, setFilter] = useState<MatchFilter>('all')
   const [selectedDate, setSelectedDate] = useState<string | null>(null)
+  const activeLoad = useRef<AbortController | null>(null)
 
   const load = useCallback(async (manual = false) => {
     if (!supabase) { setError('GoalStream database is not configured.'); setLoading(false); return }
+    activeLoad.current?.abort()
+    const controller = new AbortController()
+    activeLoad.current = controller
     if (manual) setRefreshing(true)
     try {
       const now = Date.now()
@@ -70,21 +81,21 @@ export function LiveScores({ compact = false, selectedMatchId = null, onMatchSel
       const to = new Date(now + 30 * 86400000).toISOString()
       const { data: matchData, error: matchError } = await supabase.from('matches')
         .select('id,kickoff_at,status,home_score,away_score,elapsed_minute,competition_id,home_team_id,away_team_id')
-        .gte('kickoff_at', from).lte('kickoff_at', to).order('kickoff_at', { ascending: true }).limit(150)
+        .gte('kickoff_at', from).lte('kickoff_at', to).order('kickoff_at', { ascending: true }).limit(150).abortSignal(controller.signal)
       if (matchError) throw matchError
       const rows = (matchData ?? []) as MatchRow[]
       const teamIds = [...new Set(rows.flatMap(row => [row.home_team_id, row.away_team_id]))]
       const competitionIds = [...new Set(rows.map(row => row.competition_id))]
       const [teamResult, competitionResult] = await Promise.all([
-        teamIds.length ? supabase.from('teams').select('id,name,crest_url,country').in('id', teamIds) : Promise.resolve({ data: [], error: null }),
-        competitionIds.length ? supabase.from('competitions').select('id,name,country').in('id', competitionIds) : Promise.resolve({ data: [], error: null })
+        teamIds.length ? supabase.from('teams').select('id,name,crest_url,country').in('id', teamIds).abortSignal(controller.signal) : Promise.resolve({ data: [], error: null }),
+        competitionIds.length ? supabase.from('competitions').select('id,name,country').in('id', competitionIds).abortSignal(controller.signal) : Promise.resolve({ data: [], error: null })
       ])
       if (teamResult.error) throw teamResult.error
       if (competitionResult.error) throw competitionResult.error
       const eventResult = rows.length
         ? await supabase.from('match_events')
             .select('id,match_id,event_type,minute,added_time,team_id,player_name,related_player_name,detail')
-            .in('match_id', rows.map(row => row.id))
+            .in('match_id', rows.map(row => row.id)).abortSignal(controller.signal)
         : { data: [], error: null }
       if (eventResult.error) throw eventResult.error
       setMatches(rows)
@@ -93,17 +104,24 @@ export function LiveScores({ compact = false, selectedMatchId = null, onMatchSel
       setEvents((eventResult.data ?? []) as MatchEventRow[])
       setError('')
     } catch (cause) {
+      if (controller.signal.aborted) return
       setError(cause instanceof Error ? cause.message : 'Could not load match data.')
     } finally {
-      setLoading(false)
-      setRefreshing(false)
+      if (activeLoad.current === controller) {
+        activeLoad.current = null
+        setLoading(false)
+        setRefreshing(false)
+      }
     }
   }, [])
 
   useEffect(() => {
     void load()
     const interval = window.setInterval(() => { void load() }, 60000)
-    return () => window.clearInterval(interval)
+    return () => {
+      window.clearInterval(interval)
+      activeLoad.current?.abort()
+    }
   }, [load])
 
   const teamById = useMemo(() => new Map(teams.map(team => [team.id, team])), [teams])
@@ -111,7 +129,11 @@ export function LiveScores({ compact = false, selectedMatchId = null, onMatchSel
   const eventsByMatch = useMemo(() => {
     const grouped = new Map<string, MatchEventRow[]>()
     for (const event of events) grouped.set(event.match_id, [...(grouped.get(event.match_id) ?? []), event])
-    for (const rows of grouped.values()) rows.sort((a, b) => (a.minute ?? 0) - (b.minute ?? 0))
+    for (const rows of grouped.values()) rows.sort((a, b) => {
+      const minuteA = a.minute ?? Number.POSITIVE_INFINITY
+      const minuteB = b.minute ?? Number.POSITIVE_INFINITY
+      return minuteA - minuteB || (a.added_time ?? 0) - (b.added_time ?? 0)
+    })
     return grouped
   }, [events])
 
