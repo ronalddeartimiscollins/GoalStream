@@ -16,6 +16,8 @@ export function AccountPanel() {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [adminOpen, setAdminOpen] = useState(false)
+  const [adminEmail, setAdminEmail] = useState(ADMIN_EMAIL)
+  const [adminPassword, setAdminPassword] = useState('')
 
   useEffect(() => {
     if (!supabase) return
@@ -60,21 +62,24 @@ export function AccountPanel() {
     return () => { active = false }
   }, [session?.user.id])
 
-  const signIn = async () => {
+  const adminSignIn = async (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault()
     if (!supabase) {
-      setError('Supabase is not connected yet. Add the project URL and publishable key to the Vercel environment variables.')
+      setError('Supabase is not connected. Check the Vercel environment variables.')
+      return
+    }
+    if (adminEmail.trim().toLowerCase() !== ADMIN_EMAIL) {
+      setError('Admin sign-in is restricted to the authorised administrator email.')
       return
     }
     setBusy(true)
     setError('')
-    const { error: signInError } = await supabase.auth.signInWithOAuth({
-      provider: 'google',
-      options: { redirectTo: window.location.origin }
+    const { error: signInError } = await supabase.auth.signInWithPassword({
+      email: adminEmail.trim(),
+      password: adminPassword
     })
-    if (signInError) {
-      setError(signInError.message)
-      setBusy(false)
-    }
+    if (signInError) setError(signInError.message)
+    setBusy(false)
   }
 
   const signOut = async () => {
@@ -98,13 +103,13 @@ export function AccountPanel() {
   }
 
   return <section className="account-panel">
-    <div className="page-title"><span className="eyebrow">PREFERENCES</span><h1>Settings</h1><p>Watch free without creating an account. Sign in only for Premium or Admin access.</p></div>
+    <div className="page-title"><span className="eyebrow">PREFERENCES</span><h1>Settings</h1><p>Watch free without creating an account. Admin access uses a private email and password sign-in.</p></div>
 
     <div className="account-status-card">
       <div className="account-icon"><UserRound size={20}/></div>
       <div className="account-status-copy">
         <b>{session?.user.email || 'Guest supporter'}</b>
-        <span>{session ? (isPremium ? 'Premium access active' : 'Google account connected · Free access') : 'No account needed · Free access'}</span>
+        <span>{session ? (isPremium ? 'Premium access active' : 'Account connected · Free access') : 'No account needed · Free access'}</span>
       </div>
       <span className={isPremium ? 'account-pill premium' : 'account-pill'}>{isPremium ? 'PREMIUM' : 'FREE'}</span>
     </div>
@@ -119,25 +124,27 @@ export function AccountPanel() {
       <p>Keep watching without advertisements. Free viewing remains available without signing in.</p>
       {isPremium
         ? <div className="account-confirm"><ShieldCheck size={16}/> Premium access is active for this account.</div>
-        : session
-          ? <div className="account-pending">Your account is signed in, but Premium has not been activated. Subscription checkout will be connected in a later step.</div>
-          : <button className="account-primary" onClick={signIn} disabled={busy || !authReady}><LogIn size={15}/>{busy ? 'Connecting…' : 'Continue with Google'}</button>}
+        : <div className="account-pending">Premium sign-in and subscription checkout will be connected in a later step.</div>}
     </div>
 
     <div className="account-feature-card admin-access-card">
       <div className="account-feature-heading"><ShieldAlert size={18}/><b>Administrator access</b></div>
-      <p>Restricted to the authorised GoalStream administrator.</p>
+      <p>Restricted to {ADMIN_EMAIL}. Sign in with the password created for this account in Supabase.</p>
       {isAdmin
         ? <button className="account-primary" onClick={() => setAdminOpen(true)}>Open Admin Dashboard</button>
-        : isAdminEmail && roleReady
-          ? <div className="account-pending">Google account verified. Admin role is not assigned yet. Run the admin setup SQL in the Supabase project.</div>
-          : session
-            ? <div className="account-pending">This Google account does not have administrator permission.</div>
-            : <button className="account-secondary" onClick={signIn} disabled={busy || !authReady}><LogIn size={15}/>{busy ? 'Connecting…' : 'Admin sign in with Google'}</button>}
+        : session
+          ? <div className="account-pending">This signed-in account does not have administrator permission. Sign out to use the authorised admin account.</div>
+          : <form className="admin-login-form" onSubmit={adminSignIn}>
+              <label htmlFor="goalstream-admin-email">Admin email</label>
+              <input id="goalstream-admin-email" type="email" autoComplete="username" value={adminEmail} onChange={event => setAdminEmail(event.target.value)} required />
+              <label htmlFor="goalstream-admin-password">Password</label>
+              <input id="goalstream-admin-password" type="password" autoComplete="current-password" value={adminPassword} onChange={event => setAdminPassword(event.target.value)} required />
+              <button className="account-secondary" type="submit" disabled={busy || !authReady}><LogIn size={15}/>{busy ? 'Signing in…' : 'Admin sign in'}</button>
+            </form>}
     </div>
 
     {error && <p className="account-error" role="alert">{error}</p>}
-    {!supabaseConfigured && <div className="account-setup-note"><b>Authentication setup required</b><span>Google sign-in will become active after a Supabase project is connected using VITE_SUPABASE_URL and VITE_SUPABASE_PUBLISHABLE_KEY.</span></div>}
+    {!supabaseConfigured && <div className="account-setup-note"><b>Authentication setup required</b><span>Connect Supabase using VITE_SUPABASE_URL and VITE_SUPABASE_PUBLISHABLE_KEY.</span></div>}
     {session && <button className="account-signout" onClick={signOut} disabled={busy}><LogOut size={15}/> Sign out</button>}
     {!authReady && <p className="account-muted">Checking your sign-in status…</p>}
     {authReady && session && !roleReady && <p className="account-muted">Checking account permissions…</p>}
