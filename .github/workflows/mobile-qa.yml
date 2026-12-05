@@ -1,0 +1,33 @@
+name: GoalStream mobile QA
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - qa/mobile-responsive
+  pull_request:
+    branches:
+      - fix/mobile-responsive
+      - develop
+
+jobs:
+  mobile-layout:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Install project dependencies
+        run: npm install --no-package-lock
+      - name: Install Playwright for browser smoke tests
+        run: |
+          npm install --no-save --no-package-lock playwright
+          npx playwright install --with-deps chromium
+      - name: Test mobile and tablet layouts on the Render test site
+        env:
+          GOALSTREAM_URL: https://goalstream-myanmar-test.onrender.com
+        run: node scripts/mobile-qa.mjs
