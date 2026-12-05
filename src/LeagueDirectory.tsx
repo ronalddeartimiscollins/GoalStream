@@ -50,7 +50,7 @@ function toCompetition(row: CompetitionRow): DirectoryCompetition {
   const country = row.country || 'International'
   const kind = normalizeKind(row.kind)
   const storedRegion = row.region as FootballRegion | null
-  const region = storedRegion && REGIONS.includes(storedRegion) && storedRegion !== 'All'
+  const region = storedRegion && REGIONS.includes(storedRegion)
     ? (storedRegion === 'Continental' && kind === 'domestic' ? (CONTINENT_COUNTRIES[country] ?? 'Europe') : storedRegion)
     : kind === 'continental' ? 'Continental' : (CONTINENT_COUNTRIES[country] ?? 'Europe')
   return {
