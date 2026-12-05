@@ -522,3 +522,18 @@
 .admin-advanced-panel[open] .admin-advanced-chevron{transform:rotate(45deg)}
 .admin-advanced-panel .admin-management-panel{margin:0;border:0;border-top:1px solid #ffffff12;border-radius:0;box-shadow:none}
 @media(max-width:600px){.admin-advanced-panel>summary{padding:15px}}
+
+
+/* Centered actions on every match card */
+.match-action-row{display:flex;justify-content:center;align-items:center;gap:9px;margin:13px auto 0;padding-top:12px;border-top:1px solid #ffffff12}
+.match-action-button{min-width:142px;padding:10px 15px;border:1px solid #ffffff20;border-radius:8px;background:#111925;color:#dce5eb;font-size:10px;font-weight:700;transition:background .18s,border-color .18s,color .18s}
+.match-action-button:hover,.match-action-button.active{border-color:#c8f16970;background:#c8f16912;color:#c8f169}
+.match-action-button.prediction{border-color:#c8f16940;color:#c8f169}
+.match-action-button.prediction.active{background:#c8f169;color:#10170c}
+.match-detail-summary{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:center;gap:10px;margin:0 0 14px;padding:13px;background:#0c131e;border:1px solid #ffffff12;border-radius:9px;text-align:center}
+.match-detail-summary>span{font-size:10px;color:#c5d0d9;overflow-wrap:anywhere}
+.match-detail-summary>b{font:700 19px 'Space Grotesk';color:#c8f169;white-space:nowrap}
+.match-detail-summary>span:nth-of-type(2){text-align:right}
+.match-detail-summary>span:nth-of-type(1){text-align:left}
+.match-detail-summary>small{grid-column:1/-1;color:#9aa8b3;font-size:9px;letter-spacing:.8px}
+@media(max-width:480px){.match-action-row{gap:7px}.match-action-button{min-width:0;flex:1;padding:10px 8px;font-size:9px}.match-detail-summary{gap:6px;padding:10px}.match-detail-summary>b{font-size:16px}}
