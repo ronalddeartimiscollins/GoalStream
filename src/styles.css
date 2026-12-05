@@ -549,3 +549,20 @@
  .match-action-row{gap:6px;margin-top:6px;padding-top:7px}
  .match-action-button{flex:0 1 auto;padding:7px 10px;font-size:8px}
 }
+
+
+/* Match card redesign: one quiet entry point, with sections inside Match Centre */
+.match-card-footer{display:flex;justify-content:flex-end;margin-top:10px;padding-top:9px;border-top:1px solid #ffffff0a}
+.match-centre-link{display:inline-flex;align-items:center;gap:7px;padding:3px 0;border:0;background:transparent;color:#aab7c1;font-size:10px;font-weight:650;letter-spacing:.15px;cursor:pointer}
+.match-centre-link span{color:#c8f169;font-size:13px;line-height:1}
+.match-centre-link:hover{color:#c8f169}
+.match-detail-panel{margin-top:12px}
+.match-centre-tabs{display:flex;align-items:center;gap:18px;margin:0 0 16px;padding:0 0 10px;border-bottom:1px solid #ffffff14}
+.match-centre-tabs button{position:relative;padding:5px 0;border:0;background:transparent;color:#84929e;font-size:11px;font-weight:650;cursor:pointer}
+.match-centre-tabs button.active{color:#c8f169}
+.match-centre-tabs button.active:after{position:absolute;right:0;bottom:-11px;left:0;height:2px;background:#c8f169;border-radius:2px;content:""}
+@media(max-width:480px){
+ .match-card-footer{margin-top:8px;padding-top:7px}
+ .match-centre-link{font-size:9px}
+ .match-centre-tabs{gap:16px;margin-bottom:13px}
+}
