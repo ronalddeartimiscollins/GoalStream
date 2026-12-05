@@ -33,25 +33,39 @@ function cacheAdminData(value: AdminData): void {
 
 export async function loadAdminData(): Promise<AdminData> {
   if (!supabase) throw new Error('Supabase is not configured.')
-  const [competitionsResult, teamsResult, matchesResult] = await Promise.all([
-    supabase.from('competitions').select('*').order('name'),
-    supabase.from('teams').select('*').order('name'),
-    supabase.from('matches').select('*').order('kickoff_at')
+  // PostgREST applies a default maximum row count. Read in stable batches so
+  // large catalogues (for example, more than 1,000 teams) are not silently
+  // truncated in the Admin Dashboard.
+  const fetchAllRows = async (table: 'competitions' | 'teams' | 'matches', orderBy: string) => {
+    const rows: any[] = []
+    for (let from = 0; ; from += 1000) {
+      const { data, error } = await supabase!.from(table)
+        .select('*')
+        .order(orderBy)
+        .range(from, from + 999)
+      if (error) throw error
+      const batch = data ?? []
+      rows.push(...batch)
+      if (batch.length < 1000) return rows
+    }
+  }
+
+  const [competitionRows, teamRows, matchRows] = await Promise.all([
+    fetchAllRows('competitions', 'name'),
+    fetchAllRows('teams', 'name'),
+    fetchAllRows('matches', 'kickoff_at')
   ])
-  if (competitionsResult.error) throw competitionsResult.error
-  if (teamsResult.error) throw teamsResult.error
-  if (matchesResult.error) throw matchesResult.error
 
   const value: AdminData = {
-    competitions: (competitionsResult.data ?? []).map(row => ({
+    competitions: competitionRows.map(row => ({
       id: row.id, name: row.name, country: row.country ?? '', region: row.region,
       tier: row.tier, flag: row.flag, kind: row.kind, dataStatus: 'seed' as const
     })),
-    teams: (teamsResult.data ?? []).map(row => ({
+    teams: teamRows.map(row => ({
       id: row.id, name: row.name, country: row.country ?? '',
       competitionIds: row.competition_ids ?? [], ...(row.crest_url ? { crestUrl: row.crest_url } : {})
     })),
-    matches: (matchesResult.data ?? []).map(row => ({
+    matches: matchRows.map(row => ({
       id: row.id, competitionId: row.competition_id, homeTeamId: row.home_team_id,
       awayTeamId: row.away_team_id, kickoffAt: row.kickoff_at, status: row.status,
       ...(row.provider_match_id ? { providerMatchId: String(row.provider_match_id) } : {})
