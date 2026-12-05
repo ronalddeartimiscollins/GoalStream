@@ -26,13 +26,13 @@ export default function App() {
     <main className="main-content">
       <>
         {tab === 'Home' && <>
-          <section className="welcome-row"><div><span className="eyebrow">FOOTBALL FROM AROUND THE WORLD</span><h1>Every match.<br/><em>Every moment.</em></h1><p>Follow live scores, fixtures and football from around the world.</p></div><div className="hero-ball">⚽</div></section>
-          <section className="live-strip"><div className="live-strip-icon"><CirclePlay size={18}/></div><div><b>Live football scores</b><span>Scores and fixtures from leagues worldwide, updated from our match database.</span></div><button onClick={() => go('Matches')}>Explore <ChevronRight size={15}/></button></section>
-          <section className="section-block"><div className="section-heading"><div><span className="eyebrow">MATCH CENTRE</span><h2>Live scores & fixtures</h2></div><button className="text-link" onClick={() => go('Matches')}>View all <ChevronRight size={15}/></button></div><LiveScores compact/></section>
+          <section className="welcome-row"><div><span className="eyebrow">FOOTBALL FROM AROUND THE WORLD</span><h1>Every match.<br/><em>Every moment.</em></h1><p>Follow live scores, upcoming matches and football from around the world.</p></div><div className="hero-ball">⚽</div></section>
+          <section className="live-strip"><div className="live-strip-icon"><CirclePlay size={18}/></div><div><b>Live football scores</b><span>Scores and upcoming matches from leagues worldwide, updated from our match database.</span></div><button onClick={() => go('Matches')}>Explore <ChevronRight size={15}/></button></section>
+          <section className="section-block"><div className="section-heading"><div><span className="eyebrow">MATCH CENTRE</span><h2>Live Scores & Upcoming Matches</h2></div><button className="text-link" onClick={() => go('Matches')}>View all <ChevronRight size={15}/></button></div><LiveScores compact/></section>
           <section className="rights-card"><ShieldCheck size={20}/><div><b>Reliable football data</b><p>Match information will be synced from a football data provider. Scores may vary by competition coverage and provider update timing.</p></div></section>
         </>}
         {tab === 'Leagues' && <LeagueDirectory/>}
-        {tab === 'Matches' && <><PageTitle eyebrow="MATCHDAY" title="Matches" sub="Live scores, upcoming fixtures and recent results from around the world."/><LiveScores/></>}
+        {tab === 'Matches' && <><PageTitle eyebrow="MATCHDAY" title="Matches" sub="Live scores, upcoming matches and recent results from around the world."/><LiveScores/></>}
         {tab === 'Favourite' && <><PageTitle eyebrow="YOUR PICKS" title="Favourite" sub="Your saved teams, leagues and matches will appear here."/><div className="empty-state favourite-empty"><Heart size={28}/><strong>No favourites yet</strong><p>Open Leagues to explore competitions and start building your favourites.</p><button onClick={() => go('Leagues')}>Explore leagues <ChevronRight size={15}/></button></div></>}
         {tab === 'Settings' && <AccountPanel/>}
       </>
