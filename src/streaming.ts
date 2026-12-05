@@ -17,5 +17,8 @@ export async function fetchStreamEvents(signal?: AbortSignal): Promise<StreamEve
   if (!response.ok) throw new Error('Unable to load the broadcast schedule.')
   const payload = await response.json() as { events?: StreamEvent[] }
   if (!Array.isArray(payload.events)) throw new Error('Invalid broadcast schedule response.')
-  return payload.events.filter(event => event.rightsStatus === 'approved')
+  return payload.events.filter(event =>
+    event.rightsStatus === 'approved' &&
+    (event.status === 'live' || event.status === 'upcoming')
+  )
 }
