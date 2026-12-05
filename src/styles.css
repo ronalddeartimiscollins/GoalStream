@@ -1295,3 +1295,10 @@ button, input, select, textarea { touch-action: manipulation; }
     font-size:19px;
   }
 }
+
+
+/* Fast discovery and global team search */
+.popular-leagues,.global-team-search{margin:14px 0 18px}
+.popular-league-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
+.global-team-search{padding-top:15px;border-top:1px solid #ffffff14}
+@media(max-width:600px){.popular-league-grid{grid-template-columns:minmax(0,1fr)}}
