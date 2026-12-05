@@ -21,7 +21,7 @@ Scope: React/Vite source, responsive CSS, Supabase schema and Edge Functions.
 - Real-device visual QA has not been run. Validate 320px, 360px, 375px, 430px and tablet widths before merging the responsive changes.
 
 ### Authentication and security
-- Supabase Auth's leaked-password protection is disabled. Enable it in the Supabase Auth password security settings.
+- Supabase Auth's leaked-password protection is disabled. The connected GoalStream Supabase organization is on the Free plan, and Supabase documents this feature as Pro-plan-and-above. Do not upgrade solely for this check; enforce strong password length/complexity settings available on the current plan and revisit leaked-password protection if the project later upgrades.
 - Supabase advisors report RLS performance warnings: direct `auth.uid()` calls in admin policies on competitions, teams and matches should be wrapped in scalar SELECTs; several tables also have overlapping permissive SELECT policies.
 - `api_request_usage`, `premium_payments` and `premium_plans` have RLS enabled with no policies. They currently have no anon/authenticated table grants and are used by trusted server-side code; retain that restricted grant model unless client access is intentionally introduced.
 - The `sync-football` function intentionally has platform JWT verification disabled to support a custom cron-secret path, but it performs explicit admin JWT/role validation for interactive requests. Keep that validation in place.
