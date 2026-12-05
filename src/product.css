@@ -41,3 +41,4 @@
  .news-feed-card>img{height:150px}
  .home-hero-actions button{flex:1}
 }
+.page-loading{display:flex;align-items:center;justify-content:center;min-height:180px;color:#9aa8b3;font-size:12px;letter-spacing:.3px}
