@@ -233,13 +233,13 @@ export function LiveScores({ compact = false, selectedMatchId = null, onMatchSel
             )}
           </div>
           {activePanel === 'overview' && <div className="match-centre-overview">
-            <div className="match-centre-info-grid">
-              <div className="match-centre-info"><span>COMPETITION</span><b>{competitionById.get(selectedMatch.competition_id)?.name ?? 'Football'}</b></div>
-              <div className="match-centre-info"><span>KICK-OFF · MMT</span><b>{kickoffLabel(selectedMatch.kickoff_at)}</b></div>
-              <div className="match-centre-info"><span>MATCH STATUS</span><b>{statusLabel(selectedMatch)}</b></div>
-            </div>
-            <div className="match-centre-events-preview"><div><b>Match timeline</b><span>{selectedEvents.length ? `${selectedEvents.length} verified event${selectedEvents.length === 1 ? '' : 's'}` : 'Awaiting official match events'}</span></div></div>
-            {selectedEvents.length > 0 ? <ol className="match-event-timeline">{selectedEvents.map(event => <li key={event.id}><time>{event.minute == null ? '—' : `${event.minute}${event.added_time ? `+${event.added_time}` : ''}'`}</time><span><b>{event.event_type}</b>{event.player_name ? ` · ${event.player_name}` : ''}{event.related_player_name ? ` (Assist: ${event.related_player_name})` : ''}{event.detail ? ` · ${event.detail}` : ''}{event.team_id ? ` · ${teamById.get(event.team_id)?.name ?? ''}` : ''}</span></li>)}</ol> : <div className="match-centre-empty"><Activity size={18}/><b>No match events yet</b><span>Verified goals, cards and substitutions will appear here when available.</span></div>}
+            <section className="match-centre-timeline-section" aria-label="Match timeline">
+              <div className="match-centre-timeline-heading">
+                <div><span>MATCH UPDATES</span><h3>Match timeline</h3><p>Goals, cards and substitutions from verified match data</p></div>
+                <span className="match-centre-event-count">{selectedEvents.length ? `${selectedEvents.length} ${selectedEvents.length === 1 ? 'EVENT' : 'EVENTS'}` : 'NO EVENTS'}</span>
+              </div>
+              {selectedEvents.length > 0 ? <ol className="match-event-timeline">{selectedEvents.map(event => <li key={event.id}><time>{event.minute == null ? '—' : `${event.minute}${event.added_time ? `+${event.added_time}` : ''}'`}</time><span><b>{event.event_type}</b>{event.player_name ? ` · ${event.player_name}` : ''}{event.related_player_name ? ` (Assist: ${event.related_player_name})` : ''}{event.detail ? ` · ${event.detail}` : ''}{event.team_id ? ` · ${teamById.get(event.team_id)?.name ?? ''}` : ''}</span></li>)}</ol> : <div className="match-centre-empty match-centre-empty-compact"><Activity size={18}/><div><b>No match events recorded</b><span>Verified match updates will appear here when they become available.</span></div></div>}
+            </section>
           </div>}
           {activePanel === 'lineup' && <div className="match-centre-tab-content"><div className="match-centre-empty"><Activity size={18}/><b>Lineups are not available yet</b><span>Starting XI, substitutes and formations will appear here when verified lineup data is connected.</span></div></div>}
           {activePanel === 'h2h' && <div className="match-centre-tab-content"><div className="match-centre-empty"><Activity size={18}/><b>Head-to-head data is not available yet</b><span>Previous meetings between these teams will appear here when historical match data is connected.</span></div></div>}
