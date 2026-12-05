@@ -100,16 +100,21 @@ function TeamDirectory({competition,onBack}:{competition:Competition;onBack:()=>
     if(!cancelled){setAllTeams(listTeams({competitionId:competition.id}));setLoading(false)}
     return
    }
+   // Fetch active teams first, then filter their competition_ids in the browser.
+   // This avoids silently showing an empty directory if PostgREST array containment
+   // behaves differently for a project's competition_ids column.
    const {data,error}=await supabase.from('teams')
     .select('id,name,country,competition_ids,crest_url')
     .eq('is_active',true)
-    .contains('competition_ids',[competition.id])
     .order('name')
    if(cancelled)return
    if(error){
     setAllTeams(listTeams({competitionId:competition.id}))
    }else{
-    setAllTeams((data??[]).map(row=>({
+    const rows=(data??[]).filter(row=>
+     Array.isArray(row.competition_ids) && row.competition_ids.includes(competition.id)
+    )
+    setAllTeams(rows.map(row=>({
      id:row.id,
      name:row.name,
      country:row.country??'',
