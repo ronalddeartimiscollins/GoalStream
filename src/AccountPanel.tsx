@@ -48,10 +48,11 @@ export function AccountPanel() {
       setRoleReady(true)
       return
     }
+    const client = supabase
     let active = true
     const checkRole = async (userId: string) => {
       setRoleReady(false)
-      const { data, error: roleError } = await supabase
+      const { data, error: roleError } = await client
         .from('user_roles')
         .select('role')
         .eq('user_id', userId)
