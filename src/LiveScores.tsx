@@ -18,7 +18,7 @@ type CompetitionRow = { id: string; name: string; country: string | null }
 type MatchEventRow = { id: string; match_id: string; event_type: string; minute: number | null; added_time: number | null; team_id: string | null; player_name: string | null; related_player_name: string | null; detail: string | null }
 
 type MatchFilter = 'all' | 'live' | 'upcoming' | 'results'
-type MatchPanel = 'overview' | 'events' | 'prediction'
+type MatchPanel = 'overview' | 'lineup' | 'h2h' | 'prediction' | 'stats'
 
 const initials = (name: string) => name.split(/\\s+/).slice(0, 2).map(part => part[0] ?? '').join('').toUpperCase()
 const dateKey = (value: string) => new Intl.DateTimeFormat('en-CA', {
@@ -58,6 +58,7 @@ export function LiveScores({ compact = false }: { compact?: boolean }) {
   const [error, setError] = useState('')
   const [expandedMatchId, setExpandedMatchId] = useState<string | null>(null)
   const [activePanel, setActivePanel] = useState<MatchPanel>('overview')
+  const [watchNoticeMatchId, setWatchNoticeMatchId] = useState<string | null>(null)
   const [filter, setFilter] = useState<MatchFilter>('all')
   const [selectedDate, setSelectedDate] = useState<string | null>(null)
 
@@ -184,11 +185,16 @@ export function LiveScores({ compact = false }: { compact?: boolean }) {
             {isExpanded && <section className="match-centre-panel" aria-label={`Match centre: ${home?.name ?? 'Home'} vs ${away?.name ?? 'Away'}`}>
               <div className="match-centre-hero">
                 <div className="match-centre-side">{home?.crest_url ? <img src={home.crest_url} alt="" loading="lazy"/> : <span className="live-score-crest">{initials(home?.name ?? 'Home')}</span>}<b>{home?.name ?? 'Home team'}</b></div>
-                <div className="match-centre-score"><strong>{hasScore ? match.home_score : '—'}</strong><span>:</span><strong>{hasScore ? match.away_score : '—'}</strong><small>{statusLabel(match)}</small></div>
+                <div className="match-centre-score-wrap">
+                  <div className="match-centre-score"><strong>{hasScore ? match.home_score : '—'}</strong><span>:</span><strong>{hasScore ? match.away_score : '—'}</strong></div>
+                  <small className="match-centre-status">{statusLabel(match)}</small>
+                  <button type="button" className="match-watch-button" onClick={() => setWatchNoticeMatchId(current => current === match.id ? null : match.id)}>▶ <span>Watch Now</span></button>
+                  {watchNoticeMatchId === match.id && <p className="match-watch-notice">{match.status === 'live' ? 'No verified official live stream is available for this match yet.' : match.status === 'finished' ? 'This match has finished.' : 'An official watch link will appear here when one is available.'}</p>}
+                </div>
                 <div className="match-centre-side">{away?.crest_url ? <img src={away.crest_url} alt="" loading="lazy"/> : <span className="live-score-crest">{initials(away?.name ?? 'Away')}</span>}<b>{away?.name ?? 'Away team'}</b></div>
               </div>
               <div className="match-centre-tabs" role="tablist" aria-label="Match centre sections">
-                {([{key:'overview',label:'Overview'},{key:'events',label:`Events ${matchEvents.length ? `· ${matchEvents.length}` : ''}`},{key:'prediction',label:'Prediction'}] as const).map(tab =>
+                {([{key:'overview',label:'Overview'},{key:'lineup',label:'Line Up'},{key:'h2h',label:'H2H'},{key:'prediction',label:'Prediction'},{key:'stats',label:'Stats'}] as const).map(tab =>
                   <button type="button" role="tab" aria-selected={activePanel === tab.key} className={activePanel === tab.key ? 'active' : ''} key={tab.key} onClick={() => setActivePanel(tab.key)}>{tab.label}</button>
                 )}
               </div>
@@ -196,13 +202,15 @@ export function LiveScores({ compact = false }: { compact?: boolean }) {
                 <div className="match-centre-info"><span>COMPETITION</span><b>{competitionById.get(match.competition_id)?.name ?? 'Football'}</b></div>
                 <div className="match-centre-info"><span>KICK-OFF · MMT</span><b>{kickoffLabel(match.kickoff_at)}</b></div>
                 <div className="match-centre-info"><span>MATCH STATUS</span><b>{statusLabel(match)}</b></div>
-                <div className="match-centre-events-preview"><div><b>Match events</b><span>{matchEvents.length ? `${matchEvents.length} recorded` : 'No events recorded yet'}</span></div>{matchEvents.length > 0 && <button type="button" onClick={() => setActivePanel('events')}>View all events</button>}</div>
-                {matchEvents.length > 0 && <ol className="match-event-timeline">{matchEvents.slice(0,3).map(event => <li key={event.id}><time>{event.minute == null ? '—' : `${event.minute}${event.added_time ? `+${event.added_time}` : ''}'`}</time><span><b>{event.event_type}</b>{event.player_name ? ` · ${event.player_name}` : ''}{event.detail ? ` · ${event.detail}` : ''}</span></li>)}</ol>}
+                <div className="match-centre-events-preview"><div><b>Match events</b><span>{matchEvents.length ? `${matchEvents.length} recorded` : 'No events recorded yet'}</span></div></div>
+                {matchEvents.length > 0 ? <ol className="match-event-timeline">{matchEvents.map(event => <li key={event.id}><time>{event.minute == null ? '—' : `${event.minute}${event.added_time ? `+${event.added_time}` : ''}'`}</time><span><b>{event.event_type}</b>{event.player_name ? ` · ${event.player_name}` : ''}{event.related_player_name ? ` (Assist: ${event.related_player_name})` : ''}{event.detail ? ` · ${event.detail}` : ''}{event.team_id ? ` · ${teamById.get(event.team_id)?.name ?? ''}` : ''}</span></li>)}</ol> : <div className="match-centre-empty"><Activity size={18}/><b>No match events yet</b><span>Verified goals, cards and substitutions will appear here when available.</span></div>}
               </div>}
-              {activePanel === 'events' && <div className="match-centre-events">{matchEvents.length ? <ol className="match-event-timeline">{matchEvents.map(event => <li key={event.id}><time>{event.minute == null ? '—' : `${event.minute}${event.added_time ? `+${event.added_time}` : ''}'`}</time><span><b>{event.event_type}</b>{event.player_name ? ` · ${event.player_name}` : ''}{event.related_player_name ? ` (Assist: ${event.related_player_name})` : ''}{event.detail ? ` · ${event.detail}` : ''}{event.team_id ? ` · ${teamById.get(event.team_id)?.name ?? ''}` : ''}</span></li>)}</ol> : <div className="match-centre-empty"><Activity size={18}/><b>No match events yet</b><span>Verified goal, card and substitution events will appear here when available.</span></div>}</div>}
+              {activePanel === 'lineup' && <div className="match-centre-tab-content"><div className="match-centre-empty"><Activity size={18}/><b>Lineups are not available yet</b><span>Starting XI, substitutes and formations will appear here when verified lineup data is connected.</span></div></div>}
+              {activePanel === 'h2h' && <div className="match-centre-tab-content"><div className="match-centre-empty"><Activity size={18}/><b>Head-to-head data is not available yet</b><span>Previous meetings between these teams will appear here when historical match data is connected.</span></div></div>}
               {activePanel === 'prediction' && <div className="match-centre-prediction">
                 <div className="prediction-coming-soon"><span>GOALSTREAM INSIGHTS</span><b>Match predictions are not available yet.</b><p>We’ll show probabilities only when a verified prediction model and its data source are connected. No guessed percentages.</p></div>
               </div>}
+              {activePanel === 'stats' && <div className="match-centre-tab-content"><div className="match-centre-empty"><Activity size={18}/><b>Match statistics are not available yet</b><span>Possession, shots, corners and other statistics will appear here when verified match data is available.</span></div></div>}
             </section>}
           </article>
         })}</div>
