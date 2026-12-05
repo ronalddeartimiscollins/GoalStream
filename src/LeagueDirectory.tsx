@@ -119,7 +119,7 @@ export function LeagueDirectory() {
     {filtered.length?<div className="league-grid">{filtered.map(item=>{
       const logo=leagueLogoUrl(item)
       return <button className="league-card league-card-button" key={item.id} onClick={()=>setSelected(item)}>
-        <span className="league-logo-wrap"><img src={logo} alt="" loading="lazy" onError={event=>{event.currentTarget.style.display='none';const fallback=event.currentTarget.nextElementSibling as HTMLElement|null;if(fallback)fallback.style.display='grid'}}/><span className="league-logo-fallback">{item.flag}<small>{leagueInitials(item.name)}</small></span></span>
+        <span className="league-logo-wrap"><img src={logo} alt="" loading="lazy" onError={event=>{event.currentTarget.style.display='none';const fallback=event.currentTarget.nextElementSibling as HTMLElement|null;if(fallback)fallback.style.display='grid'}}/><span className="league-logo-fallback" style={{display:logo?'none':'grid'}}>{item.flag}<small>{leagueInitials(item.name)}</small></span></span>
         <span className="league-card-copy"><b>{item.name}</b><span>{item.country}</span></span>
         <small>{item.tier}</small><ChevronRight className="league-card-arrow" size={15}/>
       </button>
