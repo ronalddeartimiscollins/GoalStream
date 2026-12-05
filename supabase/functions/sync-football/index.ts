@@ -309,7 +309,8 @@ Deno.serve(async (req: Request) => {
     const today = yangonDate(new Date());
     const from = shiftIsoDate(today, -2);
     const to = shiftIsoDate(today, 7);
-    endpoint = `https://v3.football.api-sports.io/fixtures?from=${from}&to=${to}&timezone=Asia%2FYangon`;
+    const season = new Date().getUTCFullYear();
+    endpoint = `https://v3.football.api-sports.io/fixtures?season=${season}&from=${from}&to=${to}&timezone=Asia%2FYangon`;
   } else if (mode === "date") {
     if (!body.date || !/^\d{4}-\d{2}-\d{2}$/.test(body.date)) return json({ error: "Provide a date in YYYY-MM-DD format." }, 400);
     endpoint = `https://v3.football.api-sports.io/fixtures?date=${body.date}&timezone=Asia%2FYangon`;
