@@ -40,12 +40,11 @@ Free development does not grant permission to retransmit matches. Live video mus
 
 - Browsing the worldwide competition catalogue and using free viewing does not require an account.
 - Premium is optional: users sign in with Google only when they want an ad-free subscription. Subscription checkout and payment verification are not connected yet, so signing in alone does not activate Premium.
-- Admin access uses Google sign-in and is restricted to `ronalddeartimiscollins@gmail.com` plus an explicit `admin` role in Supabase.
-- The app uses Supabase Auth's Google OAuth provider. Set `VITE_SUPABASE_URL` and `VITE_SUPABASE_PUBLISHABLE_KEY` in Vercel (and local development) after creating a Supabase project and enabling Google in Authentication → Providers.
-- Add the app's origin to Supabase Auth URL Configuration. In Google Cloud OAuth credentials, add the app origin as an authorised JavaScript origin and the Supabase project's callback URL as an authorised redirect URI.
-- Run `supabase/migrations/20261205000100_user_roles.sql` in the Supabase SQL Editor. The administrator must sign in with Google once before running the final bootstrap INSERT in that SQL file (or run the whole script again after first sign-in).
+- Admin access currently uses Supabase email/password sign-in and is restricted to the approved administrator email plus an explicit `admin` role in Supabase.
+- Configure `VITE_SUPABASE_URL` and `VITE_SUPABASE_PUBLISHABLE_KEY` in Vercel and local development, and enable the Email provider in Supabase Auth.
+- Create the administrator's Auth account and set its password in Supabase Auth. After the first sign-in, run `supabase/migrations/20261205000100_user_roles.sql` in the Supabase SQL Editor (or rerun its bootstrap INSERT) to assign the `admin` role.
 - The `user_roles` table permits authenticated users to read only their own role. Client-side role changes are not allowed; assign Premium roles only from a trusted server/payment webhook or the Supabase SQL Editor.
-- **Important prototype limitation:** custom competition/team/match CRUD still uses browser local storage. The login gate is not a replacement for server-side authorisation of admin data operations. Before public launch, move admin records to a database with strict RLS/protected server routes and audit logging.
+- Competition, team and match administration currently reads and writes Supabase tables through `src/adminStore.ts`. The public tables have RLS enabled and admin write policies; keep those policies as the source of authorization and never rely on the client-side UI gate alone. Add server-side audit logging before production launch.
 - Adding a match record does not publish it as an authorised broadcast. Broadcast publication remains a separate rights-reviewed workflow.
 
 ## Run locally
@@ -72,7 +71,7 @@ npm run preview
 
 ## Current streaming MVP status
 
-- Viewer navigation has been refocused around **Home / Watch / Schedule / News / Profile**.
+- **Implementation gap:** the current `src/App.tsx` navigation is **Home / Matches / Favourite / Leagues / Settings**. The planned **Home / Watch / Schedule / News / Profile** streaming navigation is not yet implemented.
 - The HLS player uses HLS.js in browsers without native HLS support and native HLS where available.
 - The player requests a playback URL from `GET /api/streams/:eventId/playback`. The server must check the event's rights status and return a short-lived playback URL.
 - The broadcast schedule is requested from `GET /api/streams`. Only events with `rightsStatus: "approved"` are displayed.
