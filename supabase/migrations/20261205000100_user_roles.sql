@@ -25,9 +25,5 @@ create policy "Users can read their own role"
 -- Assign roles only from the Supabase SQL Editor or a trusted server
 -- using a server-only secret key. Never expose that key in VITE_* variables.
 
--- Run AFTER ronalddeartimiscollins@gmail.com has completed email/password sign-in:
-insert into public.user_roles (user_id, role)
-select id, 'admin'
-from auth.users
-where lower(email) = lower('ronalddeartimiscollins@gmail.com')
-on conflict (user_id) do update set role = 'admin';
+-- Bootstrap an administrator only through a reviewed, private SQL operation.
+-- Do not embed administrator email addresses or user IDs in source control.
