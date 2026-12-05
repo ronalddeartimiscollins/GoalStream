@@ -3,7 +3,7 @@ import { Activity, CalendarDays, ChevronRight, CirclePlay, Heart, Home, ShieldCh
 import { VideoPlayer } from './VideoPlayer'
 import { fetchStreamEvents, type StreamEvent } from './streaming'
 import { LeagueDirectory } from './LeagueDirectory'
-import { AccountPanel } from './AccountPanel'
+import { AccountPanel } from './AccountPanel'\nimport { LiveScores } from './LiveScores'
 
 type Tab = 'Home' | 'Matches' | 'Favourite' | 'Leagues' | 'Settings'
 const tabs: { name: Tab; icon: typeof Home }[] = [
@@ -32,7 +32,7 @@ export default function App() {
   return <div className="app-shell">
     <header className="topbar">
       <button className="brand" onClick={() => go('Home')}><span className="brand-mark"><Activity size={20}/></span><span>goal<span>stream</span><small>FOOTBALL, LIVE.</small></span></button>
-      <div className="top-actions"><span className="api-status"><i/> STREAMING BETA</span><button className="icon-btn" aria-label="Notifications" onClick={() => setNotice(v => !v)}>{notice ? <X size={18}/> : <CirclePlay size={18}/>}</button><span className="avatar">GS</span></div>
+      <div className="top-actions"><span className="api-status"><i/> LIVE SCORES BETA</span><button className="icon-btn" aria-label="Notifications" onClick={() => setNotice(v => !v)}>{notice ? <X size={18}/> : <CirclePlay size={18}/>}</button><span className="avatar">GS</span></div>
     </header>
     {notice && <div className="notice-banner"><span>GoalStream is preparing its first authorised live broadcasts.</span><button onClick={() => setNotice(false)}><X size={15}/></button></div>}
     <main className="main-content">
@@ -43,13 +43,13 @@ export default function App() {
         <p className="rights-note"><ShieldCheck size={15}/> Only streams authorised for GoalStream will be made available here.</p>
       </section> : <>
         {tab === 'Home' && <>
-          <section className="welcome-row"><div><span className="eyebrow">FOOTBALL FROM AROUND THE WORLD</span><h1>Football is<br/><em>better live.</em></h1><p>Watch authorised football broadcasts for free.</p></div><div className="hero-ball">⚽</div></section>
-          <section className="live-strip"><div className="live-strip-icon"><CirclePlay size={18}/></div><div><b>Free football streaming</b><span>Leagues worldwide. Authorised live broadcasts, as rights become available.</span></div><button onClick={() => go('Matches')}>Explore <ChevronRight size={15}/></button></section>
-          <section className="section-block"><div className="section-heading"><div><span className="eyebrow">WATCH THE GAME</span><h2>Live & upcoming</h2></div><button className="text-link" onClick={() => go('Matches')}>View all <ChevronRight size={15}/></button></div><BroadcastList events={events.slice(0,3)} error={scheduleError} onSelect={setSelected}/></section>
-          <section className="rights-card"><ShieldCheck size={20}/><div><b>Official streams only</b><p>GoalStream will only show matches covered by a valid broadcast or digital distribution agreement.</p></div></section>
+          <section className="welcome-row"><div><span className="eyebrow">FOOTBALL FROM AROUND THE WORLD</span><h1>Every match.<br/><em>Every moment.</em></h1><p>Follow live scores, fixtures and football from around the world.</p></div><div className="hero-ball">⚽</div></section>
+          <section className="live-strip"><div className="live-strip-icon"><CirclePlay size={18}/></div><div><b>Live football scores</b><span>Scores and fixtures from leagues worldwide, updated from our match database.</span></div><button onClick={() => go('Matches')}>Explore <ChevronRight size={15}/></button></section>
+          <section className="section-block"><div className="section-heading"><div><span className="eyebrow">MATCH CENTRE</span><h2>Live scores & fixtures</h2></div><button className="text-link" onClick={() => go('Matches')}>View all <ChevronRight size={15}/></button></div><LiveScores compact/></section>
+          <section className="rights-card"><ShieldCheck size={20}/><div><b>Reliable football data</b><p>Match information will be synced from a football data provider. Scores may vary by competition coverage and provider update timing.</p></div></section>
         </>}
         {tab === 'Leagues' && <LeagueDirectory/>}
-        {tab === 'Matches' && <><PageTitle eyebrow="MATCHDAY" title="Matches" sub="Live and upcoming football broadcasts from around the world."/><BroadcastList events={events} error={scheduleError} onSelect={setSelected}/></>}
+        {tab === 'Matches' && <><PageTitle eyebrow="MATCHDAY" title="Matches" sub="Live scores, upcoming fixtures and recent results from around the world."/><LiveScores/></>}
         {tab === 'Favourite' && <><PageTitle eyebrow="YOUR PICKS" title="Favourite" sub="Your saved teams, leagues and matches will appear here."/><div className="empty-state favourite-empty"><Heart size={28}/><strong>No favourites yet</strong><p>Open Leagues to explore competitions and start building your favourites.</p><button onClick={() => go('Leagues')}>Explore leagues <ChevronRight size={15}/></button></div></>}
         {tab === 'Settings' && <AccountPanel/>}
       </>}
