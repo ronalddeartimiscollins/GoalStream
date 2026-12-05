@@ -305,3 +305,34 @@
  .premium-payment-table{min-width:610px}
  .premium-connection{font-size:8px}
 }
+
+
+/* GoalStream match details and prediction layout — dark navy + emerald */
+.match-details-toggle{width:100%;display:flex;align-items:center;justify-content:space-between;margin-top:11px;padding:10px 2px 0;border:0;border-top:1px solid #ffffff12;background:transparent;color:#16a34a;font-size:10px;font-weight:800;text-align:left}
+.match-details-toggle>span{width:22px;height:22px;display:grid;place-items:center;border:1px solid #16a34a55;border-radius:50%;font-size:15px}
+.match-detail-panel{margin-top:13px;padding:14px;background:#07111f;border:1px solid #16a34a35;border-radius:11px}
+.match-detail-heading{margin-bottom:13px}
+.prediction-kicker{font-size:8px;font-weight:800;letter-spacing:1.4px;color:#16a34a}
+.match-detail-heading h3{margin:5px 0 0;color:#e8f0f8;font:600 15px 'Space Grotesk'}
+.prediction-section{min-width:0;padding:12px;background:#14243a;border:1px solid #ffffff10;border-radius:9px}
+.prediction-section-title{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:10px}
+.prediction-section-title>b{color:#e8f0f8;font-size:10px}
+.prediction-section-title>span{color:#8fa0b2;font-size:8px}
+.prediction-outcomes{display:grid;gap:7px}
+.prediction-outcomes.three{grid-template-columns:repeat(3,minmax(0,1fr))}
+.prediction-outcomes>div{display:grid;justify-items:center;gap:5px;padding:10px 4px;background:#07111f;border-radius:7px;text-align:center}
+.prediction-outcomes small{font-size:8px;font-weight:800;letter-spacing:.7px;color:#91a2b5}
+.prediction-outcomes b{font:700 19px 'Space Grotesk';color:#16a34a}
+.prediction-outcomes span{max-width:100%;overflow-wrap:anywhere;font-size:8px;color:#c4d0dc}
+.prediction-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:8px}
+.prediction-pair{display:flex;flex-wrap:wrap;gap:7px}
+.prediction-pair>span{display:flex;align-items:center;justify-content:space-between;gap:10px;flex:1;min-width:70px;padding:8px;background:#07111f;border-radius:6px;color:#aebdcb;font-size:9px}
+.prediction-pair b{color:#16a34a;font:700 13px 'Space Grotesk'}
+.correct-score-placeholder{padding:8px;background:#07111f;border-radius:6px;text-align:center;color:#16a34a;font:700 17px 'Space Grotesk'}
+.prediction-unavailable{margin:10px 1px 0;color:#91a2b5;font-size:9px;line-height:1.6}
+.match-detail-panel .live-score-events{margin:0 0 10px;padding:10px;background:#0d1a2b;border:1px solid #ffffff12;border-radius:8px}
+.match-detail-panel .live-score-events summary{color:#e8f0f8;font-size:10px;font-weight:700;cursor:pointer}
+.match-detail-panel .live-score-events ol{display:grid;gap:8px;margin:10px 0 0;padding-left:22px}
+.match-detail-panel .live-score-events li{display:grid;grid-template-columns:36px 1fr;gap:7px;color:#aebdcb;font-size:9px;line-height:1.5}
+.match-detail-panel .live-score-events time{color:#16a34a;font-weight:800}
+@media(max-width:480px){.match-detail-panel{padding:10px}.prediction-grid{grid-template-columns:1fr}.prediction-outcomes>div{padding:8px 2px}.prediction-outcomes b{font-size:17px}}
