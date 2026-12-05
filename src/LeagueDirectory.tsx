@@ -23,7 +23,7 @@ const LEAGUE_LOGO_IDS: Record<string, number> = {
  'comp-035':281,'comp-036':288,'comp-037':233,'comp-038':200,'comp-039':202,'comp-040':186,
  'comp-043':2,'comp-044':3,'comp-045':848,'comp-047':12,'comp-048':16,'comp-049':13,'comp-050':11
 }
-const TEAM_COMPETITION_ALIASES: Record<string,string[]> = { 'comp-047': ['api-football-league-12'] }
+const TEAM_COMPETITION_ALIASES: Record<string,string[]> = Object.fromEntries(Object.entries(LEAGUE_LOGO_IDS).map(([id,providerId])=>[id,['api-football-league-'+providerId]]))
 const COUNTRY_FLAGS: Record<string,string> = {
   England:'🏴',Scotland:'🏴',Wales:'🏴',Spain:'🇪🇸',Italy:'🇮🇹',Germany:'🇩🇪',France:'🇫🇷',
   Netherlands:'🇳🇱',Portugal:'🇵🇹',Belgium:'🇧🇪',Türkiye:'🇹🇷',Turkey:'🇹🇷',Russia:'🇷🇺',
@@ -101,7 +101,7 @@ async function fetchAllCompetitions(): Promise<DirectoryCompetition[]> {
   for(const [parentId,aliases] of Object.entries(TEAM_COMPETITION_ALIASES)){
     const parent=merged.get(parentId)
     const alias=rows.find(row=>aliases.includes(row.id))
-    if(parent&&alias) merged.set(parentId,{...parent,directoryStatus:alias.data_status??parent.directoryStatus,logoUrl:parent.logoUrl??alias.logo_url??undefined})
+    if(parent&&alias) merged.set(parentId,{...parent,directoryStatus:String(parent.directoryStatus??'').startsWith('api-football-directory:')?parent.directoryStatus:alias.data_status??parent.directoryStatus,logoUrl:parent.logoUrl??alias.logo_url??undefined})
   }
   return [...merged.values()].sort((a,b)=>a.name.localeCompare(b.name))
 }
