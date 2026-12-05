@@ -135,3 +135,14 @@ These are source-level observations from the current feature branch, not claims 
 - No Edge Function deployment, cron modification, production data update, or Supabase migration was performed. The source fix remains in the open draft PR until reviewed and separately approved.
 
 - Added a Deno type-check workflow for the sync Edge Function; it passed on the updated branch in GitHub Actions run #10. The frontend CI run for the latest query-cap adjustment is still in progress.
+
+
+### 2026-12-05 — Premium Match Detail and upcoming fixtures
+
+- Added a responsive premium Match Centre visual system: score hero, team crests, status badge, broadcast availability, scrollable section tabs, match information cards, event timeline and unavailable-data states.
+- Removed the non-functional Watch Now CTA and show honest official-broadcast availability instead.
+- Reset Match Centre to Overview on each newly selected match and fetch events only for that match.
+- Paginate match reads in 1,000-row batches to avoid a fixed result cap.
+- Broadened the existing single scheduled football fixture request to two days back through seven days ahead in Myanmar Time, and aligned the client query/date filters to the same window. No extra provider request or cron job was added.
+- The existing two-hour production cron and all production Supabase settings remain unchanged. The branch has not been deployed.
+- API-Football's current documentation notes that fixtures support date-range and timezone filters and recommends one call per day when no matches are in progress; retain quota monitoring and revisit the existing scheduler cadence separately.
