@@ -1354,11 +1354,11 @@ body{
 }
 
 /* Keep bottom navigation reliably tappable on the narrowest phones. */
-.app-shell .bottom-nav{
+.bottom-nav{
   z-index:20;
   isolation:isolate;
 }
-.app-shell .bottom-nav button{
+.bottom-nav button{
   position:relative;
   z-index:1;
   min-width:0;
