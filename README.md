@@ -129,3 +129,22 @@ Start with a small set of non-Myanmar competitions for which GoalStream can secu
 ## PWA
 
 The app includes a web app manifest and service worker via `vite-plugin-pwa`. On supported Android browsers, use the browser's **Install app** / **Add to Home screen** option after deployment over HTTPS.
+
+## Important tasks to complete before the next public release
+
+These four items are tracked as open release tasks. Do not mark an item complete until its acceptance checks pass in production.
+
+| Task | Status | Completion checks |
+|---|---|---|
+| Automatic Live Sync | Not complete | A secure scheduled job syncs live scores and match status without an admin click; scheduling, retries, UTC/day limits and failure alerts are verified. |
+| Team Logos (221 currently missing) | In progress | Every active team with a verified provider/source mapping has a valid crest URL; broken and mismatched images are excluded. Recount the remaining unmapped teams after each batch. |
+| League Logos (63 currently missing) | Not complete | Every active competition has a verified logo URL or a documented fallback; no invented or mismatched badges. |
+| Match Events | In progress | Admin can sync events for one selected provider-linked match; goals, cards, substitutions and other supported events are stored idempotently and displayed in that match centre. |
+
+### Implementation safeguards
+
+- Keep provider credentials server-side; never expose API keys in browser bundles or public environment variables.
+- Respect the GoalStream API request safety budget. Event sync is on-demand for one selected match rather than automatically requesting events for every fixture.
+- Automatic Live Sync must use a secure server-side scheduler and authenticated function invocation. Do not use a publishable/anon key as a service credential.
+- Logo URLs and provider IDs must be sourced from verified mappings; do not guess team or competition IDs.
+- Keep all four tasks open until the production deployment and the relevant database/UI checks are verified.
