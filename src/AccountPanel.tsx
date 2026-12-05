@@ -70,34 +70,8 @@ export function AccountPanel() {
 
     void checkRole(session.user.id)
 
-    // Revalidate the role when the user returns to this browser tab.
-    const refreshWhenVisible = async () => {
-      if (document.visibilityState !== 'visible') return
-      const { data: { session: currentSession }, error: sessionError } = await supabase.auth.getSession()
-      if (!active) return
-      if (sessionError) {
-        setError(`Could not restore sign-in session: ${sessionError.message}`)
-        return
-      }
-      if (!currentSession?.user) {
-        setSession(null)
-        setRole(null)
-        setRoleReady(true)
-        return
-      }
-      if (currentSession.user.id !== userId) {
-        setSession(currentSession)
-        return
-      }
-      await checkRole(currentSession.user.id)
-    }
-
-    document.addEventListener('visibilitychange', refreshWhenVisible)
-    window.addEventListener('focus', refreshWhenVisible)
     return () => {
       active = false
-      document.removeEventListener('visibilitychange', refreshWhenVisible)
-      window.removeEventListener('focus', refreshWhenVisible)
     }
   }, [session?.user.id])
 
