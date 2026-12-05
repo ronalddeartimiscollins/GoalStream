@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import './product.css'
 import { Activity, CalendarDays, ChevronRight, CirclePlay, Home, Newspaper, ShieldCheck, Tv, UserRound, X, Trophy } from 'lucide-react'
 import { LeagueDirectory } from './LeagueDirectory'
 import { AccountPanel } from './AccountPanel'
