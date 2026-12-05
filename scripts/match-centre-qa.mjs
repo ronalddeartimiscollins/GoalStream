@@ -1,0 +1,159 @@
+import { chromium } from 'playwright'
+
+const baseURL = 'http://127.0.0.1:4173'
+const viewports = [
+  { name: 'small Android', width: 320, height: 740 },
+  { name: 'compact Android', width: 360, height: 800 },
+  { name: 'standard iPhone', width: 375, height: 812 },
+  { name: 'modern phone', width: 390, height: 844 },
+  { name: 'large phone', width: 430, height: 932 },
+  { name: 'tablet portrait', width: 768, height: 1024 },
+  { name: 'phone landscape', width: 844, height: 390 },
+]
+
+const liveKickoff = new Date(Date.now() - 45 * 60_000).toISOString()
+const nextKickoff = new Date(Date.now() + 3 * 60 * 60_000).toISOString()
+const matches = [
+  {
+    id: 'fixture-live-1', kickoff_at: liveKickoff, status: 'live',
+    home_score: 2, away_score: 1, elapsed_minute: 67,
+    competition_id: 'competition-premier', home_team_id: 'team-river',
+    away_team_id: 'team-harbor',
+  },
+  {
+    id: 'fixture-upcoming-2', kickoff_at: nextKickoff, status: 'scheduled',
+    home_score: null, away_score: null, elapsed_minute: null,
+    competition_id: 'competition-premier', home_team_id: 'team-mountain',
+    away_team_id: 'team-lakeside',
+  },
+]
+const teams = [
+  { id: 'team-river', name: 'River City FC', crest_url: null, country: 'Testland' },
+  { id: 'team-harbor', name: 'Harbor United', crest_url: null, country: 'Testland' },
+  { id: 'team-mountain', name: 'Mountain Athletic', crest_url: null, country: 'Testland' },
+  { id: 'team-lakeside', name: 'Lakeside Rovers', crest_url: null, country: 'Testland' },
+]
+const competitions = [
+  { id: 'competition-premier', name: 'GoalStream Test Premier League', country: 'Testland' },
+]
+const events = [
+  {
+    id: 'event-goal-1', match_id: 'fixture-live-1', event_type: 'goal',
+    minute: 67, added_time: null, team_id: 'team-river',
+    player_name: 'Alex Striker', related_player_name: 'Sam Assist', detail: 'Normal Goal',
+  },
+]
+
+const corsHeaders = {
+  'access-control-allow-origin': '*',
+  'access-control-allow-methods': 'GET, POST, PUT, PATCH, DELETE, OPTIONS',
+  'access-control-allow-headers': 'apikey, authorization, x-client-info, content-type, accept, prefer, range, accept-profile, content-profile',
+  'access-control-max-age': '86400',
+}
+
+const browser = await chromium.launch({ headless: true })
+const failures = []
+
+try {
+  for (const viewport of viewports) {
+    const page = await browser.newPage({
+      viewport: { width: viewport.width, height: viewport.height },
+      isMobile: viewport.width < 600,
+      hasTouch: viewport.width < 600,
+    })
+    page.on('pageerror', error => failures.push('[' + viewport.name + '] JavaScript error: ' + error.message))
+
+    await page.route('http://127.0.0.1:54321/**', async route => {
+      const request = route.request()
+      if (request.method() === 'OPTIONS') {
+        await route.fulfill({ status: 204, headers: corsHeaders })
+        return
+      }
+      const pathname = new URL(request.url()).pathname
+      let payload = []
+      if (pathname.endsWith('/matches')) payload = matches
+      else if (pathname.endsWith('/teams')) payload = teams
+      else if (pathname.endsWith('/competitions')) payload = competitions
+      else if (pathname.endsWith('/match_events')) {
+        const url = new URL(request.url())
+        payload = url.searchParams.get('match_id') === 'eq.fixture-live-1' ? events : []
+      }
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        headers: corsHeaders,
+        body: JSON.stringify(payload),
+      })
+    })
+
+    try {
+      let response
+      for (let attempt = 0; attempt < 12; attempt++) {
+        try {
+          response = await page.goto(baseURL, { waitUntil: 'domcontentloaded', timeout: 5000 })
+          if (response?.ok()) break
+        } catch {
+          if (attempt === 11) throw new Error('local Vite preview did not become ready')
+        }
+        await new Promise(resolve => setTimeout(resolve, 1000))
+      }
+      if (!response?.ok()) throw new Error('site returned HTTP ' + (response?.status() ?? 'no response'))
+      const liveCard = page.getByRole('button', {
+        name: /Open match centre: River City FC versus Harbor United/,
+      })
+      await liveCard.waitFor({ state: 'visible', timeout: 15000 })
+
+      const homeOverflow = await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth)
+      if (homeOverflow) failures.push('[' + viewport.name + '] horizontal overflow on Home')
+
+      await liveCard.click()
+      const liveCentre = page.locator('[aria-label="Match centre: River City FC vs Harbor United"]')
+      await liveCentre.waitFor({ state: 'visible', timeout: 10000 })
+      await page.getByText('GOALSTREAM MATCH CENTRE').waitFor()
+      await page.getByText('Alex Striker').waitFor()
+      const score = await page.locator('.match-centre-score').getAttribute('aria-label')
+      if (!score?.includes('2 to 1')) failures.push('[' + viewport.name + '] live Match Centre showed wrong score: ' + score)
+
+      const centreOverflow = await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth)
+      if (centreOverflow) failures.push('[' + viewport.name + '] horizontal overflow in live Match Centre')
+
+      await page.getByRole('tab', { name: 'Stats' }).click()
+      await page.getByText('Match statistics are not available yet').waitFor()
+      await page.getByRole('tab', { name: 'Line Up' }).click()
+      await page.getByText('Lineups are not available yet').waitFor()
+
+      await page.getByRole('button', { name: 'Back to matches' }).click()
+      const upcomingCard = page.getByRole('button', {
+        name: /Open match centre: Mountain Athletic versus Lakeside Rovers/,
+      })
+      await upcomingCard.waitFor({ state: 'visible' })
+      await upcomingCard.click()
+      await page.locator('[aria-label="Match centre: Mountain Athletic vs Lakeside Rovers"]').waitFor()
+      const upcomingScore = await page.locator('.match-centre-score').getAttribute('aria-label')
+      if (upcomingScore !== 'Score not available') {
+        failures.push('[' + viewport.name + '] switching matches retained stale score: ' + upcomingScore)
+      }
+      const overviewSelected = await page.getByRole('tab', { name: 'Overview' }).getAttribute('aria-selected')
+      if (overviewSelected !== 'true') failures.push('[' + viewport.name + '] Match Centre did not reset to Overview')
+      await page.getByText('No match events yet').waitFor()
+
+      const finalOverflow = await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth)
+      if (finalOverflow) failures.push('[' + viewport.name + '] horizontal overflow after switching matches')
+      console.log('PASS ' + viewport.name + ': ' + viewport.width + 'x' + viewport.height + ' — click-through, tabs, stale-data guard and responsive layout')
+    } catch (error) {
+      failures.push('[' + viewport.name + '] ' + (error instanceof Error ? error.message : String(error)))
+    } finally {
+      await page.close()
+    }
+  }
+} finally {
+  await browser.close()
+}
+
+if (failures.length) {
+  console.error('\nMatch Centre QA failures:')
+  for (const failure of failures) console.error('- ' + failure)
+  process.exitCode = 1
+} else {
+  console.log('\nAll Match Centre click-through checks passed across ' + viewports.length + ' viewport sizes.')
+}
