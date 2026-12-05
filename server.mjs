@@ -24,16 +24,6 @@ const mime = {
 if (!projectRef) throw new Error('SUPABASE_PROJECT_REF is required')
 const supabaseOrigin = new URL(`https://${projectRef}.supabase.co`)
 
-const server = http.createServer(async (req, res) => {
-  try {
-    const requestUrl = new URL(req.url || '/', 'http://localhost')
-
-    if (requestUrl.pathname === '/healthz') {
-      res.writeHead(200, { 'content-type': 'text/plain; charset=utf-8', 'cache-control': 'no-store' })
-      res.end('ok')
-      return
-    }
-
 const footballImageCache = new Map()
 const MAX_FOOTBALL_IMAGE_BYTES = 3 * 1024 * 1024
 
@@ -42,7 +32,7 @@ function getAllowedFootballImageUrl(value) {
   try { url = new URL(value) } catch { return null }
   if (url.protocol !== 'https:' || url.username || url.password || url.port) return null
   const apiSportsPath = /^\\/football\\/(?:teams|leagues)\\/\\d+\\.png$/
-  const footballLogosPath = /^\\/logos\\/[a-z0-9-]+\\/512x512\\/[a-z0-9-]+(?:\\.[a-f0-9]{6,})?\\.(?:png|webp|svg)$/
+  const footballLogosPath = /^\/logos\/[a-z0-9-]+\/512x512\/[a-z0-9-]+(?:\.[a-f0-9]{6,})?\.(?:png|webp|svg)$/
   if (url.hostname === 'media.api-sports.io' && apiSportsPath.test(url.pathname)) return url
   if (url.hostname === 'assets.football-logos.cc' && footballLogosPath.test(url.pathname)) return url
   return null
@@ -58,6 +48,16 @@ function sendFootballImage(res, image, headOnly = false) {
   })
   res.end(headOnly ? undefined : image.body)
 }
+
+const server = http.createServer(async (req, res) => {
+  try {
+    const requestUrl = new URL(req.url || '/', 'http://localhost')
+
+    if (requestUrl.pathname === '/healthz') {
+      res.writeHead(200, { 'content-type': 'text/plain; charset=utf-8', 'cache-control': 'no-store' })
+      res.end('ok')
+      return
+    }
 
     if (requestUrl.pathname === '/football-image') {
       if (!['GET', 'HEAD'].includes(req.method || 'GET')) {
