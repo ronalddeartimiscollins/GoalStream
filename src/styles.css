@@ -454,3 +454,59 @@
  .premium-payment-table{min-width:590px}
  .premium-connection{font-size:9px}
 }
+
+
+/* Premium operations control room */
+.admin-control-room{max-width:1120px;margin:0 auto;padding:34px 28px 110px;color:#edf2f6}
+.admin-hero{display:flex;align-items:flex-end;justify-content:space-between;gap:24px;padding:26px 28px;margin:0 0 18px;border:1px solid #c8f16924;border-radius:20px;background:radial-gradient(ellipse at 85% 10%,#c8f16916,transparent 38%),linear-gradient(135deg,#17232b,#101722 65%,#111a22);box-shadow:0 18px 55px #0003}
+.admin-hero h1{font:700 clamp(34px,5vw,48px)/1 'Space Grotesk';letter-spacing:-1.8px;margin:10px 0}
+.admin-hero p{color:#98a6b2;font-size:13px;margin:0;max-width:560px;line-height:1.6}
+.admin-hero-status{display:flex;align-items:center;gap:11px;padding:11px 14px;border:1px solid #c8f16930;border-radius:12px;background:#c8f1690b;white-space:nowrap}
+.admin-hero-status>span:last-child{display:grid;gap:4px}
+.admin-hero-status b{font-size:9px;letter-spacing:1px;color:#d7f59a}
+.admin-hero-status small{font-size:9px;color:#8e9c9f}
+.admin-status-pulse{width:8px;height:8px;border-radius:50%;background:#a8e66a;box-shadow:0 0 0 4px #a8e66a20,0 0 14px #a8e66a88;flex-shrink:0}
+.admin-overview-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-bottom:20px}
+.admin-overview-card{display:flex;align-items:center;gap:13px;min-width:0;padding:17px;border:1px solid #ffffff12;border-radius:15px;background:linear-gradient(145deg,#151f2b,#101720);box-shadow:0 10px 30px #0002}
+.admin-overview-icon{width:40px;height:40px;display:grid;place-items:center;flex-shrink:0;border:1px solid #c8f16924;border-radius:12px;background:#c8f16910;color:#c8f169}
+.admin-overview-card>div{display:grid;gap:3px;min-width:0}
+.admin-overview-card small{font-size:8px;letter-spacing:1.1px;color:#7f909d;font-weight:700}
+.admin-overview-card b{font:700 24px 'Space Grotesk';color:#f4f7f8;line-height:1.15;overflow-wrap:anywhere}
+.admin-overview-card span:last-child{font-size:9px;color:#8796a2}
+.admin-overview-secure b{font-size:17px;color:#c8f169}
+.admin-operations-panel,.admin-management-panel{padding:22px;margin:0 0 20px;border:1px solid #ffffff12;border-radius:18px;background:linear-gradient(145deg,#131e2a,#0f1721);box-shadow:0 16px 42px #0002}
+.admin-panel-heading{display:flex;align-items:flex-start;justify-content:space-between;gap:18px;margin-bottom:18px}
+.admin-panel-heading h2{font:600 22px 'Space Grotesk';letter-spacing:-.5px;margin:6px 0}
+.admin-panel-heading p{margin:0;color:#8796a3;font-size:11px;line-height:1.55}
+.admin-panel-tag{display:flex;align-items:center;gap:8px;padding:8px 10px;border:1px solid #c8f16924;border-radius:8px;color:#c8f169;font-size:8px;font-weight:700;letter-spacing:1px;white-space:nowrap}
+.admin-panel-tag .admin-status-pulse{width:6px;height:6px}
+.admin-operation-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.admin-operation-action{display:flex;align-items:center;gap:12px;min-width:0;min-height:74px;padding:13px;border:1px solid #ffffff12;border-radius:12px;background:#ffffff04;color:#edf2f6;text-align:left;transition:border-color .18s,background .18s}
+.admin-operation-action:hover:not(:disabled){border-color:#c8f16955;background:#c8f16908}
+.admin-operation-action:disabled{opacity:.55;cursor:wait}
+.admin-operation-action.primary{border-color:#c8f16945;background:linear-gradient(110deg,#c8f16914,#c8f16904)}
+.admin-operation-icon{width:36px;height:36px;display:grid;place-items:center;flex-shrink:0;border-radius:10px;background:#c8f16912;color:#c8f169}
+.admin-operation-action>span:last-child{display:grid;gap:5px;min-width:0}
+.admin-operation-action b{font-size:11px;font-weight:700}
+.admin-operation-action small{font-size:9px;color:#8796a2;line-height:1.4}
+.admin-operation-date label{display:grid;gap:5px;flex:1;min-width:0}
+.admin-operation-date input,.admin-operation-date select{width:100%;min-width:0;max-width:230px;padding:6px 8px;border:1px solid #ffffff1a;border-radius:7px;background:#0b121b;color:#dce5eb;font-size:10px}
+.admin-operation-date>button{align-self:center;padding:9px 11px;border:0;border-radius:8px;background:#c8f169;color:#11190e;font-size:9px;font-weight:800;white-space:nowrap}
+.admin-operation-date>button:disabled{opacity:.5}
+.admin-operation-feedback{margin:14px 0 0;padding:11px 13px;border:1px solid #c8f1692a;border-radius:9px;background:#c8f16909;color:#cce99a;font-size:10px;line-height:1.55;overflow-wrap:anywhere}
+.admin-premium-wrap{margin:0 0 22px}
+.admin-premium-wrap .premium-dashboard{padding:22px;border:1px solid #ffffff12;border-radius:18px;background:linear-gradient(145deg,#131e2a,#0f1721);box-shadow:0 16px 42px #0002}
+.admin-premium-wrap .premium-heading h2{font:600 22px 'Space Grotesk'}
+.admin-premium-tabs{margin:0 0 17px}
+.admin-premium-workspace{align-items:start}
+.admin-premium-form,.admin-premium-records{border:1px solid #ffffff12;border-radius:13px;background:#0d151f;padding:17px}
+.admin-premium-records .admin-records-title{align-items:center}
+.admin-premium-records .admin-records-title h2{font:600 18px 'Space Grotesk';margin:5px 0 0}
+.admin-security-note{display:flex;align-items:center;gap:9px;padding:12px 15px;border:1px solid #ffffff10;border-radius:10px;color:#84939f;font-size:9px;line-height:1.5}
+.admin-security-note svg{color:#c8f169;flex-shrink:0}
+.admin-control-room .admin-form input,.admin-control-room .admin-form select{background:#0a111a;border-color:#ffffff1a;color:#edf2f6}
+.admin-control-room .admin-form label{color:#aab6c0}
+.admin-control-room .admin-submit{background:#c8f169;color:#11190e;border-radius:9px}
+.admin-control-room .admin-tabs button{border-radius:9px}
+@media(max-width:850px){.admin-overview-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.admin-control-room{padding:25px 18px 100px}}
+@media(max-width:600px){.admin-hero{align-items:flex-start;flex-direction:column;padding:21px}.admin-hero-status{white-space:normal}.admin-operations-panel,.admin-management-panel{padding:15px}.admin-operation-grid{grid-template-columns:1fr}.admin-operation-date{flex-wrap:wrap}.admin-operation-date label{min-width:calc(100% - 52px)}.admin-operation-date>button{margin-left:48px}.admin-premium-wrap .premium-dashboard{padding:15px}.admin-overview-card{padding:13px;gap:10px}.admin-overview-icon{width:34px;height:34px}.admin-overview-card b{font-size:21px}}

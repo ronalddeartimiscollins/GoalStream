@@ -30,31 +30,58 @@ export function AdminDashboard({onBack}:{onBack:()=>void}){
  }
  const remove=(id:string)=>{const next={...data,[section]:data[section].filter((x:{id:string})=>x.id!==id)};save(next);reset()}
  const nav=[{id:'teams' as Section,label:'Teams',Icon:Users,count:data.teams.length},{id:'matches' as Section,label:'Matches',Icon:CalendarDays,count:data.matches.length}]
- return <section className="admin-dashboard">
- <button className="back-link" onClick={onBack}><ArrowLeft size={15}/> Back to Settings</button>
- <div className="page-title"><span className="eyebrow">GOALSTREAM CONTROL ROOM</span><h1>Admin dashboard</h1><p>Manage memberships and football operations.</p></div>
- <div className="admin-warning"><ShieldAlert size={18}/><div><b>Database connected</b><span>Records are now stored in the shared GoalStream database. Only authorised admins can change them.</span></div></div>
- <div className="admin-sync-card"><div className="admin-sync-intro"><span className="eyebrow">DATA OPERATIONS</span><b>Football data tools</b><span>Keep scores, fixtures, events and club crests up to date.</span></div><div className="admin-sync-actions"><button type="button" className="admin-sync-button" onClick={syncLiveScores} disabled={syncing}><RefreshCw size={14} className={syncing?'spin':''}/>{syncing?'Syncing…':'Sync live scores'}</button><div className="admin-date-sync"><label htmlFor="goalstream-sync-date">Sync fixtures for date</label><input id="goalstream-sync-date" type="date" value={syncDate} onChange={e=>setSyncDate(e.target.value)} disabled={syncing}/><button type="button" className="admin-sync-button" onClick={syncMatchesForDate} disabled={syncing||!syncDate}><CalendarDays size={14}/>{syncing?'Working…':'Sync selected date'}</button></div><div className="admin-date-sync"><label htmlFor="goalstream-event-match">Sync events for match (1 API request)</label><select id="goalstream-event-match" value={eventMatchId} onChange={e=>setEventMatchId(e.target.value)} disabled={syncing}><option value="">Choose synced match</option>{data.matches.filter(item=>item.providerMatchId).map(item=><option key={item.id} value={item.id}>{allTeams.find(team=>team.id===item.homeTeamId)?.name??'Home'} vs {allTeams.find(team=>team.id===item.awayTeamId)?.name??'Away'} · {new Date(item.kickoffAt).toLocaleDateString()}</option>)}</select><button type="button" className="admin-sync-button" onClick={syncMatchEvents} disabled={syncing||!eventMatchId}><CalendarDays size={14}/>{syncing?'Working…':'Sync selected match events'}</button></div><button type="button" className="admin-sync-button" onClick={syncTeamLogos} disabled={syncing}><RefreshCw size={14} className={syncing?'spin':''}/>{syncing?'Working…':'Find missing team logos'}</button></div>{syncMessage&&<p role="status">{syncMessage}</p>}</div>
- <div className="admin-stats"><div><Trophy/><b>{allComps.length}</b><span>Leagues</span></div><div><Users/><b>{allTeams.length}</b><span>Teams</span></div><div><CalendarDays/><b>{data.matches.length}</b><span>Matches</span></div></div>
- <PremiumDashboard/>
- <div className="admin-tabs">{nav.map(({id,label,Icon,count})=><button key={id} className={section===id?'selected':''} onClick={()=>{setSection(id);reset();setMessage('')}}><Icon size={15}/>{label}<span>{count}</span></button>)}</div>
- <div className="admin-workspace">
- <form className="admin-form" onSubmit={submit}>
- <div className="admin-form-heading"><div><span className="eyebrow">{editing?'EDIT RECORD':'NEW RECORD'}</span><h2>{editing?'Update':'Add'} {section==='teams'?'team':'match'}</h2></div>{editing&&<button type="button" className="admin-cancel" onClick={reset}>Cancel</button>}</div>
- {section==='teams'&&<>
- <label>Team name<input value={team.name} onChange={e=>setTeam({...team,name:e.target.value})} required/></label>
- <div className="admin-form-row"><label>Country<input value={team.country} onChange={e=>setTeam({...team,country:e.target.value})} required/></label><label>Competition<select value={team.competitionId} onChange={e=>setTeam({...team,competitionId:e.target.value})} required><option value="">Choose league</option>{allComps.map(x=><option key={x.id} value={x.id}>{x.name} — {x.country}</option>)}</select></label></div>
- <label>Club crest URL (HTTPS)<input type="url" value={team.crestUrl} onChange={e=>setTeam({...team,crestUrl:e.target.value})} placeholder="https://..."/></label>
- </>}
- {section==='matches'&&<>
- <label>Competition<select value={match.competitionId} onChange={e=>setMatch({...match,competitionId:e.target.value,homeTeamId:'',awayTeamId:''})} required><option value="">Choose league</option>{allComps.map(x=><option key={x.id} value={x.id}>{x.name}</option>)}</select></label>
- <div className="admin-form-row"><label>Home team<select value={match.homeTeamId} onChange={e=>setMatch({...match,homeTeamId:e.target.value})} required><option value="">Home team</option>{allTeams.filter(x=>x.competitionIds.includes(match.competitionId)).map(x=><option key={x.id} value={x.id}>{x.name}</option>)}</select></label><label>Away team<select value={match.awayTeamId} onChange={e=>setMatch({...match,awayTeamId:e.target.value})} required><option value="">Away team</option>{allTeams.filter(x=>x.competitionIds.includes(match.competitionId)).map(x=><option key={x.id} value={x.id}>{x.name}</option>)}</select></label></div>
- <div className="admin-form-row"><label>Kick-off date<input type="date" value={match.kickoffAt.slice(0,10)} onChange={e=>setMatch({...match,kickoffAt:e.target.value+'T'+(match.kickoffAt.slice(11,16)||'20:00')})} required/></label><label>Kick-off time<input type="time" value={match.kickoffAt.slice(11,16)} onChange={e=>setMatch({...match,kickoffAt:match.kickoffAt.slice(0,10)+'T'+e.target.value})} required/></label></div><div className="admin-form-row"><label>Status<select value={match.status} onChange={e=>setMatch({...match,status:e.target.value as FootballMatch['status']})}>{['scheduled','live','finished','postponed','cancelled'].map(x=><option key={x}>{x}</option>)}</select></label></div>
- <p className="admin-help">A match record does not publish video or grant broadcast rights.</p>
- </>}
- {message&&<p className="admin-message" role="status">{message}</p>}<button className="admin-submit" type="submit"><Save size={15}/>{editing?'Save changes':'Save record'}</button>
- </form>
- <div className="admin-records"><div className="admin-records-title"><h2>{section==='teams'?'Teams':'Matches'}</h2><span>{data[section].length} records</span></div>
- {loading?<div className="admin-empty"><Database size={22}/><b>Loading records…</b></div>:data[section].length===0?<div className="admin-empty"><Database size={22}/><b>No records yet</b><span>Records synced from football data will appear here.</span></div>:data[section].map((item:any)=><div className="admin-record" key={item.id}><div><b>{section==='matches'?(allTeams.find(x=>x.id===item.homeTeamId)?.name||'Unknown')+' vs '+(allTeams.find(x=>x.id===item.awayTeamId)?.name||'Unknown'):item.name}</b><span>{section==='teams'?item.country+' · '+(allComps.find(x=>x.id===item.competitionIds[0])?.name||'Competition'):(allComps.find(x=>x.id===item.competitionId)?.name||'Competition')+' · '+new Date(item.kickoffAt).toLocaleString()}</span></div><button type="button" aria-label="Edit record" onClick={()=>edit(item.id)}><Pencil size={14}/></button><button type="button" aria-label="Delete record" onClick={()=>remove(item.id)}><Trash2 size={14}/></button></div>)}
- </div></div></section>
+ return <section className="admin-dashboard admin-control-room">
+  <div className="admin-hero">
+   <div className="admin-hero-copy">
+    <span className="eyebrow">GOALSTREAM / OPERATIONS</span>
+    <h1>Control room</h1>
+    <p>Your command centre for football data, memberships and platform operations.</p>
+   </div>
+   <div className="admin-hero-status"><span className="admin-status-pulse"></span><span><b>DATABASE ONLINE</b><small>Supabase connection configured</small></span></div>
+  </div>
+  <div className="admin-overview-grid">
+   <article className="admin-overview-card"><span className="admin-overview-icon"><Trophy size={18}/></span><div><small>COMPETITIONS</small><b>{allComps.length.toLocaleString()}</b><span>League catalogue</span></div></article>
+   <article className="admin-overview-card"><span className="admin-overview-icon"><Users size={18}/></span><div><small>CLUBS & TEAMS</small><b>{allTeams.length.toLocaleString()}</b><span>Registered teams</span></div></article>
+   <article className="admin-overview-card"><span className="admin-overview-icon"><CalendarDays size={18}/></span><div><small>MATCH CENTRE</small><b>{data.matches.length.toLocaleString()}</b><span>Stored fixtures</span></div></article>
+   <article className="admin-overview-card admin-overview-secure"><span className="admin-overview-icon"><ShieldAlert size={18}/></span><div><small>ACCESS CONTROL</small><b>Protected</b><span>Authorised admins only</span></div></article>
+  </div>
+  <section className="admin-operations-panel">
+   <div className="admin-panel-heading"><div><span className="eyebrow">LIVE DATA PIPELINE</span><h2>Football operations</h2><p>Refresh scores, fixtures, match events and official team crests.</p></div><span className="admin-panel-tag"><span className="admin-status-pulse"></span> SYNC TOOLS</span></div>
+   <div className="admin-operation-grid">
+    <button type="button" className="admin-operation-action primary" onClick={syncLiveScores} disabled={syncing}><span className="admin-operation-icon"><RefreshCw size={17} className={syncing?'spin':''}/></span><span><b>{syncing?'Syncing live scores…':'Sync live scores'}</b><small>Update active fixtures and results</small></span></button>
+    <div className="admin-operation-action admin-operation-date"><span className="admin-operation-icon"><CalendarDays size={17}/></span><label htmlFor="goalstream-sync-date"><b>Sync fixtures by date</b><small>Choose a match day to import</small><input id="goalstream-sync-date" type="date" value={syncDate} onChange={e=>setSyncDate(e.target.value)} disabled={syncing}/></label><button type="button" onClick={syncMatchesForDate} disabled={syncing||!syncDate}>{syncing?'Working…':'Sync date'}</button></div>
+    <div className="admin-operation-action admin-operation-date"><span className="admin-operation-icon"><CalendarDays size={17}/></span><label htmlFor="goalstream-event-match"><b>Match events</b><small>Load goals, cards and substitutions</small><select id="goalstream-event-match" value={eventMatchId} onChange={e=>setEventMatchId(e.target.value)} disabled={syncing}><option value="">Choose synced match</option>{data.matches.filter(item=>item.providerMatchId).map(item=><option key={item.id} value={item.id}>{allTeams.find(team=>team.id===item.homeTeamId)?.name??'Home'} vs {allTeams.find(team=>team.id===item.awayTeamId)?.name??'Away'} · {new Date(item.kickoffAt).toLocaleDateString()}</option>)}</select></label><button type="button" onClick={syncMatchEvents} disabled={syncing||!eventMatchId}>{syncing?'Working…':'Sync events'}</button></div>
+    <button type="button" className="admin-operation-action" onClick={syncTeamLogos} disabled={syncing}><span className="admin-operation-icon"><RefreshCw size={17} className={syncing?'spin':''}/></span><span><b>{syncing?'Working…':'Find missing team logos'}</b><small>Match official club crests</small></span></button>
+   </div>
+   {syncMessage&&<p className="admin-operation-feedback" role="status">{syncMessage}</p>}
+  </section>
+  <div className="admin-premium-wrap"><PremiumDashboard/></div>
+  <section className="admin-management-panel">
+   <div className="admin-panel-heading"><div><span className="eyebrow">FOOTBALL CATALOGUE</span><h2>Team & match management</h2><p>Maintain club details and manually manage individual fixtures.</p></div></div>
+   <div className="admin-tabs admin-premium-tabs">{nav.map(({id,label,Icon,count})=><button key={id} className={section===id?'selected':''} onClick={()=>{setSection(id);reset();setMessage('')}}><Icon size={16}/>{label}<span>{count.toLocaleString()}</span></button>)}</div>
+   <div className="admin-workspace admin-premium-workspace">
+    <form className="admin-form admin-premium-form" onSubmit={submit}>
+     <div className="admin-form-heading"><div><span className="eyebrow">{editing?'EDIT RECORD':'MANUAL ENTRY'}</span><h2>{editing?'Update':'Add'} {section==='teams'?'team':'match'}</h2></div>{editing&&<button type="button" className="admin-cancel" onClick={reset}>Cancel</button>}</div>
+     {section==='teams'&&<>
+      <label>Team name<input value={team.name} onChange={e=>setTeam({...team,name:e.target.value})} required/></label>
+      <div className="admin-form-row"><label>Country<input value={team.country} onChange={e=>setTeam({...team,country:e.target.value})} required/></label><label>Competition<select value={team.competitionId} onChange={e=>setTeam({...team,competitionId:e.target.value})} required><option value="">Choose league</option>{allComps.map(x=><option key={x.id} value={x.id}>{x.name} — {x.country}</option>)}</select></label></div>
+      <label>Club crest URL (HTTPS)<input type="url" value={team.crestUrl} onChange={e=>setTeam({...team,crestUrl:e.target.value})} placeholder="https://..."/></label>
+     </>}
+     {section==='matches'&&<>
+      <label>Competition<select value={match.competitionId} onChange={e=>setMatch({...match,competitionId:e.target.value,homeTeamId:'',awayTeamId:''})} required><option value="">Choose league</option>{allComps.map(x=><option key={x.id} value={x.id}>{x.name}</option>)}</select></label>
+      <div className="admin-form-row"><label>Home team<select value={match.homeTeamId} onChange={e=>setMatch({...match,homeTeamId:e.target.value})} required><option value="">Home team</option>{allTeams.filter(x=>x.competitionIds.includes(match.competitionId)).map(x=><option key={x.id} value={x.id}>{x.name}</option>)}</select></label><label>Away team<select value={match.awayTeamId} onChange={e=>setMatch({...match,awayTeamId:e.target.value})} required><option value="">Away team</option>{allTeams.filter(x=>x.competitionIds.includes(match.competitionId)).map(x=><option key={x.id} value={x.id}>{x.name}</option>)}</select></label></div>
+      <div className="admin-form-row"><label>Kick-off date<input type="date" value={match.kickoffAt.slice(0,10)} onChange={e=>setMatch({...match,kickoffAt:e.target.value+'T'+(match.kickoffAt.slice(11,16)||'20:00')})} required/></label><label>Kick-off time<input type="time" value={match.kickoffAt.slice(11,16)} onChange={e=>setMatch({...match,kickoffAt:match.kickoffAt.slice(0,10)+'T'+e.target.value})} required/></label></div>
+      <div className="admin-form-row"><label>Status<select value={match.status} onChange={e=>setMatch({...match,status:e.target.value as FootballMatch['status']})}>{['scheduled','live','finished','postponed','cancelled'].map(x=><option key={x}>{x}</option>)}</select></label></div>
+      <p className="admin-help">A match record does not publish video or grant broadcast rights.</p>
+     </>}
+     {message&&<p className="admin-message" role="status">{message}</p>}<button className="admin-submit" type="submit"><Save size={15}/>{editing?'Save changes':'Save record'}</button>
+    </form>
+    <div className="admin-records admin-premium-records"><div className="admin-records-title"><div><span className="eyebrow">DATABASE RECORDS</span><h2>{section==='teams'?'Teams':'Matches'}</h2></div><span>{data[section].length.toLocaleString()} records</span></div>
+     {loading?<div className="admin-empty"><Database size={22}/><b>Loading records…</b></div>:data[section].length===0?<div className="admin-empty"><Database size={22}/><b>No records yet</b><span>Records synced from football data will appear here.</span></div>:data[section].map((item:any)=><div className="admin-record" key={item.id}><div><b>{section==='matches'?(allTeams.find(x=>x.id===item.homeTeamId)?.name||'Unknown')+' vs '+(allTeams.find(x=>x.id===item.awayTeamId)?.name||'Unknown'):item.name}</b><span>{section==='teams'?item.country+' · '+(allComps.find(x=>x.id===item.competitionIds[0])?.name||'Competition'):(allComps.find(x=>x.id===item.competitionId)?.name||'Competition')+' · '+new Date(item.kickoffAt).toLocaleString()}</span></div><button type="button" aria-label="Edit record" onClick={()=>edit(item.id)}><Pencil size={14}/></button><button type="button" aria-label="Delete record" onClick={()=>remove(item.id)}><Trash2 size={14}/></button></div>)}
+    </div>
+   </div>
+  </section>
+  <p className="admin-security-note"><ShieldAlert size={15}/> Admin permissions remain enforced by Supabase. Changes are saved to the shared GoalStream database.</p>
+ </section>
+}
 }
