@@ -9,8 +9,8 @@ Base: `fix/mobile-responsive`
 
 This is the active, high-priority GoalStream roadmap. Work proceeds in the test/feature branch only.
 
-- Do not merge pull requests or deploy to Cloudflare production without separate explicit approval.
-- Do not change production Supabase data, production Worker settings, or DNS.
+- Owner explicitly approved release changes to main and Cloudflare production on 2026-12-05. Merge/deploy only after the release gates below pass.
+- Do not apply Supabase schema/data migrations, change cron cadence, or alter DNS while the migration-history gap and quota risks remain unresolved. A code-only Worker release is separate from database/function operations.
 - Do not introduce paid services, plans, domains, or provider commitments without separate explicit approval.
 - Never fabricate fixtures, scores, broadcast availability, payment status, or rights approvals.
 - Keep broadcasts fail-closed: only rights-approved events may be listed and played.
@@ -196,3 +196,13 @@ These are source-level observations from the current feature branch, not claims 
 - Added polite live-region announcements for the selected match score, preserving visual score display while making refreshed scores available to screen readers.
 - Added clear keyboard focus indicators to match cards, Match Centre tabs and Back navigation; improved touch handling, team-name clamping and reduced-motion behavior.
 - Verification is pending for this incremental implementation; run CI and add click-through/viewport regression coverage before considering the P1 task complete. Render visual QA remains pending because the Render test site is still connected to `fix/mobile-responsive`.
+### 2026-12-05 — Match Centre E2E and production release preparation
+
+- Added scripts/match-centre-qa.mjs and .github/workflows/match-centre-qa.yml. The browser test builds with a local mock Supabase endpoint and never connects to production credentials or writes to production data.
+- Playwright verified Home → exact live Match Centre → verified event timeline → Stats/Line Up unavailable states → Back → a different upcoming match, confirming the score does not leak between selected fixtures and Overview resets on match change.
+- All seven viewports passed: 320x740, 360x800, 375x812, 390x844, 430x932, 768x1024 and 844x390. Workflow run #47538971810 passed; frontend build run #47538971973 passed.
+- Latest Cloudflare feature Preview build completed successfully and produced a branch-specific Preview URL. The Preview build deliberately has no Supabase publishable key, so this confirms build/deploy packaging, not real-data runtime behavior.
+- Owner has now approved release changes to main and Cloudflare production. Before merging, retarget the complete release PR to main, re-run checks against that base, and retain a rollback path.
+- Production Supabase remains unchanged. Read-only snapshot at 2026-12-05 15:55 UTC still showed 223 matches marked live, 123 of them with kickoff more than three hours old, zero finished/scheduled rows and zero fixtures in the next seven days. The new sync function is not deployed; current daily API usage is 17/25 and the existing two-hour cron remains unchanged.
+- The user_roles table exists in production with RLS enabled and one row, but its migration version is absent from remote migration history. Removed a personal email address from the untracked source migration; do not apply migrations until the full migration history is reconciled.
+- A Vercel check is rate-limited for 24 hours; Cloudflare Workers Builds and GitHub CI checks succeeded. Cloudflare is the configured production deploy target for this repository.
