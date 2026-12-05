@@ -1,6 +1,5 @@
 import { useEffect, useState } from 'react'
 import { Activity, CalendarDays, ChevronRight, CirclePlay, Heart, Home, ShieldCheck, Settings, Tv, X, Trophy } from 'lucide-react'
-import { news } from './data'
 import { VideoPlayer } from './VideoPlayer'
 import { fetchStreamEvents, type StreamEvent } from './streaming'
 import { LeagueDirectory } from './LeagueDirectory'
@@ -48,7 +47,6 @@ export default function App() {
           <section className="live-strip"><div className="live-strip-icon"><CirclePlay size={18}/></div><div><b>Free football streaming</b><span>Leagues worldwide. Authorised live broadcasts, as rights become available.</span></div><button onClick={() => go('Matches')}>Explore <ChevronRight size={15}/></button></section>
           <section className="section-block"><div className="section-heading"><div><span className="eyebrow">WATCH THE GAME</span><h2>Live & upcoming</h2></div><button className="text-link" onClick={() => go('Matches')}>View all <ChevronRight size={15}/></button></div><BroadcastList events={events.slice(0,3)} error={scheduleError} onSelect={setSelected}/></section>
           <section className="rights-card"><ShieldCheck size={20}/><div><b>Official streams only</b><p>GoalStream will only show matches covered by a valid broadcast or digital distribution agreement.</p></div></section>
-          <NewsSection/>
         </>}
         {tab === 'Leagues' && <LeagueDirectory/>}
         {tab === 'Matches' && <><PageTitle eyebrow="MATCHDAY" title="Matches" sub="Live and upcoming football broadcasts from around the world."/><BroadcastList events={events} error={scheduleError} onSelect={setSelected}/></>}
@@ -66,4 +64,3 @@ function BroadcastList({ events, error, onSelect }: { events: StreamEvent[]; err
   return <div className="broadcast-empty"><div className="broadcast-icon"><Tv size={25}/></div><b>{error ? 'Broadcast schedule not connected' : 'First broadcasts coming soon'}</b><p>{error ? 'The GoalStream broadcast service has not been configured yet.' : 'There are no authorised streams published yet. Follow GoalStream for the first match announcement.'}</p></div>
 }
 function PageTitle({ eyebrow, title, sub }: { eyebrow: string; title: string; sub: string }) { return <div className="page-title"><span className="eyebrow">{eyebrow}</span><h1>{title}</h1><p>{sub}</p></div> }
-function NewsSection() { return <section className="section-block news-block"><div className="section-heading"><div><span className="eyebrow">FROM THE TOUCHLINE</span><h2>Latest stories</h2></div></div>{news.map(n => <article className="news-card" key={n.title}><img src={n.image} alt="" loading="lazy"/><div><span className="news-tag">{n.tag}</span><h3>{n.title}</h3><small>{n.source} · {n.ago}</small></div><ChevronRight size={17}/></article>)}</section> }
