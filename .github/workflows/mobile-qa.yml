@@ -21,7 +21,7 @@ jobs:
         with:
           node-version: 20
       - name: Install project dependencies
-        run: npm ci
+        run: npm install --no-package-lock
       - name: Install Playwright for browser smoke tests
         run: |
           npm install --no-save --no-package-lock playwright
