@@ -3,6 +3,12 @@
 GoalStream will be built in stages. The immediate product focus is **Live Scores and Football Information**. Live Streaming is deliberately postponed until the final phase.
 
 ## Phase 1 — Live Scores & Match Centre (CURRENT PRIORITY)
+
+### Foundation completed
+- [x] Add home/away score fields, elapsed minute, provider IDs and sync timestamps to the matches table
+- [x] Create match_events table for goals, cards, substitutions and match incidents, with public read and admin-only management
+
+### Remaining work
 - [ ] Automatically updated live match scores
 - [ ] Upcoming matches
 - [ ] Finished matches and results
