@@ -46,7 +46,8 @@ export async function loadAdminData(): Promise<AdminData> {
     })),
     matches: (matchesResult.data ?? []).map(row => ({
       id: row.id, competitionId: row.competition_id, homeTeamId: row.home_team_id,
-      awayTeamId: row.away_team_id, kickoffAt: row.kickoff_at, status: row.status
+      awayTeamId: row.away_team_id, kickoffAt: row.kickoff_at, status: row.status,
+      ...(row.provider_match_id ? { providerMatchId: String(row.provider_match_id) } : {})
     }))
   }
   cacheAdminData(value)
