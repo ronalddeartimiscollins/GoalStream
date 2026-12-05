@@ -218,8 +218,16 @@ try {
       const leaguesNavButton = page.getByRole('button', { name: 'Leagues' })
       const navBox = await leaguesNavButton.boundingBox()
       const navHit = navBox ? await page.evaluate(({ x, y }) => {
+        const button = [...document.querySelectorAll('.bottom-nav button')].find(item => item.textContent?.trim() === 'Leagues')
+        const rect = button?.getBoundingClientRect()
         const element = document.elementFromPoint(x, y)
-        return { tag: element?.tagName, className: element?.getAttribute('class'), text: element?.textContent?.trim() }
+        const viewportElement = document.elementFromPoint(x, y - window.scrollY)
+        return {
+          scrollY: window.scrollY,
+          buttonRect: rect ? { x: rect.x, y: rect.y, width: rect.width, height: rect.height } : null,
+          pagePoint: { tag: element?.tagName, className: element?.getAttribute('class') },
+          adjustedPoint: { tag: viewportElement?.tagName, className: viewportElement?.getAttribute('class') }
+        }
       }, { x: navBox.x + navBox.width / 2, y: navBox.y + navBox.height / 2 }) : null
       console.log('NAV HIT TEST ' + viewport.name + ': ' + JSON.stringify({ navBox, navHit }))
       await leaguesNavButton.click()
