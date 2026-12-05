@@ -1,0 +1,107 @@
+import { useCallback, useEffect, useMemo, useState } from 'react'
+import { RefreshCw, CalendarDays, Activity } from 'lucide-react'
+import { supabase } from './supabase'
+
+type MatchRow = {
+  id: string
+  kickoff_at: string
+  status: 'scheduled' | 'live' | 'finished' | 'postponed' | 'cancelled'
+  home_score: number | null
+  away_score: number | null
+  elapsed_minute: number | null
+  competition_id: string
+  home_team_id: string
+  away_team_id: string
+}
+type TeamRow = { id: string; name: string; crest_url: string | null; country: string | null }
+type CompetitionRow = { id: string; name: string; country: string | null }
+
+const initials = (name: string) => name.split(/\s+/).slice(0, 2).map(part => part[0] ?? '').join('').toUpperCase()
+const kickoffLabel = (value: string) => new Intl.DateTimeFormat('en-GB', {
+  timeZone: 'Asia/Yangon', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', hour12: true
+}).format(new Date(value))
+const statusLabel = (match: MatchRow) => {
+  if (match.status === 'live') return match.elapsed_minute == null ? 'LIVE' : `LIVE · ${match.elapsed_minute}'`
+  if (match.status === 'finished') return 'FULL TIME'
+  if (match.status === 'postponed') return 'POSTPONED'
+  if (match.status === 'cancelled') return 'CANCELLED'
+  return kickoffLabel(match.kickoff_at)
+}
+
+export function LiveScores({ compact = false }: { compact?: boolean }) {
+  const [matches, setMatches] = useState<MatchRow[]>([])
+  const [teams, setTeams] = useState<TeamRow[]>([])
+  const [competitions, setCompetitions] = useState<CompetitionRow[]>([])
+  const [loading, setLoading] = useState(true)
+  const [refreshing, setRefreshing] = useState(false)
+  const [error, setError] = useState('')
+
+  const load = useCallback(async (manual = false) => {
+    if (!supabase) { setError('GoalStream database is not configured.'); setLoading(false); return }
+    if (manual) setRefreshing(true)
+    try {
+      const now = Date.now()
+      const from = new Date(now - 7 * 86400000).toISOString()
+      const to = new Date(now + 30 * 86400000).toISOString()
+      const { data: matchData, error: matchError } = await supabase.from('matches')
+        .select('id,kickoff_at,status,home_score,away_score,elapsed_minute,competition_id,home_team_id,away_team_id')
+        .gte('kickoff_at', from).lte('kickoff_at', to).order('kickoff_at', { ascending: true }).limit(150)
+      if (matchError) throw matchError
+      const rows = (matchData ?? []) as MatchRow[]
+      const teamIds = [...new Set(rows.flatMap(row => [row.home_team_id, row.away_team_id]))]
+      const competitionIds = [...new Set(rows.map(row => row.competition_id))]
+      const [teamResult, competitionResult] = await Promise.all([
+        teamIds.length ? supabase.from('teams').select('id,name,crest_url,country').in('id', teamIds) : Promise.resolve({ data: [], error: null }),
+        competitionIds.length ? supabase.from('competitions').select('id,name,country').in('id', competitionIds) : Promise.resolve({ data: [], error: null })
+      ])
+      if (teamResult.error) throw teamResult.error
+      if (competitionResult.error) throw competitionResult.error
+      setMatches(rows)
+      setTeams((teamResult.data ?? []) as TeamRow[])
+      setCompetitions((competitionResult.data ?? []) as CompetitionRow[])
+      setError('')
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'Could not load match data.')
+    } finally {
+      setLoading(false)
+      setRefreshing(false)
+    }
+  }, [])
+
+  useEffect(() => {
+    void load()
+    const interval = window.setInterval(() => { void load() }, 60000)
+    return () => window.clearInterval(interval)
+  }, [load])
+
+  const teamById = useMemo(() => new Map(teams.map(team => [team.id, team])), [teams])
+  const competitionById = useMemo(() => new Map(competitions.map(competition => [competition.id, competition])), [competitions])
+  const ordered = useMemo(() => [...matches].sort((a, b) => {
+    const priority = (status: MatchRow['status']) => status === 'live' ? 0 : status === 'scheduled' ? 1 : status === 'finished' ? 2 : 3
+    const difference = priority(a.status) - priority(b.status)
+    if (difference) return difference
+    return a.status === 'finished' ? new Date(b.kickoff_at).getTime() - new Date(a.kickoff_at).getTime() : new Date(a.kickoff_at).getTime() - new Date(b.kickoff_at).getTime()
+  }), [matches])
+  const visible = compact ? ordered.slice(0, 5) : ordered
+
+  return <section className={compact ? 'live-scores compact' : 'live-scores'}>
+    {!compact && <div className="live-scores-heading"><div><span className="eyebrow">MATCH CENTRE</span><h2>Live scores & fixtures</h2><p>Times shown in Myanmar Time (MMT).</p></div><button type="button" onClick={() => void load(true)} disabled={refreshing}><RefreshCw size={14} className={refreshing ? 'spin' : ''}/>{refreshing ? 'Refreshing…' : 'Refresh'}</button></div>}
+    {loading ? <div className="live-scores-empty"><Activity size={22}/><b>Loading match data…</b></div>
+      : error ? <div className="live-scores-empty"><b>Match data unavailable</b><p>{error}</p><button type="button" onClick={() => void load(true)}>Try again</button></div>
+      : visible.length === 0 ? <div className="live-scores-empty"><CalendarDays size={22}/><b>No fixtures synced yet</b><p>Once the API-Football key is connected and an administrator syncs the fixtures, live scores and upcoming matches will appear here.</p></div>
+      : <div className="live-score-list">{visible.map(match => {
+        const home = teamById.get(match.home_team_id)
+        const away = teamById.get(match.away_team_id)
+        const competition = competitionById.get(match.competition_id)
+        const hasScore = match.home_score !== null && match.away_score !== null
+        return <article className="live-score-card" key={match.id}>
+          <div className="live-score-meta"><span>{competition?.name ?? 'Football'}</span><span className={match.status === 'live' ? 'live-score-status live' : 'live-score-status'}>{statusLabel(match)}</span></div>
+          <div className="live-score-teams">
+            <div className="live-score-team">{home?.crest_url ? <img src={home.crest_url} alt="" loading="lazy"/> : <span className="live-score-crest">{initials(home?.name ?? 'Home')}</span>}<b>{home?.name ?? 'Home team'}</b></div>
+            <div className={match.status === 'live' ? 'live-score-number live' : 'live-score-number'}>{hasScore ? `${match.home_score} – ${match.away_score}` : 'vs'}</div>
+            <div className="live-score-team away">{away?.crest_url ? <img src={away.crest_url} alt="" loading="lazy"/> : <span className="live-score-crest">{initials(away?.name ?? 'Away')}</span>}<b>{away?.name ?? 'Away team'}</b></div>
+          </div>
+        </article>
+      })}</div>}
+  </section>
+}
