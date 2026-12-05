@@ -1,15 +1,15 @@
 import { useEffect, useState } from 'react'
-import { Activity, CalendarDays, ChevronRight, CirclePlay, Home, Newspaper, ShieldCheck, Tv, UserRound, X, Trophy } from 'lucide-react'
+import { Activity, CalendarDays, ChevronRight, CirclePlay, Heart, Home, ShieldCheck, Settings, Tv, X, Trophy } from 'lucide-react'
 import { news } from './data'
 import { VideoPlayer } from './VideoPlayer'
 import { fetchStreamEvents, type StreamEvent } from './streaming'
 import { LeagueDirectory } from './LeagueDirectory'
 
-type Tab = 'Home' | 'Leagues' | 'Watch' | 'Schedule' | 'News' | 'Profile'
+type Tab = 'Home' | 'Matches' | 'Favourite' | 'Leagues' | 'Settings'
 const tabs: { name: Tab; icon: typeof Home }[] = [
-  { name: 'Home', icon: Home }, { name: 'Leagues', icon: Trophy }, { name: 'Watch', icon: Tv },
-  { name: 'Schedule', icon: CalendarDays }, { name: 'News', icon: Newspaper },
-  { name: 'Profile', icon: UserRound }
+  { name: 'Home', icon: Home }, { name: 'Matches', icon: CalendarDays },
+  { name: 'Favourite', icon: Heart }, { name: 'Leagues', icon: Trophy },
+  { name: 'Settings', icon: Settings }
 ]
 
 export default function App() {
@@ -44,16 +44,15 @@ export default function App() {
       </section> : <>
         {tab === 'Home' && <>
           <section className="welcome-row"><div><span className="eyebrow">FOOTBALL FROM AROUND THE WORLD</span><h1>Football is<br/><em>better live.</em></h1><p>Watch authorised football broadcasts for free.</p></div><div className="hero-ball">⚽</div></section>
-          <section className="live-strip"><div className="live-strip-icon"><CirclePlay size={18}/></div><div><b>Free football streaming</b><span>Leagues worldwide. Authorised live broadcasts, as rights become available.</span></div><button onClick={() => go('Watch')}>Explore <ChevronRight size={15}/></button></section>
+          <section className="live-strip"><div className="live-strip-icon"><CirclePlay size={18}/></div><div><b>Free football streaming</b><span>Leagues worldwide. Authorised live broadcasts, as rights become available.</span></div><button onClick={() => go('Matches')}>Explore <ChevronRight size={15}/></button></section>
           <section className="section-block"><div className="section-heading"><div><span className="eyebrow">WATCH THE GAME</span><h2>Live & upcoming</h2></div><button className="text-link" onClick={() => go('Watch')}>View all <ChevronRight size={15}/></button></div><BroadcastList events={events.slice(0,3)} error={scheduleError} onSelect={setSelected}/></section>
           <section className="rights-card"><ShieldCheck size={20}/><div><b>Official streams only</b><p>GoalStream will only show matches covered by a valid broadcast or digital distribution agreement.</p></div></section>
           <NewsSection/>
         </>}
         {tab === 'Leagues' && <LeagueDirectory/>}
-        {tab === 'Watch' && <><PageTitle eyebrow="WATCH FOOTBALL" title="Live streaming" sub="Choose an authorised broadcast and watch in GoalStream."/><BroadcastList events={events} error={scheduleError} onSelect={setSelected}/></>}
-        {tab === 'Schedule' && <><PageTitle eyebrow="PLAN YOUR MATCHDAY" title="Broadcast schedule" sub="Upcoming matches approved for GoalStream."/><BroadcastList events={events.filter(e => e.status === 'upcoming')} error={scheduleError} onSelect={setSelected}/></>}
-        {tab === 'News' && <><PageTitle eyebrow="THE LATEST" title="Football news" sub="Stories and updates from football worldwide."/><NewsSection/></>}
-        {tab === 'Profile' && <><PageTitle eyebrow="YOUR ACCOUNT" title="Profile" sub="Your GoalStream supporter space."/><div className="profile-card"><div className="profile-avatar">GS</div><div><b>Guest supporter</b><span>Free access · Available in Myanmar</span></div><span className="guest-tag">FREE</span></div><div className="settings-list"><div><ShieldCheck size={18}/> Official broadcast policy <span>Enabled</span></div><div><span aria-hidden="true">◎</span> Region <span>Myanmar</span></div></div></>}
+        {tab === 'Matches' && <><PageTitle eyebrow="MATCHDAY" title="Matches" sub="Live and upcoming football broadcasts from around the world."/><BroadcastList events={events} error={scheduleError} onSelect={setSelected}/></>}
+        {tab === 'Favourite' && <><PageTitle eyebrow="YOUR PICKS" title="Favourite" sub="Your saved teams, leagues and matches will appear here."/><div className="empty-state favourite-empty"><Heart size={28}/><strong>No favourites yet</strong><p>Open Leagues to explore competitions and start building your favourites.</p><button onClick={() => go('Leagues')}>Explore leagues <ChevronRight size={15}/></button></div></>}
+        {tab === 'Settings' && <><PageTitle eyebrow="PREFERENCES" title="Settings" sub="Manage your GoalStream supporter experience."/><div className="profile-card"><div className="profile-avatar">GS</div><div><b>Guest supporter</b><span>Free access · Myanmar region</span></div><span className="guest-tag">FREE</span></div><div className="settings-list"><div><ShieldCheck size={18}/> Official broadcast policy <span>Enabled</span></div><div><span aria-hidden="true">◎</span> Region <span>Myanmar</span></div></div></>}
       </>}
     </main>
     <nav className="bottom-nav">{tabs.map(({name, icon: Icon}) => <button key={name} className={tab === name && !selected ? 'active' : ''} onClick={() => go(name)}><span className="nav-icon"><Icon size={19}/></span><small>{name}</small></button>)}</nav>
