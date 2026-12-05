@@ -7,22 +7,6 @@ import type { FootballRegion } from './data/competitions'
 import type { Competition } from './data/competitions'
 import { competitions } from './data/competitions'
 
-const ESPN_LEAGUE_SLUGS: Record<string,string> = {
- 'comp-001':'eng.1','comp-002':'eng.2','comp-003':'esp.1','comp-004':'esp.2',
- 'comp-005':'ita.1','comp-006':'ita.2','comp-007':'ger.1','comp-008':'ger.2',
- 'comp-009':'fra.1','comp-010':'fra.2','comp-011':'ned.1','comp-012':'por.1',
- 'comp-013':'bel.1','comp-014':'sco.1','comp-015':'tur.1','comp-016':'rus.1',
- 'comp-017':'aut.1','comp-018':'sui.1','comp-019':'jpn.1','comp-020':'kor.1',
- 'comp-021':'chn.1','comp-022':'ksa.1','comp-023':'qat.1','comp-024':'uae.1',
- 'comp-025':'aus.1','comp-026':'mex.1','comp-027':'usa.1','comp-030':'bra.1',
- 'comp-031':'bra.2','comp-032':'arg.1','comp-033':'col.1','comp-034':'chi.1',
- 'comp-035':'per.1','comp-036':'rsa.1','comp-037':'egy.1','comp-038':'mar.1',
- 'comp-039':'tun.1','comp-040':'alg.1','comp-041':'gha.1','comp-042':'nga.1',
- 'comp-043':'uefa.champions','comp-044':'uefa.europa','comp-045':'uefa.europa.conf',
- 'comp-046':'afc.champions','comp-047':'caf.champions','comp-048':'concacaf.champions',
- 'comp-049':'conmebol.libertadores','comp-050':'conmebol.sudamericana','comp-051':'ofc.champions'
-}
-
 function competitionMark(name:string){
  const words=name.replace(/[^\\p{L}\\p{N} ]/gu,' ').trim().split(/\\s+/).filter(Boolean)
  const known:Record<string,string>={'UEFA Champions League':'UCL','UEFA Europa League':'UEL','UEFA Conference League':'UEC','Myanmar National League':'MNL','Myanmar M League II':'M2','Premier League':'EPL','La Liga':'LL','Serie A':'SA','Bundesliga':'BL','Ligue 1':'L1','Major League Soccer':'MLS','AFC Champions League Elite':'ACLE'}
@@ -39,37 +23,23 @@ export function LeagueDirectory(){
  useEffect(()=>{
   let cancelled=false
   async function loadLeagueLogos(){
-   const entries=Object.entries(ESPN_LEAGUE_SLUGS)
-   const results=await Promise.all(entries.map(async ([competitionId,slug])=>{
-    try{
-     const response=await fetch(`https://site.api.espn.com/apis/site/v2/sports/soccer/${slug}/scoreboard?limit=1`)
-     if(!response.ok)return null
-     const data=await response.json()
-     const logo=data?.leagues?.[0]?.logos?.find((item:{href?:string})=>typeof item.href==='string' && item.href.startsWith('https://a.espncdn.com/'))
-     return logo?.href?([competitionId,logo.href] as const):null
-    }catch{return null}
-   }))
-   if(cancelled)return
-   const next:Record<string,string>={}
-   results.forEach(item=>{if(item)next[item[0]]=item[1]})
-   // Discover additional ESPN soccer competitions and use their published league marks.
+   // One directory request replaces 52 separate scoreboard requests.
    try{
-    const directoryResponse=await fetch('https://site.api.espn.com/apis/site/v2/sports/soccer')
-    if(directoryResponse.ok){
-     const directory=await directoryResponse.json()
-     const discovered=directory?.leagues??directory?.sports?.[0]?.leagues??[]
-     const normalize=(value:string)=>value.toLocaleLowerCase().normalize('NFD').replace(/[\\u0300-\\u036f]/g,'').replace(/[^a-z0-9]/g,'')
-     for(const competition of competitions){
-      if(next[competition.id])continue
-      const match=discovered.find((entry:{name?:string;displayName?:string;shortName?:string;abbreviation?:string;logos?:Array<{href?:string}>})=>
-       [entry.name,entry.displayName,entry.shortName,entry.abbreviation].filter(Boolean).some(value=>normalize(value!)===normalize(competition.name))
-      )
-      const logo=match?.logos?.find((item:{href?:string})=>typeof item.href==='string'&&item.href.startsWith('https://a.espncdn.com/'))
-      if(logo?.href)next[competition.id]=logo.href
-     }
+    const response=await fetch('https://site.api.espn.com/apis/site/v2/sports/soccer')
+    if(!response.ok)throw new Error('League logo directory unavailable')
+    const directory=await response.json()
+    const discovered=directory?.leagues??directory?.sports?.[0]?.leagues??[]
+    const normalize=(value:string)=>value.toLocaleLowerCase().normalize('NFD').replace(/[\\u0300-\\u036f]/g,'').replace(/[^a-z0-9]/g,'')
+    const next:Record<string,string>={}
+    for(const competition of competitions){
+     const match=discovered.find((entry:{name?:string;displayName?:string;shortName?:string;abbreviation?:string;logos?:Array<{href?:string}>})=>
+      [entry.name,entry.displayName,entry.shortName,entry.abbreviation].filter(Boolean).some(value=>normalize(value!)===normalize(competition.name))
+     )
+     const logo=match?.logos?.find((item:{href?:string})=>typeof item.href==='string'&&item.href.startsWith('https://a.espncdn.com/'))
+     if(logo?.href)next[competition.id]=logo.href
     }
-   }catch{/* Keep verified direct league marks and visual fallbacks if discovery is unavailable. */}
-   setLeagueLogos(next)
+    if(!cancelled)setLeagueLogos(next)
+   }catch(error){console.warn('League logos could not be loaded:',error)}
   }
   void loadLeagueLogos()
   return ()=>{cancelled=true}
@@ -108,20 +78,21 @@ function TeamDirectory({competition,onBack}:{competition:Competition;onBack:()=>
     .eq('is_active',true)
     .order('name')
    if(cancelled)return
-   if(error){
-    setAllTeams(listTeams({competitionId:competition.id}))
-   }else{
-    const rows=(data??[]).filter(row=>
-     Array.isArray(row.competition_ids) && row.competition_ids.includes(competition.id)
-    )
-    setAllTeams(rows.map(row=>({
-     id:row.id,
-     name:row.name,
-     country:row.country??'',
-     competitionIds:row.competition_ids??[],
-     ...(row.crest_url?{crestUrl:row.crest_url}:{})
-    })))
-   }
+   const databaseTeams=(data??[]).filter(row=>
+    Array.isArray(row.competition_ids) && row.competition_ids.includes(competition.id)
+   ).map(row=>({
+    id:row.id,
+    name:row.name,
+    country:row.country??'',
+    competitionIds:row.competition_ids??[],
+    ...(row.crest_url?{crestUrl:row.crest_url}:{})
+   }))
+   // Keep verified local entries as a fallback if the public database read is empty or fails.
+   const merged=new Map<string,FootballTeam>()
+   listTeams({competitionId:competition.id}).forEach(team=>merged.set(team.id,team))
+   databaseTeams.forEach(team=>merged.set(team.id,team))
+   setAllTeams([...merged.values()].sort((a,b)=>a.name.localeCompare(b.name)))
+   if(error)console.error('Could not load team directory from Supabase:',error)
    setLoading(false)
   }
   void loadTeams()
