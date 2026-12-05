@@ -141,3 +141,67 @@
 .live-scores.compact .live-score-team b{font-size:10px}
 .live-scores.compact .live-scores-empty{min-height:120px}
 @media(max-width:480px){.live-scores-heading{align-items:flex-start}.live-score-teams{grid-template-columns:minmax(0,1fr) 56px minmax(0,1fr);gap:5px}.live-score-team{gap:6px}.live-score-team b{font-size:9px}.live-score-team img,.live-score-crest{width:27px;height:27px}.live-score-number{font-size:15px}.live-score-meta{font-size:8px}}
+
+
+/* Admin Control Room refresh */
+.main-content:has(.admin-dashboard){max-width:1180px;padding-top:26px}
+.admin-dashboard{width:100%;color:#eef2f6}
+.admin-dashboard>.page-title{padding:10px 0 22px}
+.admin-dashboard>.page-title h1{font-size:clamp(30px,4vw,42px);letter-spacing:-1.5px;margin:8px 0}
+.admin-dashboard>.page-title p{font-size:13px}
+.admin-dashboard>.back-link{margin-bottom:10px;padding:8px 0;color:#9aa8b4}
+.admin-dashboard .admin-warning{align-items:center;padding:13px 16px;margin-bottom:18px;background:#13231f;border-color:#c8f16930;color:#c8f169}
+.admin-dashboard .admin-warning b{font-size:12px;color:#dff5b7}
+.admin-dashboard .admin-warning span{font-size:11px;color:#a7b9a7}
+.admin-dashboard .admin-stats{grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:0 0 20px}
+.admin-dashboard .admin-stats>div{grid-template-columns:38px 1fr;grid-template-rows:auto auto;justify-items:start;align-items:center;column-gap:12px;padding:16px 18px;border-radius:13px;background:linear-gradient(145deg,#151f2b,#101722);border-color:#ffffff15}
+.admin-dashboard .admin-stats svg{grid-row:span 2;width:21px;height:21px;padding:10px;box-sizing:content-box;border-radius:11px;background:#c8f16916;color:#c8f169}
+.admin-dashboard .admin-stats b{font-size:25px;line-height:1.1}
+.admin-dashboard .admin-stats span{font-size:11px}
+.admin-dashboard .admin-sync-card{grid-template-columns:minmax(190px,.8fr) minmax(0,2fr);gap:18px;align-items:start;padding:19px;margin-bottom:20px;border-color:#ffffff17;background:linear-gradient(145deg,#151f2b,#101722);border-radius:15px}
+.admin-dashboard .admin-sync-intro{align-content:start;gap:8px}
+.admin-dashboard .admin-sync-intro .eyebrow{color:#c8f169}
+.admin-dashboard .admin-sync-intro b{font:600 18px 'Space Grotesk';color:#f3f6f8}
+.admin-dashboard .admin-sync-intro span:last-child{max-width:270px;font-size:11px;line-height:1.65;color:#96a4b1}
+.admin-dashboard .admin-sync-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.admin-dashboard .admin-sync-actions>button,.admin-dashboard .admin-date-sync{min-width:0;padding:12px;background:#0d1520;border:1px solid #ffffff12;border-radius:11px}
+.admin-dashboard .admin-sync-actions>button{min-height:48px;justify-content:flex-start;padding:0 14px;background:#c8f169;color:#101710;font-size:11px}
+.admin-dashboard .admin-date-sync{gap:8px}
+.admin-dashboard .admin-date-sync label{font-size:10px;font-weight:700;color:#b9c5ce}
+.admin-dashboard .admin-date-sync input,.admin-dashboard .admin-date-sync select{width:100%;min-width:0;height:38px;padding:0 9px;background:#141f2c;border:1px solid #ffffff19;border-radius:7px;color:#eef2f5;font:11px 'DM Sans'}
+.admin-dashboard .admin-date-sync .admin-sync-button{width:100%;min-height:37px;font-size:10px}
+.admin-dashboard .admin-sync-card>p{grid-column:1/-1;padding:10px 12px;border-radius:8px;background:#c8f16912;color:#d6f59e;font-size:11px}
+.admin-dashboard .admin-tabs{display:flex;gap:8px;padding:5px;margin:0 0 16px;background:#0e1621;border:1px solid #ffffff12;border-radius:12px}
+.admin-dashboard .admin-tabs button{flex:1;min-height:44px;padding:10px 14px;font-size:12px;border-color:transparent;background:transparent;border-radius:8px}
+.admin-dashboard .admin-tabs button.selected{background:#c8f169;color:#101710;border-color:#c8f169}
+.admin-dashboard .admin-tabs button span{font-size:10px}
+.admin-dashboard .admin-workspace{display:grid;grid-template-columns:minmax(300px,.85fr) minmax(0,1.35fr);gap:16px;align-items:start}
+.admin-dashboard .admin-form{padding:20px;background:#111a26;border:1px solid #ffffff15;border-radius:14px}
+.admin-dashboard .admin-form-heading h2,.admin-dashboard .admin-records-title h2{font-size:19px}
+.admin-dashboard .admin-form label{font-size:11px;color:#c0cbd4}
+.admin-dashboard .admin-form input,.admin-dashboard .admin-form select{height:43px;padding:0 12px;font-size:12px;border-radius:9px}
+.admin-dashboard .admin-submit{height:45px;font-size:12px;border-radius:9px}
+.admin-dashboard .admin-message{font-size:11px}
+.admin-dashboard .admin-records{min-width:0;margin:0;padding:19px;background:#111a26;border:1px solid #ffffff15;border-radius:14px}
+.admin-dashboard .admin-records-title{margin-bottom:12px}
+.admin-dashboard .admin-records-title span{font-size:10px}
+.admin-dashboard .admin-record{padding:13px 8px}
+.admin-dashboard .admin-record b{font-size:12px}
+.admin-dashboard .admin-record span{font-size:10px}
+.admin-dashboard .admin-record button{width:34px;height:34px}
+.admin-dashboard .admin-empty{min-height:170px}
+@media(max-width:850px){
+ .main-content:has(.admin-dashboard){padding-left:18px;padding-right:18px}
+ .admin-dashboard .admin-sync-card{grid-template-columns:1fr}
+ .admin-dashboard .admin-sync-intro span:last-child{max-width:none}
+}
+@media(max-width:680px){
+ .admin-dashboard .admin-stats{gap:7px}
+ .admin-dashboard .admin-stats>div{grid-template-columns:1fr;justify-items:center;text-align:center;padding:12px 5px}
+ .admin-dashboard .admin-stats svg{grid-row:auto;width:17px;height:17px;padding:8px}
+ .admin-dashboard .admin-stats b{font-size:21px}
+ .admin-dashboard .admin-stats span{font-size:9px}
+ .admin-dashboard .admin-workspace{grid-template-columns:1fr}
+ .admin-dashboard .admin-sync-actions{grid-template-columns:1fr}
+ .admin-dashboard .admin-tabs button{font-size:10px;padding:9px 5px}
+}
