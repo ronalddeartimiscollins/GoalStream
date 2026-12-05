@@ -1,6 +1,6 @@
 -- GoalStream account roles.
 -- Run this migration in the Supabase SQL Editor.
--- After the administrator signs in with Google once, run the bootstrap
+-- After the administrator signs in with email and password once, run the bootstrap
 -- statement at the bottom to assign the admin role to the approved email.
 
 create table if not exists public.user_roles (
@@ -25,7 +25,7 @@ create policy "Users can read their own role"
 -- Assign roles only from the Supabase SQL Editor or a trusted server
 -- using a server-only secret key. Never expose that key in VITE_* variables.
 
--- Run AFTER ronalddeartimiscollins@gmail.com has completed Google sign-in:
+-- Run AFTER ronalddeartimiscollins@gmail.com has completed email/password sign-in:
 insert into public.user_roles (user_id, role)
 select id, 'admin'
 from auth.users
