@@ -84,4 +84,3 @@ export function AdminDashboard({onBack}:{onBack:()=>void}){
   <p className="admin-security-note"><ShieldAlert size={15}/> Admin permissions remain enforced by Supabase. Changes are saved to the shared GoalStream database.</p>
  </section>
 }
-}
