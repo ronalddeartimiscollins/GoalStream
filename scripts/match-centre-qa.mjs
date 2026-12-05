@@ -222,8 +222,14 @@ try {
         const rect = button?.getBoundingClientRect()
         const element = document.elementFromPoint(x, y)
         const viewportElement = document.elementFromPoint(x, y - window.scrollY)
+        const nav = document.querySelector('.bottom-nav')
+        const navRect = nav?.getBoundingClientRect()
         return {
           scrollY: window.scrollY,
+          navPosition: nav ? getComputedStyle(nav).position : null,
+          navBottom: nav ? getComputedStyle(nav).bottom : null,
+          navZ: nav ? getComputedStyle(nav).zIndex : null,
+          navRect: navRect ? { x: navRect.x, y: navRect.y, width: navRect.width, height: navRect.height } : null,
           buttonRect: rect ? { x: rect.x, y: rect.y, width: rect.width, height: rect.height } : null,
           pagePoint: { tag: element?.tagName, className: element?.getAttribute('class') },
           adjustedPoint: { tag: viewportElement?.tagName, className: viewportElement?.getAttribute('class') }
