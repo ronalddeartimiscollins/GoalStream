@@ -23,13 +23,14 @@ export function LeagueDirectory(){
  useEffect(()=>{
   let cancelled=false
   async function loadLeagueLogos(){
-   const cacheKey='goalstream-league-logos-v1'
+   // v2 invalidates the earlier cache, which could store an empty logo map.
+   const cacheKey='goalstream-league-logos-v2'
    const cacheTtl=24*60*60*1000
    try{
     const cached=localStorage.getItem(cacheKey)
     if(cached){
      const parsed=JSON.parse(cached) as {savedAt?:number;logos?:Record<string,string>}
-     if(parsed.savedAt && Date.now()-parsed.savedAt<cacheTtl && parsed.logos){
+     if(parsed.savedAt && Date.now()-parsed.savedAt<cacheTtl && parsed.logos && Object.keys(parsed.logos).length>0){
       if(!cancelled)setLeagueLogos(parsed.logos)
       return
      }
@@ -42,17 +43,33 @@ export function LeagueDirectory(){
     const directory=await response.json()
     const discovered=directory?.leagues??directory?.sports?.[0]?.leagues??[]
     const normalize=(value:string)=>value.toLocaleLowerCase().normalize('NFD').replace(/[\\u0300-\\u036f]/g,'').replace(/[^a-z0-9]/g,'')
+    const aliases:Record<string,string[]> = {
+     'comp-001':['english premier league','premier league'],
+     'comp-003':['spanish la liga','laliga','la liga'],
+     'comp-005':['italian serie a','serie a'],
+     'comp-007':['german bundesliga','bundesliga'],
+     'comp-009':['french ligue 1','ligue 1'],
+     'comp-027':['major league soccer','mls'],
+     'comp-019':['j league','j1 league'],
+     'comp-020':['k league 1','k league 1'],
+     'comp-021':['chinese super league']
+    }
     const next:Record<string,string>={}
     for(const competition of competitions){
-     const match=discovered.find((entry:{name?:string;displayName?:string;shortName?:string;abbreviation?:string;logos?:Array<{href?:string}>})=>
-      [entry.name,entry.displayName,entry.shortName,entry.abbreviation].filter(Boolean).some(value=>normalize(value!)===normalize(competition.name))
-     )
+     const wanted=[competition.name,...(aliases[competition.id]??[])].map(normalize)
+     const match=discovered.find((entry:{name?:string;displayName?:string;shortName?:string;abbreviation?:string;logos?:Array<{href?:string}>})=>{
+      const names=[entry.name,entry.displayName,entry.shortName,entry.abbreviation].filter(Boolean).map(value=>normalize(value!))
+      return names.some(name=>wanted.includes(name) || wanted.some(target=>name.length>4 && target.length>4 && (name.includes(target)||target.includes(name))))
+     })
      const logo=match?.logos?.find((item:{href?:string})=>typeof item.href==='string'&&item.href.startsWith('https://a.espncdn.com/'))
      if(logo?.href)next[competition.id]=logo.href
     }
     if(!cancelled){
      setLeagueLogos(next)
-     try{localStorage.setItem(cacheKey,JSON.stringify({savedAt:Date.now(),logos:next}))}catch{/* Cache is optional. */}
+     // Never cache a failed/empty response: retry on the next page visit.
+     if(Object.keys(next).length>0){
+      try{localStorage.setItem(cacheKey,JSON.stringify({savedAt:Date.now(),logos:next}))}catch{/* Cache is optional. */}
+     }
     }
    }catch(error){console.warn('League logos could not be loaded:',error)}
   }
