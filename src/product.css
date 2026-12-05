@@ -130,3 +130,18 @@
  .match-centre-score{font-size:32px}
  .match-centre-tabs button{min-width:64px;padding-right:7px;padding-left:7px}
 }
+
+/* Match Centre interaction polish */
+.match-detail-back:focus-visible,
+.match-centre-tabs button:focus-visible,
+.live-score-card-trigger:focus-visible{
+  outline:2px solid #c8f169;
+  outline-offset:3px;
+}
+.match-centre-tabs button{touch-action:pan-x;scroll-margin-inline:12px}
+.match-centre-tabs button.active{font-weight:800}
+.match-centre-score{font-variant-numeric:tabular-nums}
+.match-centre-side>b{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
+@media(prefers-reduced-motion:reduce){
+  .match-detail-back,.match-centre-tabs button{transition:none}
+}
