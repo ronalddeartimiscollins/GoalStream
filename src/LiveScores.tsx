@@ -155,7 +155,7 @@ export function LiveScores({ compact = false }: { compact?: boolean }) {
       <div className="match-filter-rail" aria-label="Filter match status">
         {([{key:'all',label:'All matches'},{key:'live',label:'Live',count:liveCount},{key:'upcoming',label:'Upcoming'},{key:'results',label:'Results'}] as const).map(item =>
           <button type="button" key={item.key} className={filter === item.key ? 'selected' : ''} onClick={() => setFilter(item.key)}>
-            {item.label}{item.count ? <span>{item.count}</span> : null}
+            {item.label}{'count' in item && item.count ? <span>{item.count}</span> : null}
           </button>
         )}
       </div>
