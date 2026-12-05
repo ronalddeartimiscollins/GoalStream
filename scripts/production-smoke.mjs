@@ -15,7 +15,16 @@ try {
       isMobile: true,
       hasTouch: true,
     })
-    page.on('pageerror', error => failures.push('[' + viewport.name + '] ' + error.message))
+    page.on('pageerror', error => failures.push('[' + viewport.name + '] JavaScript: ' + error.message))
+    page.on('console', message => {
+      if (message.type() === 'error') failures.push('[' + viewport.name + '] Console: ' + message.text())
+    })
+    page.on('requestfailed', request => failures.push('[' + viewport.name + '] Request failed: ' + request.url() + ' — ' + (request.failure()?.errorText ?? 'unknown')))
+    page.on('response', response => {
+      if (response.url().includes('/sb/rest/v1/') && response.status() >= 400) {
+        failures.push('[' + viewport.name + '] Supabase HTTP ' + response.status() + ': ' + response.url())
+      }
+    })
     try {
       const response = await page.goto(productionURL, { waitUntil: 'domcontentloaded', timeout: 45000 })
       if (!response?.ok()) throw new Error('Production returned HTTP ' + (response?.status() ?? 'no response'))
@@ -23,7 +32,7 @@ try {
       await page.getByText('Live Scores & Upcoming Matches').waitFor({ state: 'visible', timeout: 20000 })
 
       const cards = page.locator('.live-score-card-trigger')
-      await cards.first().waitFor({ state: 'visible', timeout: 60000 })
+      await cards.first().waitFor({ state: 'visible', timeout: 20000 })
       const matchLabel = await cards.first().getAttribute('aria-label')
       if (!matchLabel?.startsWith('Open match centre:')) throw new Error('Live match card has no accessible Match Centre action')
 
@@ -44,7 +53,9 @@ try {
       await cards.first().waitFor({ state: 'visible' })
       console.log('PASS ' + viewport.name + ': ' + viewport.width + 'x' + viewport.height + ' — real production match opened; ' + matchLabel + '; score=' + scoreLabel)
     } catch (error) {
-      failures.push('[' + viewport.name + '] ' + (error instanceof Error ? error.message : String(error)))
+      const emptyState = page.locator('.live-scores-empty')
+      const emptyText = await emptyState.count().then(async count => count ? await emptyState.first().innerText() : 'no empty-state message')
+      failures.push('[' + viewport.name + '] ' + (error instanceof Error ? error.message : String(error)) + ' | state: ' + emptyText)
     } finally {
       await page.close()
     }
