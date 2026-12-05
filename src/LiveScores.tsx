@@ -85,10 +85,10 @@ export function LiveScores({ compact = false }: { compact?: boolean }) {
   const visible = compact ? ordered.slice(0, 5) : ordered
 
   return <section className={compact ? 'live-scores compact' : 'live-scores'}>
-    {!compact && <div className="live-scores-heading"><div><span className="eyebrow">MATCH CENTRE</span><h2>Live scores & fixtures</h2><p>Times shown in Myanmar Time (MMT).</p></div><button type="button" onClick={() => void load(true)} disabled={refreshing}><RefreshCw size={14} className={refreshing ? 'spin' : ''}/>{refreshing ? 'Refreshing…' : 'Refresh'}</button></div>}
+    {!compact && <div className="live-scores-heading"><div><span className="eyebrow">MATCH CENTRE</span><h2>Live Scores & Upcoming Matches</h2><p>Times shown in Myanmar Time (MMT).</p></div><button type="button" onClick={() => void load(true)} disabled={refreshing}><RefreshCw size={14} className={refreshing ? 'spin' : ''}/>{refreshing ? 'Refreshing…' : 'Refresh'}</button></div>}
     {loading ? <div className="live-scores-empty"><Activity size={22}/><b>Loading match data…</b></div>
       : error ? <div className="live-scores-empty"><b>Match data unavailable</b><p>{error}</p><button type="button" onClick={() => void load(true)}>Try again</button></div>
-      : visible.length === 0 ? <div className="live-scores-empty"><CalendarDays size={22}/><b>No fixtures synced yet</b><p>Once the API-Football key is connected and an administrator syncs the fixtures, live scores and upcoming matches will appear here.</p></div>
+      : visible.length === 0 ? <div className="live-scores-empty"><CalendarDays size={22}/><b>No upcoming matches synced yet</b><p>Once the API-Football key is connected and an administrator syncs upcoming matches, live scores and upcoming matches will appear here.</p></div>
       : <div className="live-score-list">{visible.map(match => {
         const home = teamById.get(match.home_team_id)
         const away = teamById.get(match.away_team_id)
