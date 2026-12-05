@@ -28,7 +28,17 @@ export function AdminDashboard({onBack}:{onBack:()=>void}){
  if(section==='matches'){if(!match.competitionId||!match.homeTeamId||!match.awayTeamId||!match.kickoffAt)return setMessage('Complete every match field.');if(match.homeTeamId===match.awayTeamId)return setMessage('Home and away teams must be different.');const x:FootballMatch={id:editing||makeId('match'),...match,kickoffAt:new Date(match.kickoffAt).toISOString()};save({...data,matches:editing?data.matches.map(v=>v.id===editing?x:v):data.matches.concat(x)})}
  reset()
  }
- const remove=(id:string)=>{const next={...data,[section]:data[section].filter((x:{id:string})=>x.id!==id)};save(next);reset()}
+ const remove=(id:string)=>{
+  if(section==='teams'&&data.matches.some(item=>item.homeTeamId===id||item.awayTeamId===id)){
+   setMessage('This team is linked to an existing match. Update or remove those matches before deleting the team.')
+   return
+  }
+  const recordLabel=section==='teams'?'team':'match'
+  if(!window.confirm(`Delete this ${recordLabel} from the shared GoalStream database? This action cannot be undone.`))return
+  const next={...data,[section]:data[section].filter((x:{id:string})=>x.id!==id)}
+  void save(next)
+  reset()
+ }
  const nav=[{id:'teams' as Section,label:'Teams',Icon:Users,count:data.teams.length},{id:'matches' as Section,label:'Matches',Icon:CalendarDays,count:data.matches.length}]
  return <section className="admin-dashboard admin-control-room">
   <div className="admin-hero">
