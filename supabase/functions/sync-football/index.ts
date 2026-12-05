@@ -28,16 +28,7 @@ const regionFor = (country: string) => {
   return "Continental";
 };
 
-const yangonDate = (date: Date) => {
-  const parts = new Intl.DateTimeFormat("en-GB", {
-    timeZone: "Asia/Yangon", year: "numeric", month: "2-digit", day: "2-digit",
-  }).formatToParts(date);
-  const part = (type: string) => parts.find((item) => item.type === type)?.value ?? "";
-  return part("year") + "-" + part("month") + "-" + part("day");
-};
-
 const statusFor = (short: string) => {
-  // API-Football classifies INT (interrupted) as still in play; SUSP is suspended.
   if (["1H", "2H", "HT", "ET", "BT", "P", "LIVE", "INT"].includes(short)) return "live";
   if (["FT", "AET", "PEN"].includes(short)) return "finished";
   if (["PST", "SUSP"].includes(short)) return "postponed";
@@ -297,11 +288,7 @@ Deno.serve(async (req: Request) => {
 
   let endpoint: string;
   if (mode === "live") {
-    // The free API plan rejects explicit current-season and last/next filters.
-    // A date query is supported without a season selector and returns the full
-    // current-day fixture slate in Myanmar time.
-    const today = yangonDate(new Date());
-    endpoint = `https://v3.football.api-sports.io/fixtures?date=${today}&timezone=Asia%2FYangon`;
+    endpoint = "https://v3.football.api-sports.io/fixtures?live=all&timezone=Asia%2FYangon";
   } else if (mode === "date") {
     if (!body.date || !/^\d{4}-\d{2}-\d{2}$/.test(body.date)) return json({ error: "Provide a date in YYYY-MM-DD format." }, 400);
     endpoint = `https://v3.football.api-sports.io/fixtures?date=${body.date}&timezone=Asia%2FYangon`;
