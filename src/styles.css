@@ -1341,3 +1341,14 @@ body{
 .app-shell :is(.team-card b,.live-score-team>b,.match-centre-side>b,.league-card-copy>b){
   font-weight:750;
 }
+
+.app-shell :is([class*="meta"],[class*="label"],[class*="status"],[class*="tag"],[class*="hint"]){
+  font-size:max(11px,1em);
+  font-weight:600;
+  line-height:1.4;
+}
+.app-shell :is(.team-side,.live-score-team>b,.match-centre-side>b,.team-card b,.league-card-copy>b){
+  font-size:max(12px,1em);
+  font-weight:750;
+  line-height:1.35;
+}
