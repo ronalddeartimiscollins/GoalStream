@@ -1,10 +1,11 @@
 import { useMemo, useState } from 'react'
 import { Search, Globe2, ShieldCheck } from 'lucide-react'
 import { listCompetitionRegions, listCompetitions } from './footballData'
+import type { FootballRegion } from './data/competitions'
 
 export function LeagueDirectory(){
  const [query,setQuery]=useState('')
- const [region,setRegion]=useState('All')
+ const [region,setRegion]=useState<'All' | FootballRegion>('All')
  const regions=listCompetitionRegions()
  const filtered=useMemo(()=>listCompetitions({search:query,region}),[query,region])
  const total=listCompetitions().length
