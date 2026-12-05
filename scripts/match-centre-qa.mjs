@@ -215,7 +215,14 @@ try {
       const finalOverflow = await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth)
       if (finalOverflow) failures.push('[' + viewport.name + '] horizontal overflow after switching matches')
 
-      await page.getByRole('button', { name: 'Leagues' }).click()
+      const leaguesNavButton = page.getByRole('button', { name: 'Leagues' })
+      const navBox = await leaguesNavButton.boundingBox()
+      const navHit = navBox ? await page.evaluate(({ x, y }) => {
+        const element = document.elementFromPoint(x, y)
+        return { tag: element?.tagName, className: element?.getAttribute('class'), text: element?.textContent?.trim() }
+      }, { x: navBox.x + navBox.width / 2, y: navBox.y + navBox.height / 2 }) : null
+      console.log('NAV HIT TEST ' + viewport.name + ': ' + JSON.stringify({ navBox, navHit }))
+      await leaguesNavButton.click()
       await page.getByRole('heading', { name: 'Leagues around the world' }).waitFor()
       const leagueBadge = page.locator('.league-logo-wrap img').first()
       await leagueBadge.waitFor({ state: 'visible' })
