@@ -83,6 +83,7 @@ Deno.serve(async (req: Request) => {
     const maxRequestsPerRun = 10;
     let requests = 0;
     let catalogueImported = false;
+    let catalogueCount = 0;
     let leaguesSynced = 0;
     let teamsAdded = 0;
     let teamsUpdated = 0;
@@ -206,13 +207,18 @@ Deno.serve(async (req: Request) => {
           });
         }
         if (!catalogueRows.length) return json({ error: "No valid competitions were found in the provider catalogue." }, 502);
+        catalogueCount = catalogueRows.length;
         for (let offset = 0; offset < catalogueRows.length; offset += 100) {
           const { error } = await admin.from("competitions").upsert(catalogueRows.slice(offset, offset + 100), { onConflict: "id" });
           if (error) return json({ error: "Could not save the global competition catalogue.", details: error.message, saved_before_error: offset, expected: catalogueRows.length }, 500);
         }
-        const sentinel = catalogueRows[0];
+        const sentinel = catalogueRows.find((row: any) => /:\\d{4}$/.test(row.data_status)) ?? catalogueRows[0];
+        const sentinelSeason = Number(String(sentinel.data_status).match(/:(\\d{4})$/)?.[1] ?? 0);
+        const sentinelStatus = sentinelSeason
+          ? "api-football-directory:ready:pending:" + sentinelSeason
+          : "api-football-directory:ready:complete:no-season";
         const { error: markerError } = await admin.from("competitions")
-          .update({ data_status: "api-football-directory:ready:pending:" + String(seasonFor(providerLeagues.find((entry: any) => String(entry?.league?.id) === String(sentinel.api_football_id)) ?? {})) })
+          .update({ data_status: sentinelStatus })
           .eq("id", sentinel.id);
         if (markerError) return json({ error: "Catalogue was saved, but its completion marker could not be written.", details: markerError.message }, 500);
         catalogueImported = true;
@@ -259,6 +265,7 @@ Deno.serve(async (req: Request) => {
         }
         const providerTeams = Array.isArray(result.payload?.response) ? result.payload.response : [];
         const teamRecords = new Map<string, any>();
+        const newTeamIds = new Set<string>();
         for (const item of providerTeams) {
           const providerTeam = item?.team;
           const teamId = Number(providerTeam?.id);
@@ -274,6 +281,7 @@ Deno.serve(async (req: Request) => {
             existing = (byTeamNameCountry.get(key) ?? []).find((row: any) => !row.api_football_id);
           }
           const id = existing?.id ?? "api-football-team-" + providerKey;
+          if (!existing) newTeamIds.add(id);
           const currentMemberships = Array.isArray(existing?.competition_ids) ? existing.competition_ids : [];
           const competitionIds = currentMemberships.includes(competition.id)
             ? currentMemberships
@@ -314,8 +322,8 @@ Deno.serve(async (req: Request) => {
           .update({ data_status: completeStatus }).eq("id", competition.id);
         if (statusError) return json({ error: "Clubs were saved, but the competition sync state could not be updated.", details: statusError.message }, 500);
         leaguesSynced++;
-        teamsAdded += records.filter((record: any) => record.id.startsWith("api-football-team-")).length;
-        teamsUpdated += records.length - records.filter((record: any) => record.id.startsWith("api-football-team-")).length;
+        teamsAdded += newTeamIds.size;
+        teamsUpdated += records.length - newTeamIds.size;
         details.push({ league: competition.name, teams: records.length, note: providerTeams.length === 0 ? "Provider currently reports no participating clubs for this competition." : undefined });
       }
       const remainingPending = competitions.filter((row: any) => String(row.data_status ?? "").includes(":pending:")).length
@@ -325,7 +333,7 @@ Deno.serve(async (req: Request) => {
         success: true,
         mode,
         catalogue_imported: catalogueImported,
-        catalogue_competitions: competitions.length,
+        catalogue_competitions: catalogueImported ? catalogueCount : competitions.length,
         team_leagues_synced: leaguesSynced,
         teams_added: teamsAdded,
         teams_updated: teamsUpdated,
