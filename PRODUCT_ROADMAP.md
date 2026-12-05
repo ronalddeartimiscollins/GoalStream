@@ -133,3 +133,5 @@ These are source-level observations from the current feature branch, not claims 
 - Confirmed API-Football's Fixtures endpoint supports `from`, `to`, and `timezone` filters. Updated the feature-branch `sync-football` scheduled mode to reconcile yesterday through tomorrow in `Asia/Yangon` using one API request per run, and corrected the provider's `INT` status mapping.
 - Added a dedicated Deno CI workflow for the Supabase Edge Function. The first CI attempt revealed that Deno 2 requires npm dependencies to be installed when the repository has a root `package.json`; the workflow now runs `deno install` before `deno check`. Verify the new Deno run before calling the Edge Function change type-checked.
 - No Edge Function deployment, cron modification, production data update, or Supabase migration was performed. The source fix remains in the open draft PR until reviewed and separately approved.
+
+- Added a Deno type-check workflow for the sync Edge Function; it passed on the updated branch in GitHub Actions run #10. The frontend CI run for the latest query-cap adjustment is still in progress.
