@@ -36,12 +36,16 @@ Free development does not grant permission to retransmit matches. Live video mus
 - This curated starter list is not yet an exhaustive authoritative catalogue of every division worldwide; expand it incrementally without a paid data API.
 - Directory visibility does not imply streaming rights. Playback remains fail-closed until Myanmar-territory rights and an authorised feed are configured.
 
-## Admin dashboard prototype
+## Guest, Premium and Admin accounts
 
-- Open **Settings → Admin Dashboard** to manage custom competitions, teams and match records.
-- Create, edit and delete operations are available in the browser prototype.
-- Records are stored in that browser's local storage only. They are not shared across devices or visitors and can be cleared with browser data.
-- This is not production admin security. There is no authentication or server-side authorisation yet. Before public launch, replace local storage with a server-side database, authenticated admin roles, audit logging, validation and protected API routes.
+- Browsing the worldwide competition catalogue and using free viewing does not require an account.
+- Premium is optional: users sign in with Google only when they want an ad-free subscription. Subscription checkout and payment verification are not connected yet, so signing in alone does not activate Premium.
+- Admin access uses Google sign-in and is restricted to `ronalddeartimiscollins@gmail.com` plus an explicit `admin` role in Supabase.
+- The app uses Supabase Auth's Google OAuth provider. Set `VITE_SUPABASE_URL` and `VITE_SUPABASE_PUBLISHABLE_KEY` in Vercel (and local development) after creating a Supabase project and enabling Google in Authentication → Providers.
+- Add the app's origin to Supabase Auth URL Configuration. In Google Cloud OAuth credentials, add the app origin as an authorised JavaScript origin and the Supabase project's callback URL as an authorised redirect URI.
+- Run `supabase/migrations/20261205000100_user_roles.sql` in the Supabase SQL Editor. The administrator must sign in with Google once before running the final bootstrap INSERT in that SQL file (or run the whole script again after first sign-in).
+- The `user_roles` table permits authenticated users to read only their own role. Client-side role changes are not allowed; assign Premium roles only from a trusted server/payment webhook or the Supabase SQL Editor.
+- **Important prototype limitation:** custom competition/team/match CRUD still uses browser local storage. The login gate is not a replacement for server-side authorisation of admin data operations. Before public launch, move admin records to a database with strict RLS/protected server routes and audit logging.
 - Adding a match record does not publish it as an authorised broadcast. Broadcast publication remains a separate rights-reviewed workflow.
 
 ## Run locally
