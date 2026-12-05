@@ -226,3 +226,6 @@ These are source-level observations from the current feature branch, not claims 
 - API-Football documentation states its /leagues endpoint returns available leagues/cups and their seasons, while /teams requires a league and season; provider coverage currently advertises 1,254 competitions. See https://www.api-football.com/documentation_v3 and https://www.api-football.com/coverage.
 - CI, Edge Function type-check, and seven-viewport directory click-through verification must pass before production deployment. The existing Render test site still uses fix/mobile-responsive, so no visual QA claim for this feature.
 
+
+- The provider catalogue refreshes every 30 days. If a league's season is unchanged and already complete, its team list is not re-requested; new competitions and changed seasons return to the pending queue. Known seeded provider IDs are mapped back onto existing GoalStream competition IDs to avoid duplicate cards.
+- Estimated first pass: up to 10 team lists per daily run for approximately 126 runs at the current 25-request daily app budget, while retaining the existing two-hour live sync. This can be faster where provider entries have no available season, but no paid quota increase is assumed.
