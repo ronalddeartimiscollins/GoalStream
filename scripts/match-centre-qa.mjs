@@ -29,7 +29,7 @@ const matches = [
   },
 ]
 const teams = [
-  { id: 'team-river', name: 'River City FC', crest_url: null, country: 'Testland' },
+  { id: 'team-river', name: 'River City FC', crest_url: 'https://example.invalid/river.png', country: 'Testland' },
   { id: 'team-harbor', name: 'Harbor United', crest_url: null, country: 'Testland' },
   { id: 'team-mountain', name: 'Mountain Athletic', crest_url: null, country: 'Testland' },
   { id: 'team-lakeside', name: 'Lakeside Rovers', crest_url: null, country: 'Testland' },
@@ -86,6 +86,7 @@ try {
     })
     page.on('pageerror', error => failures.push('[' + viewport.name + '] JavaScript error: ' + error.message))
 
+    await page.route('https://example.invalid/**', route => route.abort())
     await page.route('http://127.0.0.1:54321/**', async route => {
       const request = route.request()
       if (request.method() === 'OPTIONS') {
@@ -141,6 +142,7 @@ try {
       const liveCentre = page.locator('[aria-label="Match centre: River City FC vs Harbor United"]')
       await liveCentre.waitFor({ state: 'visible', timeout: 10000 })
       await page.getByText('GOALSTREAM MATCH CENTRE').waitFor()
+      if (await page.locator('.match-centre-side .live-score-crest').count() < 2) failures.push('[' + viewport.name + '] Team crest fallback initials did not render for failed/missing images')
       await page.getByText('Alex Striker').waitFor()
       const score = await page.locator('.match-centre-score').getAttribute('aria-label')
       if (!score?.includes('2 to 1')) failures.push('[' + viewport.name + '] live Match Centre showed wrong score: ' + score)
