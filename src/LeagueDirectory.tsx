@@ -98,6 +98,11 @@ async function fetchAllCompetitions(): Promise<DirectoryCompetition[]> {
   listCompetitions({region:'All'}).forEach(item=>merged.set(item.id,item as DirectoryCompetition))
   const duplicateProviderIds = new Set(Object.values(TEAM_COMPETITION_ALIASES).flat())
   rows.filter(row=>!duplicateProviderIds.has(row.id)).forEach(row=>merged.set(row.id,toCompetition(row)))
+  for(const [parentId,aliases] of Object.entries(TEAM_COMPETITION_ALIASES)){
+    const parent=merged.get(parentId)
+    const alias=rows.find(row=>aliases.includes(row.id))
+    if(parent&&alias) merged.set(parentId,{...parent,directoryStatus:alias.data_status??parent.directoryStatus,logoUrl:parent.logoUrl??alias.logo_url??undefined})
+  }
   return [...merged.values()].sort((a,b)=>a.name.localeCompare(b.name))
 }
 
