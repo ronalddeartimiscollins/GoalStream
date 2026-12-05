@@ -78,150 +78,304 @@ Deno.serve(async (req: Request) => {
   }
 
   if (mode === "logos") {
-    const { data: competitions, error: competitionsError } = await admin.from("competitions")
-      .select("id,name,country,kind,api_football_id,logo_url").eq("is_active", true);
-    if (competitionsError) return json({ error: "Could not load competitions for logo matching." }, 500);
-    const { data: teams, error: teamsError } = await admin.from("teams")
-      .select("id,name,country,competition_ids,api_football_id,crest_url").eq("is_active", true);
-    if (teamsError) return json({ error: "Could not load teams for logo matching." }, 500);
+    // The daily "logos" job now maintains the full global directory. The first run
+    // imports the provider catalogue; later runs add clubs for up to 10 leagues.
+    const maxRequestsPerRun = 10;
+    let requests = 0;
+    let catalogueImported = false;
+    let catalogueCount = 0;
+    let leaguesSynced = 0;
+    let teamsAdded = 0;
+    let teamsUpdated = 0;
+    let teamsSkipped = 0;
+    const details: Array<{ league: string; teams: number; note?: string }> = [];
 
-    const normal = (value: string) => normalise(value)
-      .replace(/^(fc|cf|afc|sc|ac|as|us|club) /, "")
-      .replace(/ (fc|cf|afc|sc|ac)$/, "");
-    const countryMatches = (a: string, b: string) => {
-      const x = normal(a), y = normal(b);
-      if (x === y) return true;
-      const aliases: Record<string, string[]> = {
-        "turkiye": ["turkey"], "turkey": ["turkiye"],
-        "united states canada": ["usa", "united states", "canada"],
-        "usa": ["united states"], "united states": ["usa"],
-        "south korea": ["korea republic", "korea"],
-        "myanmar": ["burma"], "czech republic": ["czechia"],
-      };
-      return (aliases[x] ?? []).includes(y) || (aliases[y] ?? []).includes(x);
-    };
-
-    const leagueAliases: Record<string, string> = {
-      "A-League Men": "A-League",
-      "AFC Champions League Elite": "AFC Champions League",
-      "Algerian Ligue 1": "Ligue 1",
-      "Austrian Bundesliga": "Bundesliga",
-      "Belgian Pro League": "Jupiler Pro League",
-      "Brasileirão Série A": "Serie A",
-      "Brasileirão Série B": "Serie B",
-      "Chinese Super League": "Super League",
-      "CONCACAF Champions Cup": "CONCACAF Champions League",
-      "Copa Libertadores": "CONMEBOL Libertadores",
-      "Copa Sudamericana": "CONMEBOL Sudamericana",
-      "EFL Championship": "Championship",
-      "Egyptian Premier League": "Premier League",
-      "Ghana Premier League": "Premier League",
-      "La Liga": "Primera Division",
-      "Qatar Stars League": "Stars League",
-      "Scottish Premiership": "Premiership",
-      "Segunda División": "LaLiga 2",
-      "South African Premiership": "Premier Soccer League",
-      "Süper Lig": "Super Lig",
-      "Swiss Super League": "Super League",
-      "Tunisian Ligue 1": "Ligue 1",
-      "UAE Pro League": "Pro League",
-      "UEFA Conference League": "UEFA Europa Conference League",
-    };
-
-    let requests = 0, updated = 0, unmatched = 0, skipped = 0;
-    const details: Array<{ league: string; updated: number; unmatched: number; note?: string }> = [];
-    const maxLogoRequestsPerRun = 10;
-    for (const competition of competitions ?? []) {
-      if (requests >= maxLogoRequestsPerRun) {
-        skipped++;
-        details.push({ league: competition.name, updated: 0, unmatched: 0, note: "Stopped at the 10-request safety limit; continue in a later run." });
-        continue;
-      }
-      const leagueTeams = (teams ?? []).filter((team: any) =>
-        Array.isArray(team.competition_ids) && team.competition_ids.includes(competition.id));
-      const missing = leagueTeams.filter((team: any) => !team.crest_url);
-      let leagueId = competition.api_football_id ? Number(competition.api_football_id) : null;
-      let season = 2026;
-      if (!leagueId) {
-        const budget = await claimApiRequest();
-        if (!budget.allowed) { skipped++; details.push({ league: competition.name, updated: 0, unmatched: missing.length, note: "Daily API safety budget reached." }); break; }
-        const providerLeagueName = leagueAliases[competition.name] ?? competition.name;
-        const lookupUrl = competition.kind === "domestic" && competition.country
-          ? `https://v3.football.api-sports.io/leagues?country=${encodeURIComponent(competition.country)}&season=2026`
-          : `https://v3.football.api-sports.io/leagues?search=${encodeURIComponent(providerLeagueName)}`;
-        const lookup = await fetch(lookupUrl, {
-          headers: { "x-apisports-key": apiKey },
-        });
-        requests++;
-        const lookupPayload = await lookup.json().catch(() => ({}));
-        const candidates = Array.isArray(lookupPayload.response) ? lookupPayload.response : [];
-        const found = candidates.find((entry: any) =>
-          normal(entry.league?.name ?? "") === normal(providerLeagueName) &&
-          countryMatches(competition.country ?? "", entry.country?.name ?? ""));
-        if (!found?.league?.id) {
-          skipped++;
-          details.push({ league: competition.name, updated: 0, unmatched: missing.length, note: "No exact league/country match from provider" });
-          continue;
-        }
-        leagueId = Number(found.league.id);
-        const currentSeason = (found.seasons ?? []).find((item: any) => item.current);
-        season = Number(currentSeason?.year ?? 2026);
-        await admin.from("competitions").update({
-          api_football_id: leagueId,
-          ...(found.league?.logo ? { logo_url: found.league.logo } : {}),
-        }).eq("id", competition.id);
-      }
-
-      if (leagueId && !competition.logo_url) {
-        await admin.from("competitions").update({
-          logo_url: `https://media.api-sports.io/football/leagues/${leagueId}.png`,
-        }).eq("id", competition.id);
-      }
-      if (!missing.length) continue;
-
-      if (requests >= maxLogoRequestsPerRun) {
-        skipped++;
-        details.push({ league: competition.name, updated: 0, unmatched: missing.length, note: "Stopped at the 10-request safety limit; continue in a later run." });
-        continue;
-      }
+    const requestProvider = async (url: string) => {
+      if (requests >= maxRequestsPerRun) return { ok: false, limited: true, payload: null as any, remaining: null, limit: null };
       const budget = await claimApiRequest();
-      if (!budget.allowed) { skipped++; details.push({ league: competition.name, updated: 0, unmatched: missing.length, note: "Daily API safety budget reached." }); break; }
-      const response = await fetch(`https://v3.football.api-sports.io/teams?league=${leagueId}&season=${season}`, {
-        headers: { "x-apisports-key": apiKey },
-      });
+      if (!budget.allowed) return { ok: false, limited: true, payload: null as any, remaining: null, limit: null };
+      const response = await fetch(url, { headers: { "x-apisports-key": apiKey } });
       requests++;
       const payload = await response.json().catch(() => ({}));
-      if (!response.ok || (payload.errors && Object.keys(payload.errors).length)) {
-        skipped++;
-        details.push({ league: competition.name, updated: 0, unmatched: missing.length, note: "Provider team lookup failed" });
-        continue;
+      const hasErrors = payload?.errors && Object.keys(payload.errors).length > 0;
+      return {
+        ok: response.ok && !hasErrors,
+        limited: false,
+        payload,
+        remaining: response.headers.get("x-ratelimit-requests-remaining"),
+        limit: response.headers.get("x-ratelimit-requests-limit"),
+      };
+    };
+    const readAll = async (table: string, columns: string, activeOnly = true) => {
+      const rows: any[] = [];
+      for (let from = 0; ; from += 1000) {
+        let query = admin.from(table).select(columns);
+        if (activeOnly) query = query.eq("is_active", true);
+        const { data, error } = await query.order("id").range(from, from + 999);
+        if (error) throw error;
+        const batch = data ?? [];
+        rows.push(...batch);
+        if (batch.length < 1000) break;
       }
-      const providerTeams = Array.isArray(payload.response) ? payload.response : [];
-      let leagueUpdated = 0, leagueUnmatched = 0;
-      for (const team of missing) {
-        const match = providerTeams.find((entry: any) => normal(entry.team?.name ?? "") === normal(team.name));
-        if (!match?.team?.id || !match.team.logo) {
-          leagueUnmatched++;
+      return rows;
+    };
+    const normalName = (value: string) => normalise(value)
+      .replace(/^(fc|cf|afc|sc|ac|as|us|club) /, "")
+      .replace(/ (fc|cf|afc|sc|ac)$/, "");
+    const seededCompetitionByProviderId: Record<string, string> = {
+      "39":"comp-001","40":"comp-002","140":"comp-003","141":"comp-004","135":"comp-005","136":"comp-006",
+      "78":"comp-007","79":"comp-008","61":"comp-009","62":"comp-010","88":"comp-011","94":"comp-012",
+      "144":"comp-013","179":"comp-014","203":"comp-015","235":"comp-016","218":"comp-017","207":"comp-018",
+      "98":"comp-019","292":"comp-020","169":"comp-021","188":"comp-025","262":"comp-026","253":"comp-027",
+      "255":"comp-028","71":"comp-030","72":"comp-031","128":"comp-032","239":"comp-033","265":"comp-034",
+      "281":"comp-035","288":"comp-036","233":"comp-037","200":"comp-038","202":"comp-039","186":"comp-040",
+      "2":"comp-043","3":"comp-044","848":"comp-045","12":"comp-047","16":"comp-048","13":"comp-049","11":"comp-050",
+    };
+    const regionFromCountry = (country: string, code: string | null) => {
+      const iso = String(code ?? "").split("-")[0].toUpperCase();
+      const groups: Record<string, string[]> = {
+        Europe: "AD AL AT AX BA BE BG BY CH CY CZ DE DK EE ES FI FO FR GB GI GR HR HU IE IS IT LI LT LU LV MC MD ME MK MT NL NO PL PT RO RS RU SE SI SK SM UA VA XK".split(" "),
+        Asia: "AE AF AM AZ BD BH BN BT CN GE HK ID IL IN IQ IR JO JP KG KH KP KR KW KZ LA LB LK MM MN MO MV MY NP OM PH PK PS QA SA SG SY TH TJ TL TM TR TW UZ VN YE".split(" "),
+        Africa: "AO BF BI BJ BW CD CF CG CI CM CV DJ DZ EG ER ET GA GH GM GN GQ GW KE KM LR LS LY MA MG ML MR MU MW MZ NA NE NG RW SC SD SL SN SO SS ST SZ TD TG TN TZ UG ZA ZM ZW".split(" "),
+        "North America": "AG AI AW BB BL BM BQ BS BZ CA CR CU CW DM DO GD GL GP GT HN HT JM KN KY LC MF MQ MS MX NI PA PM PR SV SX TC TT US VC VG VI".split(" "),
+        "South America": "AR BO BR CL CO EC FK GF GY PE PY SR UY VE".split(" "),
+        Oceania: "AS AU CK FJ FM GU KI MH MP NC NF NR NU NZ PF PG PW SB TO TV VU WF WS".split(" "),
+      };
+      for (const [region, codes] of Object.entries(groups)) if (codes.includes(iso)) return region;
+      const c = normalise(country);
+      if (["world", "europe", "asia", "africa", "north america", "south america", "oceania"].includes(c)) return "Continental";
+      return "Continental";
+    };
+    const flagFromCode = (code: string | null, country: string) => {
+      const value = String(code ?? "").split("-")[0].toUpperCase();
+      if (value === "GB" && /england/i.test(country)) return "🏴";
+      if (value === "GB" && /scotland/i.test(country)) return "🏴";
+      if (value === "GB" && /wales/i.test(country)) return "🏴";
+      if (!/^[A-Z]{2}$/.test(value)) return "🌍";
+      return String.fromCodePoint(...[...value].map(char => 127397 + char.charCodeAt(0)));
+    };
+    const seasonFor = (entry: any) => {
+      const seasons = Array.isArray(entry?.seasons) ? entry.seasons : [];
+      const current = seasons.find((item: any) => item?.current === true);
+      const latest = [...seasons].sort((a: any, b: any) => Number(b?.year ?? 0) - Number(a?.year ?? 0))[0];
+      const year = Number(current?.year ?? latest?.year ?? 0);
+      return Number.isInteger(year) && year >= 1900 && year <= 2200 ? year : 0;
+    };
+
+    try {
+      let competitions = await readAll("competitions", "id,name,country,kind,api_football_id,logo_url,slug,data_status,updated_at");
+      catalogueCount = competitions.filter((row: any) => String(row.data_status ?? "").startsWith("api-football-directory:")).length;
+      const readyMarker = competitions.find((row: any) => String(row.data_status ?? "").startsWith("api-football-directory:ready:"));
+      const markerAgeMs = readyMarker?.updated_at ? Date.now() - new Date(readyMarker.updated_at).getTime() : Number.POSITIVE_INFINITY;
+      const refreshCatalogue = !readyMarker || !Number.isFinite(markerAgeMs) || markerAgeMs > 30 * 24 * 60 * 60 * 1000;
+      if (refreshCatalogue) {
+        const catalogue = await requestProvider("https://v3.football.api-sports.io/leagues");
+        if (!catalogue.ok) {
+          const status = catalogue.limited ? 429 : 502;
+          return json({ error: catalogue.limited ? "Daily API-Football safety budget reached before the global catalogue could be imported." : "API-Football global league catalogue request failed.", requests, quota: { remaining: catalogue.remaining, limit: catalogue.limit } }, status);
+        }
+        const providerLeagues = Array.isArray(catalogue.payload?.response) ? catalogue.payload.response : [];
+        if (!providerLeagues.length) return json({ error: "API-Football returned an empty league catalogue; existing records were left unchanged." }, 502);
+
+        const byProviderId = new Map<string, any>();
+        const byNameCountry = new Map<string, any[]>();
+        for (const row of competitions) {
+          if (row.api_football_id) byProviderId.set(String(row.api_football_id), row);
+          const key = normalName(row.name) + "|" + normalise(row.country ?? "");
+          const group = byNameCountry.get(key) ?? [];
+          group.push(row);
+          byNameCountry.set(key, group);
+        }
+        const usedExisting = new Set<string>();
+        const catalogueRows: any[] = [];
+        for (const entry of providerLeagues) {
+          const league = entry?.league;
+          if (!Number.isInteger(Number(league?.id)) || !league?.name) continue;
+          const country = String(entry?.country?.name ?? "World");
+          const code = typeof entry?.country?.code === "string" ? entry.country.code : null;
+          const providerId = String(league.id);
+          const key = normalName(String(league.name)) + "|" + normalise(country);
+          const seededId = seededCompetitionByProviderId[providerId];
+          let existing = seededId ? competitions.find((row: any) => row.id === seededId) : byProviderId.get(providerId);
+          if (!existing || usedExisting.has(existing.id)) existing = byProviderId.get(providerId);
+          if (!existing || usedExisting.has(existing.id)) {
+            existing = (byNameCountry.get(key) ?? []).find((row: any) => !usedExisting.has(row.id));
+          }
+          const id = existing?.id ?? "api-football-league-" + providerId;
+          usedExisting.add(id);
+          const season = seasonFor(entry);
+          const existingStatus = String(existing?.data_status ?? "");
+          const existingSeason = Number(existingStatus.match(/:(\d{4})$/)?.[1] ?? 0);
+          const alreadySynced = season > 0 && existingSeason === season && existingStatus.includes(":complete:");
+          const noSeasonAlreadyHandled = season === 0 && existingStatus.endsWith(":complete:no-season");
+          const preservedStatus = season === 0
+            ? noSeasonAlreadyHandled ? existingStatus : "api-football-directory:complete:no-season"
+            : alreadySynced ? existingStatus : "api-football-directory:pending:" + season;
+          const kind = country !== "World" && country ? "domestic" : /world cup|fifa/i.test(String(league.name)) ? "international" : "continental";
+          const logo = league.logo || "https://media.api-sports.io/football/leagues/" + providerId + ".png";
+          catalogueRows.push({
+            id,
+            name: String(league.name),
+            slug: existing?.slug || id,
+            country,
+            region: regionFromCountry(country, code),
+            tier: String(league.type ?? "Competition"),
+            flag: flagFromCode(code, country),
+            kind,
+            data_status: preservedStatus,
+            api_football_id: Number(league.id),
+            logo_url: logo,
+            is_active: true,
+          });
+        }
+        if (!catalogueRows.length) return json({ error: "No valid competitions were found in the provider catalogue." }, 502);
+        catalogueCount = catalogueRows.length;
+        for (let offset = 0; offset < catalogueRows.length; offset += 100) {
+          const { error } = await admin.from("competitions").upsert(catalogueRows.slice(offset, offset + 100), { onConflict: "id" });
+          if (error) return json({ error: "Could not save the global competition catalogue.", details: error.message, saved_before_error: offset, expected: catalogueRows.length }, 500);
+        }
+        const preferredSentinel = readyMarker ? catalogueRows.find((row: any) => row.id === readyMarker.id) : null;
+        const sentinel = preferredSentinel ?? catalogueRows.find((row: any) => /:\d{4}$/.test(row.data_status)) ?? catalogueRows[0];
+        const sentinelSeason = Number(String(sentinel.data_status).match(/:(\d{4})$/)?.[1] ?? 0);
+        const sentinelIsComplete = String(sentinel.data_status).includes(":complete:");
+        const sentinelStatus = sentinelIsComplete
+          ? sentinelSeason ? "api-football-directory:ready:complete:" + sentinelSeason : "api-football-directory:ready:complete:no-season"
+          : sentinelSeason ? "api-football-directory:ready:pending:" + sentinelSeason : "api-football-directory:ready:complete:no-season";
+        const { error: markerError } = await admin.from("competitions")
+          .update({ data_status: sentinelStatus, updated_at: new Date().toISOString() })
+          .eq("id", sentinel.id);
+        if (markerError) return json({ error: "Catalogue was saved, but its completion marker could not be written.", details: markerError.message }, 500);
+        if (readyMarker && readyMarker.id !== sentinel.id) {
+          const { error: oldMarkerError } = await admin.from("competitions")
+            .update({ data_status: "api-football-directory:retired-marker" }).eq("id", readyMarker.id);
+          if (oldMarkerError) return json({ error: "Catalogue was refreshed, but its previous checkpoint could not be retired.", details: oldMarkerError.message }, 500);
+        }
+        catalogueImported = true;
+        competitions = await readAll("competitions", "id,name,country,kind,api_football_id,logo_url,slug,data_status,updated_at");
+        catalogueCount = catalogueRows.length;
+      }
+
+      const teams = await readAll("teams", "id,name,country,competition_ids,api_football_id,crest_url,logo_url,slug,is_active", false);
+      const byTeamProviderId = new Map<string, any>();
+      const byTeamNameCountry = new Map<string, any[]>();
+      for (const team of teams) {
+        if (team.api_football_id) byTeamProviderId.set(String(team.api_football_id), team);
+        const key = normalName(team.name) + "|" + normalise(team.country ?? "");
+        const group = byTeamNameCountry.get(key) ?? [];
+        group.push(team);
+        byTeamNameCountry.set(key, group);
+      }
+
+      const pending = competitions
+        .filter((row: any) => String(row.data_status ?? "").includes(":pending:"))
+        .sort((a: any, b: any) => String(a.name).localeCompare(String(b.name)));
+      for (const competition of pending) {
+        if (requests >= maxRequestsPerRun) break;
+        const leagueId = Number(competition.api_football_id);
+        const seasonMatch = String(competition.data_status).match(/:(\d{4})$/);
+        const season = Number(seasonMatch?.[1] ?? 0);
+        if (!Number.isInteger(leagueId) || leagueId <= 0) {
+          teamsSkipped++;
+          details.push({ league: competition.name, teams: 0, note: "Missing verified API-Football league ID; left pending for review." });
           continue;
         }
-        const { error } = await admin.from("teams").update({
-          crest_url: match.team.logo,
-          api_football_id: team.api_football_id ?? match.team.id,
-        }).eq("id", team.id);
-        if (error) {
-          leagueUnmatched++;
+        if (!season) {
+          const { error } = await admin.from("competitions")
+            .update({ data_status: "api-football-directory:complete:no-season" }).eq("id", competition.id);
+          if (error) return json({ error: "Could not mark a competition with no available season.", details: error.message }, 500);
+          details.push({ league: competition.name, teams: 0, note: "Provider has no season available yet." });
           continue;
         }
-        leagueUpdated++;
+        const result = await requestProvider("https://v3.football.api-sports.io/teams?league=" + leagueId + "&season=" + season);
+        if (!result.ok) {
+          if (result.limited) break;
+          teamsSkipped++;
+          details.push({ league: competition.name, teams: 0, note: "Provider team lookup failed; will retry on a later run." });
+          continue;
+        }
+        const providerTeams = Array.isArray(result.payload?.response) ? result.payload.response : [];
+        const teamRecords = new Map<string, any>();
+        const newTeamIds = new Set<string>();
+        for (const item of providerTeams) {
+          const providerTeam = item?.team;
+          const teamId = Number(providerTeam?.id);
+          const teamName = String(providerTeam?.name ?? "").trim();
+          if (!Number.isInteger(teamId) || teamId <= 0 || !teamName) {
+            teamsSkipped++;
+            continue;
+          }
+          const providerKey = String(teamId);
+          let existing = byTeamProviderId.get(providerKey);
+          if (!existing) {
+            const key = normalName(teamName) + "|" + normalise(providerTeam.country ?? competition.country ?? "");
+            existing = (byTeamNameCountry.get(key) ?? []).find((row: any) => !row.api_football_id);
+          }
+          const id = existing?.id ?? "api-football-team-" + providerKey;
+          if (!existing) newTeamIds.add(id);
+          const currentMemberships = Array.isArray(existing?.competition_ids) ? existing.competition_ids : [];
+          const competitionIds = currentMemberships.includes(competition.id)
+            ? currentMemberships
+            : [...currentMemberships, competition.id];
+          const crest = existing?.crest_url || providerTeam.logo || "https://media.api-sports.io/football/teams/" + providerKey + ".png";
+          const record = {
+            id,
+            name: existing?.name || teamName,
+            slug: existing?.slug || id,
+            country: existing?.country || providerTeam.country || competition.country || "",
+            competition_ids: competitionIds,
+            api_football_id: teamId,
+            crest_url: crest,
+            logo_url: existing?.logo_url || crest,
+            is_active: true,
+          };
+          teamRecords.set(id, record);
+          const cached = { ...(existing ?? {}), ...record };
+          byTeamProviderId.set(providerKey, cached);
+          const key = normalName(cached.name) + "|" + normalise(cached.country ?? "");
+          const group = byTeamNameCountry.get(key) ?? [];
+          if (!group.some((row: any) => row.id === id)) group.push(cached);
+          byTeamNameCountry.set(key, group);
+        }
+        const records = [...teamRecords.values()];
+        if (records.length) {
+          const { error } = await admin.from("teams").upsert(records, { onConflict: "id" });
+          if (error) {
+            teamsSkipped += records.length;
+            details.push({ league: competition.name, teams: 0, note: "Could not save club records; will retry on a later run." });
+            continue;
+          }
+        }
+        const completeStatus = competition.data_status.startsWith("api-football-directory:ready:")
+          ? "api-football-directory:ready:complete:" + season
+          : "api-football-directory:complete:" + season;
+        const { error: statusError } = await admin.from("competitions")
+          .update({ data_status: completeStatus }).eq("id", competition.id);
+        if (statusError) return json({ error: "Clubs were saved, but the competition sync state could not be updated.", details: statusError.message }, 500);
+        leaguesSynced++;
+        teamsAdded += newTeamIds.size;
+        teamsUpdated += records.length - newTeamIds.size;
+        details.push({ league: competition.name, teams: records.length, note: providerTeams.length === 0 ? "Provider currently reports no participating clubs for this competition." : undefined });
       }
-      updated += leagueUpdated;
-      unmatched += leagueUnmatched;
-      details.push({ league: competition.name, updated: leagueUpdated, unmatched: leagueUnmatched });
+      const remainingPending = competitions.filter((row: any) => String(row.data_status ?? "").includes(":pending:")).length
+        - leaguesSynced - details.filter(item => item.note === "Provider has no season available yet.").length;
+      const quota = await admin.from("api_request_usage").select("request_count").eq("usage_date", new Date().toISOString().slice(0, 10)).maybeSingle();
+      return json({
+        success: true,
+        mode,
+        catalogue_imported: catalogueImported,
+        catalogue_competitions: catalogueCount,
+        team_leagues_synced: leaguesSynced,
+        teams_added: teamsAdded,
+        teams_updated: teamsUpdated,
+        teams_skipped: teamsSkipped,
+        pending_leagues: Math.max(0, remainingPending),
+        requests,
+        quota: { app_used: quota.data?.request_count ?? null, app_daily_limit: 25 },
+        details,
+      });
+    } catch (error) {
+      return json({ error: "Global football directory sync failed.", details: error instanceof Error ? error.message : "Unknown error", requests }, 500);
     }
-    return json({
-      success: true, mode, leagues_checked: details.length, logos_updated: updated,
-      teams_still_unmatched: unmatched, leagues_skipped: skipped, requests, details,
-    });
   }
 
   if (mode === "events") {

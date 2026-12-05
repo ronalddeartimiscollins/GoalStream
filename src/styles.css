@@ -934,3 +934,23 @@ button, input, select, textarea { touch-action: manipulation; }
   .admin-overview-grid { grid-template-columns: minmax(0,1fr); }
   .admin-tabs button { font-size: 8px; }
 }
+
+/* Global leagues directory: provider artwork, responsive cards and graceful fallbacks */
+.league-logo-wrap{position:relative;width:46px;height:46px;display:grid;place-items:center;overflow:hidden;flex-shrink:0;padding:4px;border:1px solid #ffffff1c;border-radius:12px;background:#f7f8fa}
+.league-logo-wrap>img{width:100%;height:100%;object-fit:contain}
+.league-logo-fallback{position:absolute;inset:4px;display:none;place-items:center;align-content:center;gap:2px;border-radius:8px;background:linear-gradient(145deg,#263b36,#17232b);color:#d5f58e;font-size:15px}
+.league-logo-fallback small{font-size:8px;font-weight:800;line-height:1}
+.league-card{grid-template-columns:46px minmax(0,1fr) auto;gap:5px 10px}
+.league-card>small{grid-column:3;grid-row:1;max-width:68px;text-align:right;white-space:normal}
+.league-card-button{min-height:78px;padding-right:30px;transition:border-color .18s,transform .18s}
+.league-card-button:focus-visible,.team-directory .back-link:focus-visible{outline:2px solid #c8f169;outline-offset:3px}
+.league-load-note{margin:10px 0;padding:11px 13px;border:1px solid #eab66d35;border-radius:9px;background:#2a2117;color:#eac58e;font-size:10px;line-height:1.6}
+.team-card{min-height:68px}
+@media(max-width:600px){
+ .league-card{grid-template-columns:46px minmax(0,1fr) auto;min-height:74px}
+ .league-card>small{grid-column:3;grid-row:1}
+ .league-card-button{padding-right:27px}
+}
+@media(prefers-reduced-motion:reduce){.league-card-button{transition:none}}
+
+.team-crest>span{display:grid;place-items:center;width:100%;height:100%;font-size:12px;font-weight:800;color:#c8f169}
