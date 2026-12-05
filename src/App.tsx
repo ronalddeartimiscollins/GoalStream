@@ -1,12 +1,13 @@
 import { useEffect, useState } from 'react'
-import { Activity, CalendarDays, ChevronRight, CirclePlay, Home, Newspaper, ShieldCheck, Tv, UserRound, X } from 'lucide-react'
+import { Activity, CalendarDays, ChevronRight, CirclePlay, Home, Newspaper, ShieldCheck, Tv, UserRound, X, Trophy } from 'lucide-react'
 import { news } from './data'
 import { VideoPlayer } from './VideoPlayer'
 import { fetchStreamEvents, type StreamEvent } from './streaming'
+import { LeagueDirectory } from './LeagueDirectory'
 
-type Tab = 'Home' | 'Watch' | 'Schedule' | 'News' | 'Profile'
+type Tab = 'Home' | 'Leagues' | 'Watch' | 'Schedule' | 'News' | 'Profile'
 const tabs: { name: Tab; icon: typeof Home }[] = [
-  { name: 'Home', icon: Home }, { name: 'Watch', icon: Tv },
+  { name: 'Home', icon: Home }, { name: 'Leagues', icon: Trophy }, { name: 'Watch', icon: Tv },
   { name: 'Schedule', icon: CalendarDays }, { name: 'News', icon: Newspaper },
   { name: 'Profile', icon: UserRound }
 ]
@@ -48,6 +49,7 @@ export default function App() {
           <section className="rights-card"><ShieldCheck size={20}/><div><b>Official streams only</b><p>GoalStream will only show matches covered by a valid broadcast or digital distribution agreement.</p></div></section>
           <NewsSection/>
         </>}
+        {tab === 'Leagues' && <LeagueDirectory/>}
         {tab === 'Watch' && <><PageTitle eyebrow="WATCH FOOTBALL" title="Live streaming" sub="Choose an authorised broadcast and watch in GoalStream."/><BroadcastList events={events} error={scheduleError} onSelect={setSelected}/></>}
         {tab === 'Schedule' && <><PageTitle eyebrow="PLAN YOUR MATCHDAY" title="Broadcast schedule" sub="Upcoming matches approved for GoalStream."/><BroadcastList events={events.filter(e => e.status === 'upcoming')} error={scheduleError} onSelect={setSelected}/></>}
         {tab === 'News' && <><PageTitle eyebrow="THE LATEST" title="Football news" sub="Stories and updates from football worldwide."/><NewsSection/></>}
