@@ -4,7 +4,7 @@ A Myanmar-focused, free-to-watch football streaming platform prototype built wit
 
 ## Product direction
 
-GoalStream is a **live football video platform**, not a live-score app. The intended model is free viewing supported by advertising and sponsorship. It will cover Myanmar local football first, then international competitions only where GoalStream has written digital/OTT distribution permission for Myanmar.
+GoalStream is a **live football video platform**, not a live-score app. The intended model is free viewing supported by advertising and sponsorship. It is intended to catalogue professional football leagues and competitions worldwide, while excluding Myanmar football clubs. Live video will be available only for events covered by written digital/OTT distribution permission for the Myanmar territory. A worldwide catalogue does not mean worldwide live-streaming rights.
 
 ## Run locally
 
@@ -57,7 +57,7 @@ Return:
 }
 ```
 
-Allowed status values: `upcoming`, `live`, `ended`. Only return events whose rights have been reviewed and approved for GoalStream's Myanmar distribution territory.
+Allowed status values: `upcoming`, `live`, `ended`. The catalogue may describe competitions worldwide, but only return live/upcoming broadcast events whose rights have been reviewed and approved for GoalStream's Myanmar distribution territory. Do not include Myanmar football clubs.
 
 ### `GET /api/streams/:eventId/playback`
 
@@ -82,7 +82,7 @@ Do not restream a TV channel, paid service, social-media feed or third-party lin
 
 ## Recommended pilot
 
-Start with one local club or league that can provide a clean, authorised live feed. Use a small private test audience, measure playback startup, buffering, data usage and delivery cost on Myanmar mobile networks, then expand. Add international competitions only through the relevant Myanmar rights holder or an authorised sub-licensing agreement.
+Start with a small set of non-Myanmar competitions for which GoalStream can secure a clean, authorised feed for Myanmar. Use a private test audience, measure playback startup, buffering, data usage and delivery cost on Myanmar mobile networks, then expand competition by competition. For every league, identify the actual Myanmar-territory rights holder or authorised sub-licensor before publishing live video.
 
 ## PWA
 
