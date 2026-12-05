@@ -153,7 +153,7 @@ try {
 
 
 const serviceWorker = await readFile(new URL('../dist/sw.js', import.meta.url), 'utf8')
-if (/VideoPlayer-[^"']+\\.js/.test(serviceWorker)) {
+if (/VideoPlayer-/.test(serviceWorker){
   failures.push('PWA precache includes the lazy HLS VideoPlayer chunk')
 } else {
   console.log('PASS PWA precache: lazy HLS player is deferred until an authorised stream is selected')
