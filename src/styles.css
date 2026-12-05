@@ -48,7 +48,7 @@
 .league-card-button{width:100%;text-align:left;color:inherit;cursor:pointer;position:relative;padding-right:30px}
 .league-card-button:hover{border-color:#c8f16955;transform:translateY(-1px)}
 .league-card-arrow{position:absolute;right:10px;top:50%;transform:translateY(-50%);color:#84929f}
-.team-directory .back-link{padding:8px 0;margin:0 0 10px}
+.team-directory .back-link{display:inline-flex;align-items:center;justify-content:center;gap:8px;padding:11px 16px;margin:0 0 18px;background:#c8f169;color:#101710;border:0;border-radius:9px;font-size:12px;font-weight:800;letter-spacing:.3px;min-height:42px;width:auto;box-shadow:0 4px 14px #0004}.team-directory .back-link:hover{background:#d7ff85}
 .team-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
 .team-card{display:flex;align-items:center;gap:12px;padding:13px;background:#111925;border:1px solid #ffffff10;border-radius:12px;min-width:0}
 .team-crest{width:42px;height:42px;display:grid;place-items:center;flex-shrink:0;border-radius:12px;background:#c8f16918;border:1px solid #c8f16925;color:#c8f169;font:700 12px 'Space Grotesk';overflow:hidden}
