@@ -42,16 +42,16 @@ export default function App() {
         <p className="rights-note"><ShieldCheck size={15}/> Only streams authorised for GoalStream will be made available here.</p>
       </section> : <>
         {tab === 'Home' && <>
-          <section className="welcome-row"><div><span className="eyebrow">MYANMAR FOOTBALL, TOGETHER</span><h1>Football is<br/><em>better live.</em></h1><p>Watch authorised football broadcasts for free.</p></div><div className="hero-ball">⚽</div></section>
-          <section className="live-strip"><div className="live-strip-icon"><CirclePlay size={18}/></div><div><b>Free football streaming</b><span>Official club and league broadcasts, coming soon.</span></div><button onClick={() => go('Watch')}>Explore <ChevronRight size={15}/></button></section>
+          <section className="welcome-row"><div><span className="eyebrow">FOOTBALL FROM AROUND THE WORLD</span><h1>Football is<br/><em>better live.</em></h1><p>Watch authorised football broadcasts for free.</p></div><div className="hero-ball">⚽</div></section>
+          <section className="live-strip"><div className="live-strip-icon"><CirclePlay size={18}/></div><div><b>Free football streaming</b><span>Leagues worldwide. Authorised live broadcasts, as rights become available.</span></div><button onClick={() => go('Watch')}>Explore <ChevronRight size={15}/></button></section>
           <section className="section-block"><div className="section-heading"><div><span className="eyebrow">WATCH THE GAME</span><h2>Live & upcoming</h2></div><button className="text-link" onClick={() => go('Watch')}>View all <ChevronRight size={15}/></button></div><BroadcastList events={events.slice(0,3)} error={scheduleError} onSelect={setSelected}/></section>
           <section className="rights-card"><ShieldCheck size={20}/><div><b>Official streams only</b><p>GoalStream will only show matches covered by a valid broadcast or digital distribution agreement.</p></div></section>
           <NewsSection/>
         </>}
         {tab === 'Watch' && <><PageTitle eyebrow="WATCH FOOTBALL" title="Live streaming" sub="Choose an authorised broadcast and watch in GoalStream."/><BroadcastList events={events} error={scheduleError} onSelect={setSelected}/></>}
         {tab === 'Schedule' && <><PageTitle eyebrow="PLAN YOUR MATCHDAY" title="Broadcast schedule" sub="Upcoming matches approved for GoalStream."/><BroadcastList events={events.filter(e => e.status === 'upcoming')} error={scheduleError} onSelect={setSelected}/></>}
-        {tab === 'News' && <><PageTitle eyebrow="THE LATEST" title="Football news" sub="Stories and updates from the game."/><NewsSection/></>}
-        {tab === 'Profile' && <><PageTitle eyebrow="YOUR ACCOUNT" title="Profile" sub="Your GoalStream supporter space."/><div className="profile-card"><div className="profile-avatar">GS</div><div><b>Guest supporter</b><span>Free access · Myanmar audience</span></div><span className="guest-tag">FREE</span></div><div className="settings-list"><div><ShieldCheck size={18}/> Official broadcast policy <span>Enabled</span></div><div><span aria-hidden="true">◎</span> Region <span>Myanmar</span></div></div></>}
+        {tab === 'News' && <><PageTitle eyebrow="THE LATEST" title="Football news" sub="Stories and updates from football worldwide."/><NewsSection/></>}
+        {tab === 'Profile' && <><PageTitle eyebrow="YOUR ACCOUNT" title="Profile" sub="Your GoalStream supporter space."/><div className="profile-card"><div className="profile-avatar">GS</div><div><b>Guest supporter</b><span>Free access · Available in Myanmar</span></div><span className="guest-tag">FREE</span></div><div className="settings-list"><div><ShieldCheck size={18}/> Official broadcast policy <span>Enabled</span></div><div><span aria-hidden="true">◎</span> Region <span>Myanmar</span></div></div></>}
       </>}
     </main>
     <nav className="bottom-nav">{tabs.map(({name, icon: Icon}) => <button key={name} className={tab === name && !selected ? 'active' : ''} onClick={() => go(name)}><span className="nav-icon"><Icon size={19}/></span><small>{name}</small></button>)}</nav>
