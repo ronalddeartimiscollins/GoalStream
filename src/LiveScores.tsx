@@ -203,7 +203,7 @@ export function LiveScores({ compact = false, selectedMatchId = null, onMatchSel
           <div className="match-centre-hero">
             <div className="match-centre-side">{selectedHome?.crest_url ? <img src={selectedHome.crest_url} alt="" loading="lazy"/> : <span className="live-score-crest">{initials(selectedHome?.name ?? 'Home')}</span>}<b>{selectedHome?.name ?? 'Home team'}</b></div>
             <div className="match-centre-score-wrap">
-              <div className="match-centre-score"><strong>{selectedHasScore ? selectedMatch.home_score : '—'}</strong><span>:</span><strong>{selectedHasScore ? selectedMatch.away_score : '—'}</strong></div>
+              <div className="match-centre-score" role="status" aria-live="polite" aria-atomic="true" aria-label={selectedHasScore ? (selectedHome?.name ?? 'Home team') + ' ' + selectedMatch.home_score + ' to ' + selectedMatch.away_score + ' ' + (selectedAway?.name ?? 'Away team') : 'Score not available'}><strong>{selectedHasScore ? selectedMatch.home_score : '—'}</strong><span aria-hidden="true">:</span><strong>{selectedHasScore ? selectedMatch.away_score : '—'}</strong></div>
               <small className={`match-centre-status status-${selectedMatch.status}`}>{statusLabel(selectedMatch)}</small>
               <span className="match-broadcast-state"><span className="broadcast-state-dot"/>{selectedMatch.status === 'finished' ? 'Match ended' : 'Official broadcast unavailable'}</span>
             </div>
@@ -259,7 +259,7 @@ export function LiveScores({ compact = false, selectedMatchId = null, onMatchSel
           const away = teamById.get(match.away_team_id)
           const hasScore = match.home_score !== null && match.away_score !== null
           return <article className={`live-score-card ${match.status === 'live' ? 'is-live' : ''}`} key={match.id}>
-            <button type="button" className="live-score-card-trigger" onClick={() => onMatchSelect?.(match.id)}>
+            <button type="button" className="live-score-card-trigger" aria-label={'Open match centre: ' + (home?.name ?? 'Home team') + ' versus ' + (away?.name ?? 'Away team') + ', ' + statusLabel(match)} onClick={() => onMatchSelect?.(match.id)}>
               <div className="live-score-card-top"><span className={match.status === 'live' ? 'live-score-status live' : 'live-score-status'}>{match.status === 'live' && <i/>}{statusLabel(match)}</span><span className="live-score-date">{new Intl.DateTimeFormat('en-GB', { timeZone:'Asia/Yangon', day:'numeric', month:'short' }).format(new Date(match.kickoff_at))}</span></div>
               <div className="live-score-teams">
                 <div className="live-score-team">{home?.crest_url ? <img src={home.crest_url} alt="" loading="lazy"/> : <span className="live-score-crest">{initials(home?.name ?? 'Home')}</span>}<b>{home?.name ?? 'Home team'}</b></div>
