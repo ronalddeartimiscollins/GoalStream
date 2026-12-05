@@ -165,3 +165,27 @@ These are source-level observations from the current feature branch, not claims 
 - This improves recovery and reduces accidental repeated actions, but does not make the current multi-request write atomic. A transactional server-side operation remains blocked on recovering and reconciling the eight missing applied migration definitions.
 - Verification: frontend TypeScript/production build passed on commit `1c00ee3cd181a6fddb6586f8d17f65e04a11be2a` (push run #47537583538); Supabase Edge Function type-check passed (run #47537586988). A duplicate PR-triggered frontend run was still in progress at the time of this note.
 - No production database, migrations, Edge Functions, Cloudflare resources, DNS, or deployment settings were changed.
+
+## IMPORTANT TASK — P1: Premium Live Match Centre experience
+
+**Priority:** High — core product experience. **Status:** In progress; existing Match Centre foundation and responsive styling are present on this feature branch, but the complete click-through experience still needs visual polish, interaction QA and verified-data coverage.
+
+**User journey:** From Home or Schedule, tapping any live match card must open that exact match's Match Centre reliably, with a clear Back to matches action. The selected match must remain correct while the view refreshes and must not show another fixture's data.
+
+**Premium design direction:**
+- Create a distinctive score hero with competition context, team crests/names, score, live minute/status, kick-off details and restrained GoalStream accent lighting.
+- Make the match timeline the primary Overview content, with readable event rows and clear goal/card/substitution treatment using only stored verified events.
+- Keep section navigation touch-friendly, horizontally scrollable on narrow phones, with visible selected/focus states.
+- Present match information in compact hierarchy-led cards; use responsive layouts from 320px phones through tablet and desktop.
+- Make loading, missing data, finished, postponed and error states polished and explicit. Never fabricate stats, lineups, predictions, events or broadcast availability.
+- Add automated click-through and responsive regression coverage, then verify the feature on the Render test site after explicitly switching its branch through the Dashboard. Do not claim visual QA before that happens.
+
+**Acceptance criteria:**
+1. Tapping a match opens the correct Match Centre; Back returns to the prior match list context.
+2. Score, teams, competition, status and events correspond to the selected match only.
+3. Overview, Line Up, H2H, Prediction and Stats have accessible, keyboard/touch-operable navigation and honest unavailable-data states.
+4. No horizontal overflow or clipped content at 320px, 360px, 375px, 390px, 430px, 768px and landscape phone sizes.
+5. Loading, empty, error and status variants are tested; CI passes.
+6. Render visual QA is recorded separately from CI and does not imply production deployment.
+
+**Guardrails:** Work on `feat/product-feature-audit`; no merge, production deploy, schema changes, paid provider, or invented football data. The existing Match Centre visual foundation is already in `src/LiveScores.tsx` and `src/product.css`; next implementation pass should refine and test it rather than rebuild blindly.
