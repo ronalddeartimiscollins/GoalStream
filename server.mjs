@@ -31,7 +31,7 @@ function getAllowedFootballImageUrl(value) {
   let url
   try { url = new URL(value) } catch { return null }
   if (url.protocol !== 'https:' || url.username || url.password || url.port) return null
-  const apiSportsPath = /^\\/football\\/(?:teams|leagues)\\/\\d+\\.png$/
+  const apiSportsPath = /^\/football\/(?:teams|leagues)\/\d+\.png$/
   const footballLogosPath = /^\/logos\/[a-z0-9-]+\/512x512\/[a-z0-9-]+(?:\.[a-f0-9]{6,})?\.(?:png|webp|svg)$/
   if (url.hostname === 'media.api-sports.io' && apiSportsPath.test(url.pathname)) return url
   if (url.hostname === 'assets.football-logos.cc' && footballLogosPath.test(url.pathname)) return url
