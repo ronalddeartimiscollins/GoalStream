@@ -8,6 +8,8 @@ Scope: React/Vite source, responsive CSS, Supabase schema and Edge Functions.
 
 - Added a mobile/tablet responsive compatibility layer in `src/styles.css` for narrow viewports, match cards, match centre, league directory, admin and premium layouts, touch targets and safe-area insets.
 - Fixed the malformed Bearer-token regular expression in the deployed `sync-football` Edge Function. The function is now version 15 and the corrected source is tracked at `supabase/functions/sync-football/index.ts`.
+- Added `supabase/config.toml` to preserve the intended JWT verification settings for both Edge Functions when deployed from source.
+- Reviewed all public-schema SECURITY DEFINER functions. After the fix, the cron-secret and API-budget functions are executable only by `service_role`/the owner; the RLS event-trigger function is no longer executable by browser roles.
 - Revoked `EXECUTE` on `public.rls_auto_enable()` from `PUBLIC`, `anon` and `authenticated`. The `ensure_rls` event trigger remains enabled. Verified: anon and authenticated cannot execute the function; postgres retains execute permission.
 - Corrected README and migration comments that incorrectly described Google sign-in and browser-local-storage admin CRUD. The current account UI uses email/password and admin CRUD uses Supabase tables.
 
@@ -28,6 +30,7 @@ Scope: React/Vite source, responsive CSS, Supabase schema and Edge Functions.
 - `npm run build` performs TypeScript checking and Vite production bundling.
 - Added `.github/workflows/ci.yml` to run the TypeScript/production build on Node.js 22 for pull requests and pushes.
 - The repository has no dedicated unit-test or lint scripts, and no `package-lock.json` is currently tracked, so CI uses `npm install` rather than a reproducible `npm ci` install.
+- The live Supabase project has eight existing schema migrations that are not present in the repository. Only the user-role migration and the new privilege-hardening migration are tracked; reconstruct and commit the missing baseline migrations before relying on fresh-project provisioning.
 - GitHub reported a successful Vercel status check for the earlier responsive CSS commit. The new CI workflow has not yet completed, and no device-level visual test has been run in this audit.
 
 ## Recommended next steps
