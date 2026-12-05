@@ -21,6 +21,14 @@ type MatchFilter = 'all' | 'live' | 'upcoming' | 'results'
 type MatchPanel = 'overview' | 'lineup' | 'h2h' | 'prediction' | 'stats'
 
 const initials = (name: string) => name.split(/\\s+/).slice(0, 2).map(part => part[0] ?? '').join('').toUpperCase()
+
+function TeamCrest({ team }: { team?: TeamRow }) {
+  const [imageFailed, setImageFailed] = useState(false)
+  if (team?.crest_url && !imageFailed) {
+    return <img src={team.crest_url} alt="" loading="lazy" onError={() => setImageFailed(true)}/>
+  }
+  return <span className="live-score-crest">{initials(team?.name ?? 'Team')}</span>
+}
 const dateKey = (value: string) => {
   const date = new Date(value)
   return Number.isNaN(date.getTime()) ? '' : new Intl.DateTimeFormat('en-CA', {
@@ -211,13 +219,13 @@ export function LiveScores({ compact = false, selectedMatchId = null, onMatchSel
         <div className="match-detail-heading"><span className="eyebrow">GOALSTREAM MATCH CENTRE</span><p>{competitionById.get(selectedMatch.competition_id)?.name ?? 'Football'} <span aria-hidden="true">·</span> {kickoffLabel(selectedMatch.kickoff_at)} <span aria-hidden="true">·</span> Myanmar Time</p></div>
         <section className="match-centre-panel match-detail-panel" aria-label={`Match centre: ${selectedHome?.name ?? 'Home'} vs ${selectedAway?.name ?? 'Away'}`}>
           <div className="match-centre-hero">
-            <div className="match-centre-side">{selectedHome?.crest_url ? <img src={selectedHome.crest_url} alt="" loading="lazy"/> : <span className="live-score-crest">{initials(selectedHome?.name ?? 'Home')}</span>}<b>{selectedHome?.name ?? 'Home team'}</b></div>
+            <div className="match-centre-side"><TeamCrest key={selectedHome?.id ?? 'home'} team={selectedHome}/><b>{selectedHome?.name ?? 'Home team'}</b></div>
             <div className="match-centre-score-wrap">
               <div className="match-centre-score" role="status" aria-live="polite" aria-atomic="true" aria-label={selectedHasScore ? (selectedHome?.name ?? 'Home team') + ' ' + selectedMatch.home_score + ' to ' + selectedMatch.away_score + ' ' + (selectedAway?.name ?? 'Away team') : 'Score not available'}><strong>{selectedHasScore ? selectedMatch.home_score : '—'}</strong><span aria-hidden="true">:</span><strong>{selectedHasScore ? selectedMatch.away_score : '—'}</strong></div>
               <small className={`match-centre-status status-${selectedMatch.status}`}>{statusLabel(selectedMatch)}</small>
               <span className="match-broadcast-state"><span className="broadcast-state-dot"/>{selectedMatch.status === 'finished' ? 'Match ended' : 'Official broadcast unavailable'}</span>
             </div>
-            <div className="match-centre-side">{selectedAway?.crest_url ? <img src={selectedAway.crest_url} alt="" loading="lazy"/> : <span className="live-score-crest">{initials(selectedAway?.name ?? 'Away')}</span>}<b>{selectedAway?.name ?? 'Away team'}</b></div>
+            <div className="match-centre-side"><TeamCrest key={selectedAway?.id ?? 'away'} team={selectedAway}/><b>{selectedAway?.name ?? 'Away team'}</b></div>
           </div>
           <div className="match-centre-tabs" role="tablist" aria-label="Match centre sections">
             {([{key:'overview',label:'Overview'},{key:'lineup',label:'Line Up'},{key:'h2h',label:'H2H'},{key:'prediction',label:'Prediction'},{key:'stats',label:'Stats'}] as const).map(tab =>
@@ -272,9 +280,9 @@ export function LiveScores({ compact = false, selectedMatchId = null, onMatchSel
             <button type="button" className="live-score-card-trigger" aria-label={'Open match centre: ' + (home?.name ?? 'Home team') + ' versus ' + (away?.name ?? 'Away team') + ', ' + statusLabel(match)} onClick={() => onMatchSelect?.(match.id)}>
               <div className="live-score-card-top"><span className={match.status === 'live' ? 'live-score-status live' : 'live-score-status'}>{match.status === 'live' && <i/>}{statusLabel(match)}</span><span className="live-score-date">{new Intl.DateTimeFormat('en-GB', { timeZone:'Asia/Yangon', day:'numeric', month:'short' }).format(new Date(match.kickoff_at))}</span></div>
               <div className="live-score-teams">
-                <div className="live-score-team">{home?.crest_url ? <img src={home.crest_url} alt="" loading="lazy"/> : <span className="live-score-crest">{initials(home?.name ?? 'Home')}</span>}<b>{home?.name ?? 'Home team'}</b></div>
+                <div className="live-score-team"><TeamCrest key={home?.id ?? 'home'} team={home}/><b>{home?.name ?? 'Home team'}</b></div>
                 <div className={match.status === 'live' ? 'live-score-number live' : 'live-score-number'}>{hasScore ? <><strong>{match.home_score}</strong><em>:</em><strong>{match.away_score}</strong></> : <span className="live-score-vs">VS</span>}</div>
-                <div className="live-score-team away">{away?.crest_url ? <img src={away.crest_url} alt="" loading="lazy"/> : <span className="live-score-crest">{initials(away?.name ?? 'Away')}</span>}<b>{away?.name ?? 'Away team'}</b></div>
+                <div className="live-score-team away"><TeamCrest key={away?.id ?? 'away'} team={away}/><b>{away?.name ?? 'Away team'}</b></div>
               </div>
               <div className="live-score-card-bottom"><span><Clock3 size={12}/>{match.status === 'scheduled' ? kickoffLabel(match.kickoff_at) : match.status === 'live' ? 'In progress' : match.status === 'finished' ? 'Match finished' : statusLabel(match)}</span><span className="match-centre-prompt">View match <ChevronDown size={13}/></span></div>
             </button>
