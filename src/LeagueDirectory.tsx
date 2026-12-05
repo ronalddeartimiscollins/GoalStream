@@ -147,7 +147,11 @@ export function LeagueDirectory() {
       setRegionTeamsError('')
       return
     }
-    const competitionIds=allCompetitions.filter(item=>item.region===region).map(item=>item.id)
+    const competitionIds=allCompetitions.filter(item=>item.region===region).flatMap(item=>[
+      item.id,
+      ...(TEAM_COMPETITION_ALIASES[item.id]??[]),
+      ...(item.apiFootballId?['api-football-league-'+item.apiFootballId]:[])
+    ])
     const localTeams=listTeams().filter(team=>team.competitionIds.some(id=>competitionIds.includes(id)))
     setRegionTeamsLoading(true)
     setRegionTeamsError('')
