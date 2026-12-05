@@ -34,7 +34,7 @@ npm run preview
 - The HLS player uses HLS.js in browsers without native HLS support and native HLS where available.
 - The player requests a playback URL from `GET /api/streams/:eventId/playback`. The server must check the event's rights status and return a short-lived playback URL.
 - The broadcast schedule is requested from `GET /api/streams`. Only events with `rightsStatus: "approved"` are displayed.
-- No real stream, match listing, or broadcast rights are fabricated. Until a rights-cleared feed and backend are configured, the app intentionally shows an empty/coming-soon state.
+- No real stream, match listing, or broadcast rights are fabricated. The current Vercel API handlers deliberately return an empty schedule and deny playback; they are fail-closed placeholders until a rights-cleared feed, database and provider integration are configured.
 
 ## Backend API contracts to implement
 
