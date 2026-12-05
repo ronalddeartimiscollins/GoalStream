@@ -42,3 +42,21 @@
 
 /* Favourite tab empty state and five-item bottom navigation */
 .favourite-empty>svg{color:#c8f169}.favourite-empty>button{display:flex;align-items:center;gap:6px;margin-top:5px;padding:9px 13px;border:0;border-radius:8px;background:#c8f169;color:#101710;font-size:10px;font-weight:700}.bottom-nav button{min-width:0}.bottom-nav small{font-size:9px;white-space:nowrap}
+
+
+/* Competition-to-team directory */
+.league-card-button{width:100%;text-align:left;color:inherit;cursor:pointer;position:relative;padding-right:30px}
+.league-card-button:hover{border-color:#c8f16955;transform:translateY(-1px)}
+.league-card-arrow{position:absolute;right:10px;top:50%;transform:translateY(-50%);color:#84929f}
+.team-directory .back-link{padding:8px 0;margin:0 0 10px}
+.team-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
+.team-card{display:flex;align-items:center;gap:12px;padding:13px;background:#111925;border:1px solid #ffffff10;border-radius:12px;min-width:0}
+.team-crest{width:42px;height:42px;display:grid;place-items:center;flex-shrink:0;border-radius:12px;background:#c8f16918;border:1px solid #c8f16925;color:#c8f169;font:700 12px 'Space Grotesk';overflow:hidden}
+.team-crest img{width:100%;height:100%;object-fit:contain}
+.team-card>div:last-child{display:grid;gap:4px;min-width:0}
+.team-card b{font-size:11px;color:#edf2f5;overflow-wrap:anywhere}
+.team-card span{font-size:9px;color:#8997a4}
+.team-empty{min-height:220px;padding:28px 20px;display:flex;align-items:center;justify-content:center;flex-direction:column;text-align:center;gap:10px;background:#111925;border:1px dashed #ffffff20;border-radius:14px;color:#c8f169}
+.team-empty>b{font:600 15px 'Space Grotesk';color:#e8edf2}
+.team-empty>p{max-width:390px;margin:0;color:#8e9ba7;font-size:11px;line-height:1.7}
+@media(max-width:600px){.team-grid{grid-template-columns:1fr}}
