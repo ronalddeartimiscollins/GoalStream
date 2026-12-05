@@ -1,10 +1,10 @@
 import { useEffect, useState } from 'react'
-import { Activity, CalendarDays, ChevronRight, CirclePlay, Heart, Home, ShieldAlert, ShieldCheck, Settings, Tv, X, Trophy } from 'lucide-react'
+import { Activity, CalendarDays, ChevronRight, CirclePlay, Heart, Home, ShieldCheck, Settings, Tv, X, Trophy } from 'lucide-react'
 import { news } from './data'
 import { VideoPlayer } from './VideoPlayer'
 import { fetchStreamEvents, type StreamEvent } from './streaming'
 import { LeagueDirectory } from './LeagueDirectory'
-import { AdminDashboard } from './AdminDashboard'
+import { AccountPanel } from './AccountPanel'
 
 type Tab = 'Home' | 'Matches' | 'Favourite' | 'Leagues' | 'Settings'
 const tabs: { name: Tab; icon: typeof Home }[] = [
@@ -19,7 +19,6 @@ export default function App() {
   const [events, setEvents] = useState<StreamEvent[]>([])
   const [scheduleError, setScheduleError] = useState(false)
   const [notice, setNotice] = useState(false)
-  const [adminOpen, setAdminOpen] = useState(false)
 
   useEffect(() => {
     const controller = new AbortController()
@@ -54,7 +53,7 @@ export default function App() {
         {tab === 'Leagues' && <LeagueDirectory/>}
         {tab === 'Matches' && <><PageTitle eyebrow="MATCHDAY" title="Matches" sub="Live and upcoming football broadcasts from around the world."/><BroadcastList events={events} error={scheduleError} onSelect={setSelected}/></>}
         {tab === 'Favourite' && <><PageTitle eyebrow="YOUR PICKS" title="Favourite" sub="Your saved teams, leagues and matches will appear here."/><div className="empty-state favourite-empty"><Heart size={28}/><strong>No favourites yet</strong><p>Open Leagues to explore competitions and start building your favourites.</p><button onClick={() => go('Leagues')}>Explore leagues <ChevronRight size={15}/></button></div></>}
-        {tab === 'Settings' && (adminOpen ? <AdminDashboard onBack={() => setAdminOpen(false)}/> : <><PageTitle eyebrow="PREFERENCES" title="Settings" sub="Manage your GoalStream supporter experience."/><div className="profile-card"><div className="profile-avatar">GS</div><div><b>Guest supporter</b><span>Free access · Myanmar region</span></div><span className="guest-tag">FREE</span></div><div className="settings-list"><div><ShieldCheck size={18}/> Official broadcast policy <span>Enabled</span></div><div><span aria-hidden="true">◎</span> Region <span>Myanmar</span></div></div><button className="admin-entry" onClick={() => setAdminOpen(true)}><ShieldAlert size={17}/><span><b>Admin Dashboard</b><small>Manage leagues, teams and matches</small></span><span>›</span></button></>)}
+        {tab === 'Settings' && <AccountPanel/>}
       </>}
     </main>
     <nav className="bottom-nav">{tabs.map(({name, icon: Icon}) => <button key={name} className={tab === name && !selected ? 'active' : ''} onClick={() => go(name)}><span className="nav-icon"><Icon size={19}/></span><small>{name}</small></button>)}</nav>
