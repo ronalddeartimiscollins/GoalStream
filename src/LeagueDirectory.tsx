@@ -1,6 +1,8 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { ArrowLeft, Search, Globe2, ShieldCheck, Users, ChevronRight } from 'lucide-react'
 import { listCompetitionRegions, listCompetitions, listTeams } from './footballData'
+import type { FootballTeam } from './footballData'
+import { supabase } from './supabase'
 import type { FootballRegion } from './data/competitions'
 import type { Competition } from './data/competitions'
 
@@ -25,14 +27,46 @@ export function LeagueDirectory(){
 
 function TeamDirectory({competition,onBack}:{competition:Competition;onBack:()=>void}) {
  const [query,setQuery]=useState('')
- const teams=useMemo(()=>listTeams({competitionId:competition.id,search:query}),[competition.id,query])
- const allTeams=listTeams({competitionId:competition.id})
+ const [allTeams,setAllTeams]=useState<FootballTeam[]>(()=>listTeams({competitionId:competition.id}))
+ const [loading,setLoading]=useState(true)
+
+ useEffect(()=>{
+  let cancelled=false
+  async function loadTeams(){
+   if(!supabase){
+    if(!cancelled){setAllTeams(listTeams({competitionId:competition.id}));setLoading(false)}
+    return
+   }
+   const {data,error}=await supabase.from('teams')
+    .select('id,name,country,competition_ids,crest_url')
+    .eq('is_active',true)
+    .contains('competition_ids',[competition.id])
+    .order('name')
+   if(cancelled)return
+   if(error){
+    setAllTeams(listTeams({competitionId:competition.id}))
+   }else{
+    setAllTeams((data??[]).map(row=>({
+     id:row.id,
+     name:row.name,
+     country:row.country??'',
+     competitionIds:row.competition_ids??[],
+     ...(row.crest_url?{crestUrl:row.crest_url}:{})
+    })))
+   }
+   setLoading(false)
+  }
+  void loadTeams()
+  return ()=>{cancelled=true}
+ },[competition.id])
+
+ const teams=useMemo(()=>allTeams.filter(team=>[team.name,team.country].some(value=>value.toLocaleLowerCase().includes(query.trim().toLocaleLowerCase()))),[allTeams,query])
  return <section className="team-directory">
   <button className="back-link" onClick={onBack}><ArrowLeft size={15}/> Back to leagues</button>
   <div className="page-title"><span className="eyebrow">{competition.country.toUpperCase()} · {competition.tier.toUpperCase()}</span><h1>{competition.name}</h1><p>Teams participating in this competition.</p></div>
   <div className="league-summary"><Users size={18}/><div><b>{allTeams.length} teams in this directory</b><span>Verified club records only.</span></div></div>
   <label className="league-search"><Search size={17}/><input value={query} onChange={e=>setQuery(e.target.value)} placeholder="Search teams..." aria-label="Search teams"/></label>
-  {teams.length ? <div className="team-grid">{teams.map(team=><article className="team-card" key={team.id}><div className="team-crest">{team.crestUrl?<img src={team.crestUrl} alt=""/>:team.name.slice(0,2).toUpperCase()}</div><div><b>{team.name}</b><span>{team.country}</span></div></article>)}</div> : <div className="team-empty"><Users size={30}/><b>{query?'No teams match your search':'Team directory is being prepared'}</b><p>{query?'Try another team name or clear your search.':'The competition is listed, but verified club records have not been connected yet. Team names and badges will appear here when reliable data is available.'}</p></div>}
+  {loading ? <div className="team-empty"><Users size={30}/><b>Loading teams...</b></div> : teams.length ? <div className="team-grid">{teams.map(team=><article className="team-card" key={team.id}><div className="team-crest">{team.crestUrl?<img src={team.crestUrl} alt=""/>:team.name.slice(0,2).toUpperCase()}</div><div><b>{team.name}</b><span>{team.country}</span></div></article>)}</div> : <div className="team-empty"><Users size={30}/><b>{query?'No teams match your search':'Team directory is being prepared'}</b><p>{query?'Try another team name or clear your search.':'The competition is listed, but verified club records have not been connected yet. Team names and badges will appear here when reliable data is available.'}</p></div>}
   <div className="league-rights-note"><ShieldCheck size={16}/><span>Team listings are informational. They do not indicate live broadcast rights.</span></div>
  </section>
 }
