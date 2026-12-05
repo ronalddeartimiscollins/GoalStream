@@ -117,30 +117,21 @@ export function LiveScores({ compact = false }: { compact?: boolean }) {
             <div className={match.status === 'live' ? 'live-score-number live' : 'live-score-number'}>{hasScore ? `${match.home_score} – ${match.away_score}` : 'vs'}</div>
             <div className="live-score-team away">{away?.crest_url ? <img src={away.crest_url} alt="" loading="lazy"/> : <span className="live-score-crest">{initials(away?.name ?? 'Away')}</span>}<b>{away?.name ?? 'Away team'}</b></div>
           </div>
-          <div className="match-action-row" aria-label="Match actions">
+          <div className="match-card-footer">
             <button
               type="button"
-              className={`match-action-button ${expandedMatchId === match.id && activeMatchPanel === 'details' ? 'active' : ''}`}
-              aria-expanded={expandedMatchId === match.id && activeMatchPanel === 'details'}
+              className="match-centre-link"
+              aria-expanded={expandedMatchId === match.id}
               onClick={() => {
                 setActiveMatchPanel('details')
-                setExpandedMatchId(current => current === match.id && activeMatchPanel === 'details' ? null : match.id)
+                setExpandedMatchId(current => current === match.id ? null : match.id)
               }}
-            >View Details</button>
-            <button
-              type="button"
-              className={`match-action-button prediction ${expandedMatchId === match.id && activeMatchPanel === 'prediction' ? 'active' : ''}`}
-              aria-expanded={expandedMatchId === match.id && activeMatchPanel === 'prediction'}
-              onClick={() => {
-                setActiveMatchPanel('prediction')
-                setExpandedMatchId(current => current === match.id && activeMatchPanel === 'prediction' ? null : match.id)
-              }}
-            >Prediction</button>
+            >{expandedMatchId === match.id ? 'Close Match Centre' : 'Match Centre'} <span aria-hidden="true">{expandedMatchId === match.id ? '−' : '↗'}</span></button>
           </div>
-          {expandedMatchId === match.id && <section className="match-detail-panel" aria-label={`${activeMatchPanel === 'details' ? 'Match details' : 'Prediction'}: ${home?.name ?? 'Home'} vs ${away?.name ?? 'Away'}`}>
-            <div className="match-detail-heading">
-              <span className="prediction-kicker">{activeMatchPanel === 'details' ? 'MATCH CENTRE' : 'MATCH PREDICTION'}</span>
-              <h3>{activeMatchPanel === 'details' ? 'Match Details' : 'Prediction'}</h3>
+          {expandedMatchId === match.id && <section className="match-detail-panel" aria-label={`Match centre: ${home?.name ?? 'Home'} vs ${away?.name ?? 'Away'}`}>
+            <div className="match-centre-tabs" role="tablist" aria-label="Match centre sections">
+              <button type="button" role="tab" aria-selected={activeMatchPanel === 'details'} className={activeMatchPanel === 'details' ? 'active' : ''} onClick={() => setActiveMatchPanel('details')}>Overview</button>
+              <button type="button" role="tab" aria-selected={activeMatchPanel === 'prediction'} className={activeMatchPanel === 'prediction' ? 'active' : ''} onClick={() => setActiveMatchPanel('prediction')}>Prediction</button>
             </div>
             {activeMatchPanel === 'details' && <>
               <div className="match-detail-summary"><span>{home?.name ?? 'Home'}</span><b>{hasScore ? `${match.home_score} – ${match.away_score}` : 'vs'}</b><span>{away?.name ?? 'Away'}</span><small>{statusLabel(match)}</small></div>
