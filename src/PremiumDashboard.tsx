@@ -96,7 +96,7 @@ export function PremiumDashboard() {
 
     <div className="premium-metrics">
       <article><span className="premium-metric-icon"><Users size={19}/></span><div><b>{loading || !metrics ? '—' : metrics.totalUsers}</b><span>Total Users</span><small>Registered accounts</small></div></article>
-      <article><span className="premium-metric-icon gold"><Crown size={19}/></span><div><b>{loading || !metrics ? '—' : metrics.premiumUsers}</b><span>Premium Users</span><small>Premium access active</small></div></article>
+      <article><span className="premium-metric-icon gold"><Crown size={19}/></span><div><b>{loading || !metrics ? '—' : metrics.premiumUsers}</b><span>Premium Access</span><small>Role-based access, not paid billing</small></div></article>
       <article><span className="premium-metric-icon"><UserRound size={19}/></span><div><b>{loading || !metrics ? '—' : metrics.freeUsers}</b><span>Free Users</span><small>Free registered accounts</small></div></article>
       <article><span className="premium-metric-icon"><Wallet size={19}/></span><div><b className="premium-revenue-value">{loading || !metrics ? '—' : revenueText}</b><span>Total Revenue</span><small>{metrics?.paymentProviderConnected ? 'Recorded paid transactions' : 'Checkout not connected yet'}</small></div></article>
     </div>
@@ -122,7 +122,7 @@ export function PremiumDashboard() {
       {!loading && !data?.plans.length && <div className="premium-empty">Subscription plans could not be loaded.</div>}
     </div>
 
-    <div className="premium-section-heading premium-users-heading"><div><span className="eyebrow">ACCOUNTS</span><h3>User Management</h3><p>Search registered accounts and control Premium access.</p></div><span className="premium-user-count">{data ? data.users.length : '—'} accounts</span></div>
+    <div className="premium-section-heading premium-users-heading"><div><span className="eyebrow">ACCOUNTS</span><h3>User Management</h3><p>Search accounts and manually grant or revoke Premium access. Manual access does not represent a verified payment.</p></div><span className="premium-user-count">{data ? data.users.length : '—'} accounts</span></div>
     <div className="premium-user-tools">
       <label className="premium-search"><Search size={16}/><input value={search} onChange={event => setSearch(event.target.value)} placeholder="Search by email address"/></label>
       <select value={filter} onChange={event => setFilter(event.target.value as typeof filter)} aria-label="Filter users"><option value="all">All users</option><option value="premium">Premium</option><option value="free">Free</option></select>
