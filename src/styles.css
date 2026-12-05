@@ -752,3 +752,38 @@
 @media(max-width:380px){
  .match-centre-side b{font-size:10px}
 }
+
+
+/* Match Centre readability pass: enlarge text without changing colours or layout */
+.match-centre-side b{font-size:14px;line-height:1.4}
+.match-centre-score{font-size:34px}
+.match-centre-score>span{font-size:23px}
+.match-centre-status{font-size:10px}
+.match-watch-button{font-size:12px;padding:10px 16px}
+.match-centre-tabs button{font-size:12px}
+.match-centre-info span{font-size:8px}
+.match-centre-info b{font-size:12px;line-height:1.45}
+.match-centre-events-preview b{font-size:13px}
+.match-centre-events-preview span{font-size:11px}
+.match-event-timeline li{font-size:12px}
+.match-event-timeline time{font-size:11px}
+.match-centre-empty b{font-size:13px}
+.match-centre-empty span{font-size:11px;line-height:1.55}
+@media(max-width:600px){
+ .match-centre-side b{font-size:12px}
+ .match-centre-score{font-size:29px}
+ .match-centre-score>span{font-size:20px}
+ .match-centre-status{font-size:9px}
+ .match-watch-button{font-size:11px;padding:9px 12px}
+ .match-centre-tabs button{font-size:11px}
+ .match-centre-info b{font-size:11px}
+ .match-centre-events-preview b{font-size:12px}
+ .match-centre-events-preview span{font-size:10px}
+ .match-centre-empty b{font-size:12px}
+ .match-centre-empty span{font-size:10px}
+}
+@media(max-width:380px){
+ .match-centre-side b{font-size:11px}
+ .match-centre-score{font-size:26px}
+ .match-centre-tabs button{font-size:10px}
+}
