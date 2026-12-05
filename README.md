@@ -73,7 +73,7 @@ npm run build
 npx wrangler@4 deploy
 ```
 
-Cloudflare Workers Builds is already connected to this GitHub repository. It builds and deploys `main` to production and creates a Preview for `fix/mobile-responsive`. The Wrangler `previews` block is required by the Preview deploy command. Preview builds intentionally have no Supabase environment variables, so they cannot read or modify production data. Production build variables are managed in Cloudflare Workers Builds. Never commit service-role keys or stream-signing secrets.
+Cloudflare Workers Builds is already connected to this GitHub repository. It builds and deploys `main` to production and creates a Preview for `fix/mobile-responsive`. The Wrangler `previews` block is required by the Preview deploy command. Preview builds intentionally omit the Supabase URL and publishable key, so the app UI does not connect to the production database. The fixed `/sb` proxy remains subject to Supabase RLS and must never be treated as a private-data boundary. Production build variables are managed in Cloudflare Workers Builds. Never commit service-role keys or stream-signing secrets.
 
 ## Current streaming MVP status
 
