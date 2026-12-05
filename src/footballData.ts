@@ -95,6 +95,8 @@ export function getTeamById(id: string): FootballTeam | undefined {
   return [...teams, ...readAdminData().teams].find(team => team.id === id)
 }
 
-export function listMatches(): FootballMatch[] { return readAdminData().matches }\n\nexport function getTeamsCount(competitionId?: string): number {
+export function listMatches(): FootballMatch[] { return readAdminData().matches }
+
+export function getTeamsCount(competitionId?: string): number {
   return listTeams({ competitionId }).length
 }
