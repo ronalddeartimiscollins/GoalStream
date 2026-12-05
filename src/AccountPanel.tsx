@@ -49,19 +49,56 @@ export function AccountPanel() {
       return
     }
     let active = true
-    setRoleReady(false)
-    supabase.from('user_roles').select('role').eq('user_id', session.user.id).limit(1).maybeSingle()
-      .then(({ data, error: roleError }) => {
-        if (!active) return
-        if (roleError) {
-          setError(`Could not check administrator permission: ${roleError.message}`)
-          setRole(null)
-        } else {
-          setRole(data?.role === 'admin' || data?.role === 'premium' ? data.role : null)
-        }
+    const checkRole = async (userId: string) => {
+      setRoleReady(false)
+      const { data, error: roleError } = await supabase
+        .from('user_roles')
+        .select('role')
+        .eq('user_id', userId)
+        .limit(1)
+        .maybeSingle()
+      if (!active) return
+      if (roleError) {
+        setError(`Could not check administrator permission: ${roleError.message}`)
+        setRole(null)
+      } else {
+        setError('')
+        setRole(data?.role === 'admin' || data?.role === 'premium' ? data.role : null)
+      }
+      setRoleReady(true)
+    }
+
+    void checkRole(session.user.id)
+
+    // Revalidate the role when the user returns to this browser tab.
+    const refreshWhenVisible = async () => {
+      if (document.visibilityState !== 'visible') return
+      const { data: { session: currentSession }, error: sessionError } = await supabase.auth.getSession()
+      if (!active) return
+      if (sessionError) {
+        setError(`Could not restore sign-in session: ${sessionError.message}`)
+        return
+      }
+      if (!currentSession?.user) {
+        setSession(null)
+        setRole(null)
         setRoleReady(true)
-      })
-    return () => { active = false }
+        return
+      }
+      if (currentSession.user.id !== userId) {
+        setSession(currentSession)
+        return
+      }
+      await checkRole(currentSession.user.id)
+    }
+
+    document.addEventListener('visibilitychange', refreshWhenVisible)
+    window.addEventListener('focus', refreshWhenVisible)
+    return () => {
+      active = false
+      document.removeEventListener('visibilitychange', refreshWhenVisible)
+      window.removeEventListener('focus', refreshWhenVisible)
+    }
   }, [session?.user.id])
 
   const adminSignIn = async (event: FormEvent<HTMLFormElement>) => {
