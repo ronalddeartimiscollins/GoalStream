@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { RefreshCw, CalendarDays, Activity, ChevronDown, Clock3, ArrowLeft } from 'lucide-react'
 import { supabase } from './supabase'
+import { footballImageSrc } from './footballImages'
 
 type MatchRow = {
   id: string
@@ -25,7 +26,7 @@ const initials = (name: string) => name.split(/\\s+/).slice(0, 2).map(part => pa
 function TeamCrest({ team }: { team?: TeamRow }) {
   const [imageFailed, setImageFailed] = useState(false)
   if (team?.crest_url && !imageFailed) {
-    return <img src={team.crest_url} alt="" loading="lazy" onError={() => setImageFailed(true)}/>
+    return <img src={footballImageSrc(team.crest_url)} alt="" loading="lazy" onError={() => setImageFailed(true)}/>
   }
   return <span className="live-score-crest">{initials(team?.name ?? 'Team')}</span>
 }

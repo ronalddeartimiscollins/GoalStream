@@ -23,7 +23,8 @@ export default function App() {
 
   const go = (next: Tab) => { setSelectedMatchId(null); setTab(next) }
 
-  return <div className="app-shell">
+  return <>
+  <div className="app-shell">
     <header className="topbar">
       <button className="brand" onClick={() => go('Home')} aria-label="GoalStream home"><span className="brand-mark"><Activity size={20}/></span><span>goal<span>stream</span><small>FOOTBALL, LIVE.</small></span></button>
       <div className="top-actions"><span className="api-status"><i/> LIVE SCORES BETA</span><button className="icon-btn" aria-label="Service information" onClick={() => setNotice(v => !v)}>{notice ? <X size={18}/> : <CirclePlay size={18}/>}</button><span className="avatar">GS</span></div>
@@ -50,9 +51,10 @@ export default function App() {
       </>}
       </Suspense>
     </main>
-    <nav className="bottom-nav" aria-label="Main navigation">{tabs.map(({name, icon: Icon}) => <button key={name} className={tab === name ? 'active' : ''} onClick={() => go(name)} aria-current={tab === name ? 'page' : undefined}><span className="nav-icon"><Icon size={19}/></span><small>{name}</small></button>)}</nav>
     <footer className="footer-note">GOALSTREAM <span>·</span> FOOTBALL, LIVE.</footer>
   </div>
+  <nav className="bottom-nav" aria-label="Main navigation">{tabs.map(({name, icon: Icon}) => <button key={name} className={tab === name ? 'active' : ''} onClick={() => go(name)} aria-current={tab === name ? 'page' : undefined}><span className="nav-icon"><Icon size={19}/></span><small>{name}</small></button>)}</nav>
+  </>
 }
 
 function PageTitle({ eyebrow, title, sub }: { eyebrow: string; title: string; sub: string }) { return <div className="page-title"><span className="eyebrow">{eyebrow}</span><h1>{title}</h1><p>{sub}</p></div> }

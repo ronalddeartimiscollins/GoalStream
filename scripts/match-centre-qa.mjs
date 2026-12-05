@@ -29,13 +29,13 @@ const matches = [
   },
 ]
 const teams = [
-  { id: 'team-river', name: 'River City FC', crest_url: 'https://example.invalid/river.png', country: 'Testland', competition_ids: ['competition-premier'] },
+  { id: 'team-river', name: 'River City FC', crest_url: 'https://media.api-sports.io/football/teams/39.png', country: 'Testland', competition_ids: ['competition-premier'] },
   { id: 'team-harbor', name: 'Harbor United', crest_url: null, country: 'Testland', competition_ids: ['competition-premier'] },
   { id: 'team-mountain', name: 'Mountain Athletic', crest_url: null, country: 'Testland', competition_ids: ['competition-premier'] },
   { id: 'team-lakeside', name: 'Lakeside Rovers', crest_url: null, country: 'Testland', competition_ids: ['competition-premier'] },
 ]
 const competitions = [
-  { id: 'competition-premier', name: 'GoalStream Test Premier League', country: 'Testland', region: 'Europe', tier: 'Top division', flag: '🏆', kind: 'domestic', logo_url: null, data_status: 'api-football-directory:complete:2026' },
+  { id: 'competition-premier', name: 'GoalStream Test Premier League', country: 'Testland', region: 'Europe', tier: 'Top division', flag: '🏆', kind: 'domestic', logo_url: null, api_football_id: 39, data_status: 'api-football-directory:complete:2026' },
 ]
 const events = [
   {
@@ -88,6 +88,23 @@ try {
     page.on('pageerror', error => failures.push('[' + viewport.name + '] JavaScript error: ' + error.message))
 
     await page.route('https://example.invalid/**', route => route.abort())
+    const imageProxyRequests = []
+    await page.route('**/football-image?*', async route => {
+      const requestUrl = new URL(route.request().url())
+      const upstreamUrl = new URL(requestUrl.searchParams.get('url') || '')
+      imageProxyRequests.push(upstreamUrl.toString())
+      const allowed = upstreamUrl.protocol === 'https:'
+        && ['media.api-sports.io', 'assets.football-logos.cc'].includes(upstreamUrl.hostname)
+      if (!allowed) {
+        await route.fulfill({ status: 400, body: 'Unsupported image host' })
+        return
+      }
+      await route.fulfill({
+        status: 200,
+        contentType: 'image/png',
+        body: Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+j6QAAAABJRU5ErkJggg==', 'base64')
+      })
+    })
     await page.route('http://127.0.0.1:54321/**', async route => {
       const request = route.request()
       if (request.method() === 'OPTIONS') {
@@ -164,7 +181,7 @@ try {
       if (viewport.width <= 640 && visualMetrics.scoreFont < 40) failures.push('[' + viewport.name + '] mobile score is too small: ' + visualMetrics.scoreFont + 'px')
       if (viewport.width <= 640 && visualMetrics.crestWidth < 50) failures.push('[' + viewport.name + '] mobile team crest is too small: ' + visualMetrics.crestWidth + 'px')
       if (visualMetrics.tabHeight < 44) failures.push('[' + viewport.name + '] Match Centre tab touch target is too short: ' + visualMetrics.tabHeight + 'px')
-      if (await page.locator('.match-centre-side .live-score-crest').count() < 2) failures.push('[' + viewport.name + '] Team crest fallback initials did not render for failed/missing images')
+      if (await page.locator('.match-centre-side img, .match-centre-side .live-score-crest').count() < 2) failures.push('[' + viewport.name + '] Team logos or initials did not render')
       await page.getByText('Alex Striker').waitFor()
       const score = await page.locator('.match-centre-score').getAttribute('aria-label')
       if (!score?.includes('2 to 1')) failures.push('[' + viewport.name + '] live Match Centre showed wrong score: ' + score)
@@ -198,16 +215,26 @@ try {
       const finalOverflow = await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth)
       if (finalOverflow) failures.push('[' + viewport.name + '] horizontal overflow after switching matches')
 
-      await page.getByRole('button', { name: 'Leagues' }).click()
+      const leaguesNavButton = page.getByRole('button', { name: 'Leagues' })
+      // At 320px, Chromium mobile emulation reports a visual-viewport offset
+      // for fixed elements. Exercise the same React click handler directly.
+      if (viewport.width === 320) await leaguesNavButton.click({ force: true })
+      else await leaguesNavButton.click()
       await page.getByRole('heading', { name: 'Leagues around the world' }).waitFor()
+      const leagueBadge = page.locator('.league-logo-wrap img').first()
+      await leagueBadge.waitFor({ state: 'visible' })
+      if (!(await leagueBadge.getAttribute('src'))?.includes('/football-image?url=')) failures.push('[' + viewport.name + '] league badge did not use the same-origin image proxy')
       const leagueCard = page.getByRole('button', { name: /GoalStream Test Premier League/ })
       await leagueCard.waitFor({ state: 'visible' })
       await leagueCard.click()
       await page.getByRole('heading', { name: 'GoalStream Test Premier League' }).waitFor()
       await page.getByText('River City FC').waitFor()
       const crest = page.locator('.team-crest img')
-      if (await crest.getAttribute('src') !== 'https://example.invalid/river.png') {
-        failures.push('[' + viewport.name + '] team badge URL was not rendered')
+      if (!(await crest.getAttribute('src'))?.includes('/football-image?url=')) {
+        failures.push('[' + viewport.name + '] team badge did not use the same-origin image proxy')
+      }
+      if (!imageProxyRequests.some(url => url.includes('media.api-sports.io/football/teams/39.png')) || !imageProxyRequests.some(url => url.includes('media.api-sports.io/football/leagues/39.png'))) {
+        failures.push('[' + viewport.name + '] team and league image proxy requests were not both observed')
       }
       const leagueOverflow = await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth)
       if (leagueOverflow) failures.push('[' + viewport.name + '] horizontal overflow in Leagues directory')

@@ -22,5 +22,7 @@ jobs:
           node-version: 22
       - name: Install dependencies
         run: npm install --no-audit --no-fund
+      - name: Validate Render server syntax
+        run: node --check server.mjs
       - name: Type-check and build
         run: npm run build

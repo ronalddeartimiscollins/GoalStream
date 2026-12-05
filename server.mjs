@@ -24,6 +24,31 @@ const mime = {
 if (!projectRef) throw new Error('SUPABASE_PROJECT_REF is required')
 const supabaseOrigin = new URL(`https://${projectRef}.supabase.co`)
 
+const footballImageCache = new Map()
+const MAX_FOOTBALL_IMAGE_BYTES = 3 * 1024 * 1024
+
+function getAllowedFootballImageUrl(value) {
+  let url
+  try { url = new URL(value) } catch { return null }
+  if (url.protocol !== 'https:' || url.username || url.password || url.port) return null
+  const apiSportsPath = /^\/football\/(?:teams|leagues)\/\d+\.png$/
+  const footballLogosPath = /^\/logos\/[a-z0-9-]+\/512x512\/[a-z0-9-]+(?:\.[a-f0-9]{6,})?\.(?:png|webp|svg)$/
+  if (url.hostname === 'media.api-sports.io' && apiSportsPath.test(url.pathname)) return url
+  if (url.hostname === 'assets.football-logos.cc' && footballLogosPath.test(url.pathname)) return url
+  return null
+}
+
+function sendFootballImage(res, image, headOnly = false) {
+  res.writeHead(200, {
+    'content-type': image.contentType,
+    'content-length': image.body.length,
+    'cache-control': 'public, max-age=86400, stale-while-revalidate=604800',
+    'x-content-type-options': 'nosniff',
+    'cross-origin-resource-policy': 'same-origin'
+  })
+  res.end(headOnly ? undefined : image.body)
+}
+
 const server = http.createServer(async (req, res) => {
   try {
     const requestUrl = new URL(req.url || '/', 'http://localhost')
@@ -31,6 +56,70 @@ const server = http.createServer(async (req, res) => {
     if (requestUrl.pathname === '/healthz') {
       res.writeHead(200, { 'content-type': 'text/plain; charset=utf-8', 'cache-control': 'no-store' })
       res.end('ok')
+      return
+    }
+
+    if (requestUrl.pathname === '/football-image') {
+      if (!['GET', 'HEAD'].includes(req.method || 'GET')) {
+        res.writeHead(405, { allow: 'GET, HEAD', 'cache-control': 'no-store' })
+        res.end()
+        return
+      }
+      const imageUrl = getAllowedFootballImageUrl(requestUrl.searchParams.get('url') || '')
+      if (!imageUrl) {
+        res.writeHead(400, { 'content-type': 'text/plain; charset=utf-8', 'cache-control': 'no-store' })
+        res.end('Unsupported football image URL')
+        return
+      }
+      const cacheKey = imageUrl.toString()
+      const cached = footballImageCache.get(cacheKey)
+      if (cached && cached.expiresAt > Date.now()) {
+        sendFootballImage(res, cached, req.method === 'HEAD')
+        return
+      }
+      const upstream = await fetch(imageUrl, {
+        method: req.method,
+        headers: { accept: 'image/png,image/jpeg,image/webp,image/svg+xml' },
+        redirect: 'manual',
+        signal: AbortSignal.timeout(10000)
+      })
+      if (!upstream.ok || upstream.status >= 300) {
+        res.writeHead(upstream.status === 404 ? 404 : 502, { 'cache-control': 'public, max-age=300' })
+        res.end()
+        return
+      }
+      const contentType = (upstream.headers.get('content-type') || '').split(';')[0].trim().toLowerCase()
+      if (!['image/png', 'image/jpeg', 'image/webp', 'image/svg+xml'].includes(contentType)) {
+        res.writeHead(415, { 'cache-control': 'no-store' })
+        res.end()
+        return
+      }
+      const declaredLength = Number(upstream.headers.get('content-length') || 0)
+      if (declaredLength > MAX_FOOTBALL_IMAGE_BYTES) {
+        res.writeHead(413, { 'cache-control': 'no-store' })
+        res.end()
+        return
+      }
+      if (req.method === 'HEAD') {
+        res.writeHead(200, {
+          'content-type': contentType,
+          ...(declaredLength ? { 'content-length': declaredLength } : {}),
+          'cache-control': 'public, max-age=86400, stale-while-revalidate=604800',
+          'x-content-type-options': 'nosniff'
+        })
+        res.end()
+        return
+      }
+      const body = Buffer.from(await upstream.arrayBuffer())
+      if (!body.length || body.length > MAX_FOOTBALL_IMAGE_BYTES) {
+        res.writeHead(413, { 'cache-control': 'no-store' })
+        res.end()
+        return
+      }
+      const image = { body, contentType, expiresAt: Date.now() + 86400000 }
+      footballImageCache.set(cacheKey, image)
+      if (footballImageCache.size > 300) footballImageCache.delete(footballImageCache.keys().next().value)
+      sendFootballImage(res, image)
       return
     }
 

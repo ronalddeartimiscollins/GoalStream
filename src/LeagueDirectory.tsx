@@ -3,6 +3,7 @@ import { ArrowLeft, Search, Globe2, ShieldCheck, Users, ChevronRight } from 'luc
 import { listCompetitions, listTeams } from './footballData'
 import type { FootballTeam } from './footballData'
 import { supabase } from './supabase'
+import { footballImageSrc } from './footballImages'
 import type { FootballRegion, Competition } from './data/competitions'
 
 type DirectoryCompetition = Competition & { logoUrl?: string; directoryStatus?: string | null; apiFootballId?: number | null }
@@ -89,7 +90,7 @@ function toCompetition(row: CompetitionRow): DirectoryCompetition {
 function leagueLogoUrl(competition: DirectoryCompetition): string | undefined {
   if (competition.logoUrl) return competition.logoUrl
   const apiId = competition.id.match(/^api-football-league-(\d+)$/)?.[1]
-  const fallbackId = apiId ? Number(apiId) : LEAGUE_LOGO_IDS[competition.id]
+  const fallbackId = apiId ? Number(apiId) : competition.apiFootballId ?? LEAGUE_LOGO_IDS[competition.id]
   return fallbackId ? `https://media.api-sports.io/football/leagues/${fallbackId}.png` : undefined
 }
 function leagueInitials(name: string) {
@@ -252,7 +253,7 @@ export function LeagueDirectory() {
         if(!item)return null
         const logo=leagueLogoUrl(item)
         return <button className="league-card league-card-button" key={item.id} onClick={()=>setSelected(item)}>
-          <span className="league-logo-wrap"><img src={logo} alt="" loading="lazy" onError={event=>{event.currentTarget.style.display='none';const fallback=event.currentTarget.nextElementSibling as HTMLElement|null;if(fallback)fallback.style.display='grid'}}/><span className="league-logo-fallback" style={{display:logo?'none':'grid'}}>{item.flag}<small>{leagueInitials(item.name)}</small></span></span>
+          <span className="league-logo-wrap"><img src={footballImageSrc(logo)} alt="" loading="lazy" onError={event=>{event.currentTarget.style.display='none';const fallback=event.currentTarget.nextElementSibling as HTMLElement|null;if(fallback)fallback.style.display='grid'}}/><span className="league-logo-fallback" style={{display:logo?'none':'grid'}}>{item.flag}<small>{leagueInitials(item.name)}</small></span></span>
           <span className="league-card-copy"><b>{item.name}</b><span>{item.country}</span></span><small>{item.tier}</small><ChevronRight className="league-card-arrow" size={15}/>
         </button>
       })}</div>
@@ -263,7 +264,7 @@ export function LeagueDirectory() {
     {filtered.length?<div className="league-grid">{filtered.map(item=>{
       const logo=leagueLogoUrl(item)
       return <button className="league-card league-card-button" key={item.id} onClick={()=>setSelected(item)}>
-        <span className="league-logo-wrap"><img src={logo} alt="" loading="lazy" onError={event=>{event.currentTarget.style.display='none';const fallback=event.currentTarget.nextElementSibling as HTMLElement|null;if(fallback)fallback.style.display='grid'}}/><span className="league-logo-fallback" style={{display:logo?'none':'grid'}}>{item.flag}<small>{leagueInitials(item.name)}</small></span></span>
+        <span className="league-logo-wrap"><img src={footballImageSrc(logo)} alt="" loading="lazy" onError={event=>{event.currentTarget.style.display='none';const fallback=event.currentTarget.nextElementSibling as HTMLElement|null;if(fallback)fallback.style.display='grid'}}/><span className="league-logo-fallback" style={{display:logo?'none':'grid'}}>{item.flag}<small>{leagueInitials(item.name)}</small></span></span>
         <span className="league-card-copy"><b>{item.name}</b><span>{item.country}</span></span>
         <small>{item.tier}</small><ChevronRight className="league-card-arrow" size={15}/>
       </button>
@@ -273,7 +274,7 @@ export function LeagueDirectory() {
       {globalTeamsError&&<div className="league-load-note" role="status">{globalTeamsError}</div>}
       {globalTeamsLoading?<div className="team-empty"><Users size={26}/><b>Searching teams…</b></div>
         :globalTeams.length?<div className="team-grid">{globalTeams.map(team=><article className="team-card" key={team.id}>
-          <div className="team-crest">{team.crestUrl&&<img src={team.crestUrl} alt="" loading="lazy" onError={event=>{event.currentTarget.style.display='none';const fallback=event.currentTarget.nextElementSibling as HTMLElement|null;if(fallback)fallback.style.display='grid'}}/>}<span style={{display:team.crestUrl?'none':'grid'}} aria-hidden="true">{team.name.slice(0,2).toUpperCase()}</span></div>
+          <div className="team-crest">{team.crestUrl&&<img src={footballImageSrc(team.crestUrl)} alt="" loading="lazy" onError={event=>{event.currentTarget.style.display='none';const fallback=event.currentTarget.nextElementSibling as HTMLElement|null;if(fallback)fallback.style.display='grid'}}/>}<span style={{display:team.crestUrl?'none':'grid'}} aria-hidden="true">{team.name.slice(0,2).toUpperCase()}</span></div>
           <div><b>{team.name}</b><span>{team.country||'Club'}</span></div>
         </article>)}</div>:<div className="team-empty"><Users size={26}/><b>No teams match “{query.trim()}”</b><p>Try the club's full or shorter name</p></div>}
     </section>}
@@ -282,7 +283,7 @@ export function LeagueDirectory() {
       {regionTeamsError&&<div className="league-load-note" role="status">{regionTeamsError}</div>}
       {regionTeamsLoading?<div className="team-empty"><Users size={26}/><b>Loading {region} teams…</b></div>
         :regionTeams.length?<div className="team-grid">{regionTeams.filter(team=>[team.name,team.country].some(value=>value.toLocaleLowerCase().includes(query.trim().toLocaleLowerCase()))).map(team=><article className="team-card" key={team.id}>
-          <div className="team-crest">{team.crestUrl&&<img src={team.crestUrl} alt="" loading="lazy" onError={event=>{event.currentTarget.style.display='none';const fallback=event.currentTarget.nextElementSibling as HTMLElement|null;if(fallback)fallback.style.display='grid'}}/>}<span style={{display:team.crestUrl?'none':'grid'}} aria-hidden="true">{team.name.slice(0,2).toUpperCase()}</span></div>
+          <div className="team-crest">{team.crestUrl&&<img src={footballImageSrc(team.crestUrl)} alt="" loading="lazy" onError={event=>{event.currentTarget.style.display='none';const fallback=event.currentTarget.nextElementSibling as HTMLElement|null;if(fallback)fallback.style.display='grid'}}/>}<span style={{display:team.crestUrl?'none':'grid'}} aria-hidden="true">{team.name.slice(0,2).toUpperCase()}</span></div>
           <div><b>{team.name}</b><span>{team.country||region}</span></div>
         </article>)}</div>:<div className="team-empty"><Users size={26}/><b>No regional clubs available yet</b><p>Try another region or check back after the next verified club import.</p></div>}
     </section>}
@@ -334,7 +335,7 @@ function TeamDirectory({competition,onBack}:{competition:DirectoryCompetition;on
     <label className="league-search"><Search size={17}/><input value={query} onChange={event=>setQuery(event.target.value)} placeholder="Search teams…" aria-label="Search teams"/></label>
     {loadError&&<div className="league-load-note" role="status">{loadError}</div>}
     {loading?<div className="team-empty"><Users size={30}/><b>Loading clubs…</b></div>:teams.length?<div className="team-grid">{teams.map(team=><article className="team-card" key={team.id}>
-      <div className="team-crest">{team.crestUrl&&<img src={team.crestUrl} alt="" loading="lazy" onError={event=>{event.currentTarget.style.display='none';const fallback=event.currentTarget.nextElementSibling as HTMLElement|null;if(fallback)fallback.style.display='grid'}}/>}<span style={{display:team.crestUrl?'none':'grid'}} aria-hidden="true">{team.name.slice(0,2).toUpperCase()}</span></div>
+      <div className="team-crest">{team.crestUrl&&<img src={footballImageSrc(team.crestUrl)} alt="" loading="lazy" onError={event=>{event.currentTarget.style.display='none';const fallback=event.currentTarget.nextElementSibling as HTMLElement|null;if(fallback)fallback.style.display='grid'}}/>}<span style={{display:team.crestUrl?'none':'grid'}} aria-hidden="true">{team.name.slice(0,2).toUpperCase()}</span></div>
       <div><b>{team.name}</b><span>{team.country||competition.country}</span></div>
     </article>)}</div>:<div className="team-empty"><Users size={30}/><b>{query?'No teams match your search':'No linked clubs yet'}</b><p>{query?'Try another club name or clear your search.':'This competition is listed, but no verified club records are currently linked to it.'}</p></div>}
     <div className="league-rights-note"><ShieldCheck size={16}/><span>Club listings are informational and do not indicate live broadcast availability.</span></div>
