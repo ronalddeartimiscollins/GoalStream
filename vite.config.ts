@@ -21,7 +21,12 @@ export default defineConfig({
           { src: '/goalstream.svg', sizes: 'any', type: 'image/svg+xml', purpose: 'any maskable' }
         ]
       },
-      workbox: { navigateFallback: '/index.html' }
+      workbox: {
+        navigateFallback: '/index.html',
+        // HLS.js is loaded only after an approved broadcast is selected.
+        // Do not download its large lazy chunk during PWA installation/startup.
+        globIgnores: ['**/VideoPlayer-*.js']
+      }
     })
   ]
 })
