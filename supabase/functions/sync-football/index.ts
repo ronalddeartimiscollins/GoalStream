@@ -29,11 +29,25 @@ const regionFor = (country: string) => {
 };
 
 const statusFor = (short: string) => {
-  if (["1H", "2H", "HT", "ET", "BT", "P", "LIVE"].includes(short)) return "live";
+  // API-Football classifies INT (interrupted) as still in play; SUSP is suspended.
+  if (["1H", "2H", "HT", "ET", "BT", "P", "LIVE", "INT"].includes(short)) return "live";
   if (["FT", "AET", "PEN"].includes(short)) return "finished";
-  if (["PST", "SUSP", "INT"].includes(short)) return "postponed";
+  if (["PST", "SUSP"].includes(short)) return "postponed";
   if (["CANC", "ABD", "AWD", "WO"].includes(short)) return "cancelled";
   return "scheduled";
+};
+
+const yangonDate = (date: Date) => {
+  const parts = new Intl.DateTimeFormat("en-GB", {
+    timeZone: "Asia/Yangon", year: "numeric", month: "2-digit", day: "2-digit",
+  }).formatToParts(date);
+  const part = (type: string) => parts.find((item) => item.type === type)?.value ?? "";
+  return `${part("year")}-${part("month")}-${part("day")}`;
+};
+
+const shiftIsoDate = (value: string, days: number) => {
+  const [year, month, day] = value.split("-").map(Number);
+  return new Date(Date.UTC(year, month - 1, day + days)).toISOString().slice(0, 10);
 };
 
 Deno.serve(async (req: Request) => {
@@ -288,7 +302,14 @@ Deno.serve(async (req: Request) => {
 
   let endpoint: string;
   if (mode === "live") {
-    endpoint = "https://v3.football.api-sports.io/fixtures?live=all&timezone=Asia%2FYangon";
+    // The live=all feed drops a fixture as soon as it finishes. If we only
+    // upsert that feed, old rows remain marked live forever. Reconcile a
+    // rolling Myanmar-time window with one provider request so live, finished,
+    // yesterday's results and tomorrow's fixtures all receive current status.
+    const today = yangonDate(new Date());
+    const from = shiftIsoDate(today, -1);
+    const to = shiftIsoDate(today, 1);
+    endpoint = `https://v3.football.api-sports.io/fixtures?from=${from}&to=${to}&timezone=Asia%2FYangon`;
   } else if (mode === "date") {
     if (!body.date || !/^\d{4}-\d{2}-\d{2}$/.test(body.date)) return json({ error: "Provide a date in YYYY-MM-DD format." }, 400);
     endpoint = `https://v3.football.api-sports.io/fixtures?date=${body.date}&timezone=Asia%2FYangon`;
