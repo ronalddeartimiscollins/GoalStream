@@ -68,7 +68,7 @@ function toCompetition(row: CompetitionRow): DirectoryCompetition {
     : kind === 'continental' ? 'Continental' : (CONTINENT_COUNTRIES[country] ?? 'Europe')
   return {
     id: row.id, name: row.name, country, region, tier: row.tier || (kind === 'continental' ? 'Continental' : 'League'),
-    flag: row.flag || COUNTRY_FLAGS[country] || '🌍', kind, dataStatus: row.data_status || 'seed',
+    flag: row.flag || COUNTRY_FLAGS[country] || '🌍', kind, dataStatus: 'seed',
     directoryStatus: row.data_status,
     ...(row.logo_url ? { logoUrl: row.logo_url } : {})
   }
