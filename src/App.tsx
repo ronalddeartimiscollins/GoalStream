@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useState, type CSSProperties } from 'react'
 import { Activity, ArrowDownRight, ArrowLeft, ArrowRight, Bell, CalendarDays, Check, ChevronRight, Clock3, Flame, Globe2, Heart, Home, Menu, Newspaper, Search, Settings, Shield, Star, Trophy, UserRound, X } from 'lucide-react'
 import { competitions, demoMatches, news, type Match } from './data'
 
@@ -8,7 +8,7 @@ const tabs: { name: Tab; icon: typeof Home }[] = [
 ]
 
 function Crest({ code, color='#263244', size='md' }: { code:string; color?:string; size?:'sm'|'md'|'lg' }) {
-  return <div className={`crest crest-${size}`} style={{'--crest':color} as React.CSSProperties}>{code.slice(0,3)}</div>
+  return <div className={`crest crest-${size}`} style={{'--crest':color} as CSSProperties}>{code.slice(0,3)}</div>
 }
 function MatchCard({ match, onClick, favorite }: { match:Match; onClick:()=>void; favorite:boolean }) {
   return <button className="match-card" onClick={onClick}>
