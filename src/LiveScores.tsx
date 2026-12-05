@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { RefreshCw, CalendarDays, Activity, ChevronDown, Clock3 } from 'lucide-react'
+import { RefreshCw, CalendarDays, Activity, ChevronDown, Clock3, ArrowLeft } from 'lucide-react'
 import { supabase } from './supabase'
 
 type MatchRow = {
@@ -149,7 +149,7 @@ export function LiveScores({ compact = false, selectedMatchId = null, onMatchSel
   const selectedHasScore = !!selectedMatch && selectedMatch.home_score !== null && selectedMatch.away_score !== null
 
   if (selectedMatchId) return <section className="live-scores match-detail-page">
-    <button type="button" className="match-detail-back" onClick={onBack}><ChevronDown size={15}/> Back to matches</button>
+    <button type="button" className="match-detail-back" onClick={onBack}><ArrowLeft size={15}/> Back to matches</button>
     {loading ? <div className="live-scores-empty"><Activity size={22}/><b>Loading match details…</b></div>
       : !selectedMatch ? <div className="live-scores-empty"><b>Match not found</b><p>This match may no longer be in the current fixture list.</p><button type="button" onClick={onBack}>Back to matches</button></div>
       : <>
