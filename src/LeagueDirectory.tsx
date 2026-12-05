@@ -19,7 +19,7 @@ export function LeagueDirectory(){
  <div className="league-summary"><Globe2 size={18}/><div><b>{total} competitions in the starter directory</b><span>Free local catalogue — no paid data service required.</span></div></div>
  <label className="league-search"><Search size={17}/><input value={query} onChange={e=>setQuery(e.target.value)} placeholder="Search leagues or countries..." aria-label="Search leagues or countries"/></label>
  <div className="filter-row league-filters">{regions.map(r=><button key={r} className={region===r?'selected':''} onClick={()=>setRegion(r)}>{r}</button>)}</div>
- <div className="league-results-heading"><b>{filtered.length} results</b><span>Myanmar clubs excluded</span></div>
+ <div className="league-results-heading"><b>{filtered.length} results</b><span>Global competitions, including Myanmar leagues</span></div>
  {filtered.length?<div className="league-grid">{filtered.map(l=><button className="league-card league-card-button" key={l.id} onClick={()=>setSelected(l)}><span className="league-flag">{l.flag}</span><div className="league-card-copy"><b>{l.name}</b><span>{l.country}</span></div><small>{l.tier}</small><ChevronRight className="league-card-arrow" size={15}/></button>)}</div>:<div className="empty-state"><strong>No competitions found</strong><p>Try another league, country or region.</p></div>}
  <div className="league-rights-note"><ShieldCheck size={16}/><span>Directory listings are for discovery. Live video appears only when GoalStream has approved Myanmar broadcast rights.</span></div>
  </section>
