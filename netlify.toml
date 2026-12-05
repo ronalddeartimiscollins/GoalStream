@@ -1,0 +1,23 @@
+[build]
+  command = "npm run build"
+  publish = "dist"
+
+[functions]
+  directory = "netlify/functions"
+
+[[redirects]]
+  from = "/sb"
+  to = "/.netlify/functions/supabase-proxy"
+  status = 200
+  force = true
+
+[[redirects]]
+  from = "/sb/*"
+  to = "/.netlify/functions/supabase-proxy/:splat"
+  status = 200
+  force = true
+
+[[redirects]]
+  from = "/*"
+  to = "/index.html"
+  status = 200
