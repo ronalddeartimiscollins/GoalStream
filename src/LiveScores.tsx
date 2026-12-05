@@ -83,8 +83,7 @@ export function LiveScores({ compact = false, selectedMatchId = null, onMatchSel
       .then(({ data, error }) => {
         if (controller.signal.aborted || activeEventLoad.current !== controller) return
         setEvents(error ? [] : (data ?? []) as MatchEventRow[])
-      })
-      .catch(() => {
+      }, () => {
         if (!controller.signal.aborted && activeEventLoad.current === controller) setEvents([])
       })
     return () => {
