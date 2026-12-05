@@ -122,6 +122,15 @@ Deno.serve(async (req: Request) => {
     const normalName = (value: string) => normalise(value)
       .replace(/^(fc|cf|afc|sc|ac|as|us|club) /, "")
       .replace(/ (fc|cf|afc|sc|ac)$/, "");
+    const seededCompetitionByProviderId: Record<string, string> = {
+      "39":"comp-001","40":"comp-002","140":"comp-003","141":"comp-004","135":"comp-005","136":"comp-006",
+      "78":"comp-007","79":"comp-008","61":"comp-009","62":"comp-010","88":"comp-011","94":"comp-012",
+      "144":"comp-013","179":"comp-014","203":"comp-015","235":"comp-016","218":"comp-017","207":"comp-018",
+      "98":"comp-019","292":"comp-020","169":"comp-021","188":"comp-025","262":"comp-026","253":"comp-027",
+      "255":"comp-028","71":"comp-030","72":"comp-031","128":"comp-032","239":"comp-033","265":"comp-034",
+      "281":"comp-035","288":"comp-036","233":"comp-037","200":"comp-038","202":"comp-039","186":"comp-040",
+      "2":"comp-043","3":"comp-044","848":"comp-045","12":"comp-047","16":"comp-048","13":"comp-049","11":"comp-050",
+    };
     const regionFromCountry = (country: string, code: string | null) => {
       const iso = String(code ?? "").split("-")[0].toUpperCase();
       const groups: Record<string, string[]> = {
@@ -186,7 +195,9 @@ Deno.serve(async (req: Request) => {
           const code = typeof entry?.country?.code === "string" ? entry.country.code : null;
           const providerId = String(league.id);
           const key = normalName(String(league.name)) + "|" + normalise(country);
-          let existing = byProviderId.get(providerId);
+          const seededId = seededCompetitionByProviderId[providerId];
+          let existing = seededId ? competitions.find((row: any) => row.id === seededId) : byProviderId.get(providerId);
+          if (!existing || usedExisting.has(existing.id)) existing = byProviderId.get(providerId);
           if (!existing || usedExisting.has(existing.id)) {
             existing = (byNameCountry.get(key) ?? []).find((row: any) => !usedExisting.has(row.id));
           }
