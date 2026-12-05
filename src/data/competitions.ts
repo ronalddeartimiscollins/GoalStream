@@ -14,7 +14,7 @@ export type Competition = {
 }
 
 // Free, local starter catalogue. Expand with verified competition metadata.
-// Myanmar domestic clubs/competitions are intentionally not included.
+// Myanmar competitions are included using the 2026-27 season club lists.
 export const competitions: Competition[] = [
   {
     "id": "comp-001",
@@ -524,6 +524,26 @@ export const competitions: Competition[] = [
     "tier": "Continental",
     "flag": "🌊",
     "kind": "continental",
+    "dataStatus": "seed"
+  }
+  ,{
+    "id": "comp-052",
+    "name": "Myanmar National League",
+    "country": "Myanmar",
+    "region": "Asia",
+    "tier": "Top division",
+    "flag": "🇲🇲",
+    "kind": "domestic",
+    "dataStatus": "seed"
+  },
+  {
+    "id": "comp-053",
+    "name": "Myanmar M League II",
+    "country": "Myanmar",
+    "region": "Asia",
+    "tier": "Second division",
+    "flag": "🇲🇲",
+    "kind": "domestic",
     "dataStatus": "seed"
   }
 ]
