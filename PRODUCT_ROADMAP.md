@@ -71,7 +71,7 @@ For each feature, record reproducible defects, severity, root cause, proposed fi
 These are source-level observations from the current feature branch, not claims that a live production defect has been reproduced.
 
 1. **Watch / streaming:** the Worker currently returns an empty stream schedule and a 404 playback response. The UI and HLS player are present, but an authorised broadcast backend and rights-review workflow are still required.
-2. **News:** the browser calls ESPN's public soccer news endpoint directly. Resilience to provider outages, schema changes, and cross-origin/network restrictions should be verified.
+2. **News:** the browser calls ESPN's public soccer news endpoint directly. The first hardening change now validates the response shape and accepts only HTTPS story/image URLs; runtime provider availability, schema compatibility, and cross-origin/network behavior still need verification.
 3. **Admin CRUD:** `writeAdminData` upserts three tables and then deletes removed records in separate requests. This is not an atomic transaction; partial completion and destructive-diff behavior need review before relying on it.
 4. **Premium:** the dashboard uses a trusted Edge Function, but the current code/report indicates no payment provider is connected. Paid access must never be granted based only on a client action.
 5. **Football data:** the app has a database-backed Live Scores path and an optional football API adapter. Verify the full ingestion-to-display path, freshness, and empty/error behavior.
@@ -87,3 +87,16 @@ These are source-level observations from the current feature branch, not claims 
 - Automated mobile layout smoke checks passed for seven viewports: 320x740, 360x800, 375x812, 390x844, 430x932, 768x1024, and 844x390.
 - The user manually opened the Render test site on a phone and reported that everything looked good.
 - This is not yet full feature, payment, stream, security, or production verification.
+
+
+## Work log
+
+### 2026-12-05 — Initial source audit and first fix
+
+- Created the isolated working branch `feat/product-feature-audit` from `fix/mobile-responsive`.
+- Added this roadmap as the project-wide priority tracker.
+- Reviewed the Home/navigation, Live Scores/Match Centre, Watch/HLS, News, Account, Admin, Premium, football data, sync Edge Function, and Worker source paths.
+- Updated `src/News.tsx` to validate the ESPN response shape, discard malformed articles, allow only HTTPS story/image URLs, and safely format invalid publication dates.
+- Updated `.github/workflows/ci.yml` so pushes to `feat/**` branches run the TypeScript and production build checks.
+- GitHub Actions build verification is running for commit `74045433ff119d7ad6be5ac8e5be6535ce8597b2`; do not mark the fix verified until the run completes successfully.
+- Remaining high-priority findings: unfinished Match Centre data panels; Watch backend intentionally has no authorised streams; Admin CRUD is multi-request and not atomic; Premium checkout provider is not connected; migration/RLS reconciliation remains outstanding.
