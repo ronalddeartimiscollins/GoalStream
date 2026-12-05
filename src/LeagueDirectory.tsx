@@ -86,7 +86,7 @@ async function fetchAllCompetitions(): Promise<DirectoryCompetition[]> {
   for (let from = 0; ; from += 1000) {
     const { data, error } = await supabase.from('competitions')
       .select('id,name,country,region,tier,flag,kind,logo_url')
-      .eq('is_active', true).order('name').range(from, from + 999)
+      .eq('is_active', true).order('name').order('id').range(from, from + 999)
     if (error) throw error
     const batch = (data ?? []) as CompetitionRow[]
     rows.push(...batch)
@@ -154,7 +154,7 @@ function TeamDirectory({competition,onBack}:{competition:DirectoryCompetition;on
         const {data,error}=await supabase.from('teams')
           .select('id,name,country,competition_ids,crest_url')
           .eq('is_active',true).contains('competition_ids',[competition.id])
-          .order('name').range(from,from+999)
+          .order('name').order('id').range(from,from+999)
         if(error)throw error
         const batch=(data??[]) as TeamRow[]
         rows.push(...batch)
