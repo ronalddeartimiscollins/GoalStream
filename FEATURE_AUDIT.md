@@ -143,3 +143,5 @@ The mobile layout has already passed the seven-viewport smoke workflow, and the 
 - Latest feature-branch Deno Edge Function check passed: run #23.
 - Latest mobile viewport workflow passed: run #8. This exercises the existing Render test URL and is layout smoke coverage, not a complete functional/backend test.
 - No production database rows, grants, policies, migrations, cron jobs, Edge Functions, Cloudflare resources, or DNS were changed.
+
+- **Admin catalogue pagination fix (feature branch):** the live database contains 1,201 teams, while the previous Admin Dashboard query relied on PostgREST's default result cap and could silently return only the first 1,000. Updated loadAdminData() to read competitions, teams, and matches in stable 1,000-row pages. This is a read-path-only application change; it does not modify database rows. CI run #90 is required before marking this fix verified.
