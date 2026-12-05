@@ -30,9 +30,10 @@ export function AccountPanel() {
       setAuthReady(true)
     })
     const { data: listener } = supabase.auth.onAuthStateChange((_event, nextSession) => {
+      // Token refreshes happen when a browser tab becomes active again.
+      // Keep the already-verified role for the same signed-in user; the
+      // role lookup effect below runs when the user ID actually changes.
       setSession(nextSession)
-      setRole(null)
-      setRoleReady(!nextSession)
       setError('')
     })
     return () => {
