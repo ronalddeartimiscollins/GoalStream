@@ -1,0 +1,85 @@
+# GoalStream Product & Engineering Roadmap
+
+Updated: 2026-12-05
+Repository: `ronalddeartimiscollins/GoalStream`
+Working branch: `feat/product-feature-audit`
+Base: `fix/mobile-responsive`
+
+## Priority and release guardrails
+
+This is the active, high-priority GoalStream roadmap. Work proceeds in the test/feature branch only.
+
+- Do not merge pull requests or deploy to Cloudflare production without separate explicit approval.
+- Do not change production Supabase data, production Worker settings, or DNS.
+- Do not introduce paid services, plans, domains, or provider commitments without separate explicit approval.
+- Never fabricate fixtures, scores, broadcast availability, payment status, or rights approvals.
+- Keep broadcasts fail-closed: only rights-approved events may be listed and played.
+- Keep private provider keys and Supabase service-role keys out of browser bundles and Git.
+
+## Phase 1 — Feature-by-feature product audit (active)
+
+Inspect each feature end-to-end: UI, state, data source, API/backend, authorization, loading/empty/error states, mobile behavior, and automated test coverage.
+
+- [ ] Home and primary navigation
+- [ ] Live Scores and match list
+- [ ] Match details: events, lineups, stats, head-to-head, predictions
+- [ ] Watch and HLS Video Player
+- [ ] Schedule and date filtering
+- [ ] Football News
+- [ ] Profile, authentication, and session handling
+- [ ] Admin Dashboard: competitions, teams, matches, sync tools
+- [ ] Premium Dashboard: plans, roles, payments, revenue
+- [ ] League directory, search, and region filters
+
+For each feature, record reproducible defects, severity, root cause, proposed fix, and verification evidence before marking it complete.
+
+## Phase 2 — Feature fixes and product improvements
+
+- [ ] Fix confirmed broken actions and state transitions.
+- [ ] Standardize loading, empty, retry, and error states.
+- [ ] Verify live score and fixture data freshness, time zones, and provider quota handling.
+- [ ] Verify match-detail panels use real data and clearly label unavailable data.
+- [ ] Implement a trusted, rights-reviewed broadcast publishing and playback backend before enabling live video.
+- [ ] Make news loading resilient to provider failures and response changes.
+- [ ] Verify authentication, role checks, account status, and sign-out behavior.
+- [ ] Make Admin CRUD safe against partial writes and accidental deletion; prefer transactional server-side operations.
+- [ ] Complete payment-provider integration and server-verified webhook reconciliation before activating paid subscriptions.
+- [ ] Improve accessibility, touch targets, and responsive behavior without regressing the passed mobile layouts.
+
+## Phase 3 — Database, security, and operations
+
+- [ ] Recover and reconcile the eight existing Supabase baseline migrations missing from the repository.
+- [ ] Reconcile Supabase RLS advisor findings, including admin-policy performance and overlapping permissive policies.
+- [ ] Verify grants and policies for user roles, admin data, premium plans, payments, and API usage tables.
+- [ ] Review Edge Function authentication, authorization, cron-secret handling, input validation, and rate limits.
+- [ ] Add audit logging for sensitive admin and entitlement changes.
+- [ ] Add safe backup/restore and migration validation procedures.
+- [ ] Keep Preview/test data isolated from production data.
+
+## Phase 4 — Quality gates and release readiness
+
+- [ ] Add unit/integration tests for core data logic and admin authorization.
+- [ ] Add end-to-end tests for login, match browsing, admin CRUD, premium entitlements, and fail-closed playback.
+- [ ] Verify desktop, tablet, and phone viewports, including the seven viewport sizes already covered by mobile smoke QA.
+- [ ] Test on real iOS and Android devices where available.
+- [ ] Check performance, accessibility, browser console errors, and network failures.
+- [ ] Produce a final release checklist and rollback plan.
+- [ ] Request explicit approval before any production deployment or PR merge.
+
+## Initial audit observations (not yet resolved)
+
+These are source-level observations from the current feature branch, not claims that a live production defect has been reproduced.
+
+1. **Watch / streaming:** the Worker currently returns an empty stream schedule and a 404 playback response. The UI and HLS player are present, but an authorised broadcast backend and rights-review workflow are still required.
+2. **News:** the browser calls ESPN's public soccer news endpoint directly. Resilience to provider outages, schema changes, and cross-origin/network restrictions should be verified.
+3. **Admin CRUD:** `writeAdminData` upserts three tables and then deletes removed records in separate requests. This is not an atomic transaction; partial completion and destructive-diff behavior need review before relying on it.
+4. **Premium:** the dashboard uses a trusted Edge Function, but the current code/report indicates no payment provider is connected. Paid access must never be granted based only on a client action.
+5. **Football data:** the app has a database-backed Live Scores path and an optional football API adapter. Verify the full ingestion-to-display path, freshness, and empty/error behavior.
+6. **Database migrations:** the existing audit report records eight live Supabase schema migrations not yet represented in the repository. Recover their exact definitions and ordering; do not recreate them from guesses.
+7. **RLS:** the existing audit records policy performance and overlap warnings that require a fresh, evidence-based review.
+
+## Current verification baseline
+
+- Automated mobile layout smoke checks passed for seven viewports: 320x740, 360x800, 375x812, 390x844, 430x932, 768x1024, and 844x390.
+- The user manually opened the Render test site on a phone and reported that everything looked good.
+- This is not yet full feature, payment, stream, security, or production verification.
