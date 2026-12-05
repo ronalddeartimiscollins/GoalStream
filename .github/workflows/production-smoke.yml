@@ -1,0 +1,25 @@
+name: GoalStream Production Smoke Test
+
+on:
+  push:
+    branches:
+      - docs/production-release-sync-status
+  workflow_dispatch:
+
+jobs:
+  production-smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install Playwright
+        run: |
+          npm install --no-save --no-package-lock --ignore-scripts playwright
+          npx playwright install --with-deps chromium
+      - name: Smoke test the live production site (read-only)
+        run: node scripts/production-smoke.mjs
