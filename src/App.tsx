@@ -37,7 +37,7 @@ export default function App() {
     {notice && <div className="notice-banner"><span>GoalStream is preparing its first authorised live broadcasts.</span><button onClick={() => setNotice(false)}><X size={15}/></button></div>}
     <main className="main-content">
       {selected ? <section className="detail-view">
-        <button className="back-link" onClick={() => setSelected(null)}>← Back to Watch</button>
+        <button className="back-link" onClick={() => setSelected(null)}>← Back to Matches</button>
         <div className="detail-hero"><span className="eyebrow">GOALSTREAM BROADCAST</span><h1 className="stream-event-title">{selected.title}</h1><p>{selected.competition} · {selected.startsAt}</p><span className="detail-status">{selected.status === 'live' ? 'LIVE BROADCAST' : 'UPCOMING BROADCAST'}</span></div>
         <VideoPlayer eventId={selected.id}/>
         <p className="rights-note"><ShieldCheck size={15}/> Only streams authorised for GoalStream will be made available here.</p>
@@ -45,7 +45,7 @@ export default function App() {
         {tab === 'Home' && <>
           <section className="welcome-row"><div><span className="eyebrow">FOOTBALL FROM AROUND THE WORLD</span><h1>Football is<br/><em>better live.</em></h1><p>Watch authorised football broadcasts for free.</p></div><div className="hero-ball">⚽</div></section>
           <section className="live-strip"><div className="live-strip-icon"><CirclePlay size={18}/></div><div><b>Free football streaming</b><span>Leagues worldwide. Authorised live broadcasts, as rights become available.</span></div><button onClick={() => go('Matches')}>Explore <ChevronRight size={15}/></button></section>
-          <section className="section-block"><div className="section-heading"><div><span className="eyebrow">WATCH THE GAME</span><h2>Live & upcoming</h2></div><button className="text-link" onClick={() => go('Watch')}>View all <ChevronRight size={15}/></button></div><BroadcastList events={events.slice(0,3)} error={scheduleError} onSelect={setSelected}/></section>
+          <section className="section-block"><div className="section-heading"><div><span className="eyebrow">WATCH THE GAME</span><h2>Live & upcoming</h2></div><button className="text-link" onClick={() => go('Matches')}>View all <ChevronRight size={15}/></button></div><BroadcastList events={events.slice(0,3)} error={scheduleError} onSelect={setSelected}/></section>
           <section className="rights-card"><ShieldCheck size={20}/><div><b>Official streams only</b><p>GoalStream will only show matches covered by a valid broadcast or digital distribution agreement.</p></div></section>
           <NewsSection/>
         </>}
