@@ -5,10 +5,10 @@ import type { FootballTeam } from './footballData'
 import { supabase } from './supabase'
 import type { FootballRegion, Competition } from './data/competitions'
 
-type DirectoryCompetition = Competition & { logoUrl?: string; directoryStatus?: string | null }
+type DirectoryCompetition = Competition & { logoUrl?: string; directoryStatus?: string | null; apiFootballId?: number | null }
 type CompetitionRow = {
   id: string; name: string; country: string | null; region: string | null
-  tier: string | null; flag: string | null; kind: string | null; logo_url: string | null; data_status?: string | null
+  tier: string | null; flag: string | null; kind: string | null; logo_url: string | null; data_status?: string | null; api_football_id?: number | null
 }
 type TeamRow = {
   id: string; name: string; country: string | null; competition_ids: string[] | null; crest_url: string | null
@@ -23,7 +23,13 @@ const LEAGUE_LOGO_IDS: Record<string, number> = {
  'comp-035':281,'comp-036':288,'comp-037':233,'comp-038':200,'comp-039':202,'comp-040':186,
  'comp-043':2,'comp-044':3,'comp-045':848,'comp-047':12,'comp-048':16,'comp-049':13,'comp-050':11
 }
-const TEAM_COMPETITION_ALIASES: Record<string,string[]> = Object.fromEntries(Object.entries(LEAGUE_LOGO_IDS).map(([id,providerId])=>[id,['api-football-league-'+providerId]]))
+const TEAM_COMPETITION_ALIASES: Record<string,string[]> = {
+  ...Object.fromEntries(Object.entries(LEAGUE_LOGO_IDS).map(([id,providerId])=>[id,['api-football-league-'+providerId]])),
+  // These seeded Asian leagues were not included in the original logo map.
+  'comp-022':['api-football-league-307'],
+  'comp-023':['api-football-league-305'],
+  'comp-024':['api-football-league-301'],
+}
 const COUNTRY_FLAGS: Record<string,string> = {
   England:'🏴',Scotland:'🏴',Wales:'🏴',Spain:'🇪🇸',Italy:'🇮🇹',Germany:'🇩🇪',France:'🇫🇷',
   Netherlands:'🇳🇱',Portugal:'🇵🇹',Belgium:'🇧🇪',Türkiye:'🇹🇷',Turkey:'🇹🇷',Russia:'🇷🇺',
@@ -63,12 +69,19 @@ function toCompetition(row: CompetitionRow): DirectoryCompetition {
   const country = row.country || 'International'
   const kind = normalizeKind(row.kind)
   const storedRegion = row.region as FootballRegion | null
-  const region = storedRegion && REGIONS.includes(storedRegion)
-    ? (storedRegion === 'Continental' && kind === 'domestic' ? (CONTINENT_COUNTRIES[country] ?? 'Europe') : storedRegion)
-    : kind === 'continental' ? 'Continental' : (CONTINENT_COUNTRIES[country] ?? 'Europe')
+  const normalizedCountry = country.toLocaleLowerCase().replace(/[-_]+/g,' ').replace(/\s+/g,' ').trim()
+  const countryRegion = Object.entries(CONTINENT_COUNTRIES).find(([name]) =>
+    name.toLocaleLowerCase().replace(/[-_]+/g,' ').replace(/\s+/g,' ').trim() === normalizedCountry
+  )?.[1]
+  // Country geography wins over stale imported region values (e.g. Australia was
+  // incorrectly tagged Asia by the older live-fixture sync path).
+  const region = kind === 'continental' ? 'Continental'
+    : countryRegion ?? (storedRegion && storedRegion !== 'Continental' && REGIONS.includes(storedRegion)
+      ? storedRegion : 'Europe')
   return {
     id: row.id, name: row.name, country, region, tier: row.tier || (kind === 'continental' ? 'Continental' : 'League'),
     flag: row.flag || COUNTRY_FLAGS[country] || '🌍', kind, dataStatus: 'seed',
+    apiFootballId: row.api_football_id ?? null,
     directoryStatus: row.data_status,
     ...(row.logo_url ? { logoUrl: row.logo_url } : {})
   }
@@ -87,7 +100,7 @@ async function fetchAllCompetitions(): Promise<DirectoryCompetition[]> {
   const rows: CompetitionRow[] = []
   for (let from = 0; ; from += 1000) {
     const { data, error } = await supabase.from('competitions')
-      .select('id,name,country,region,tier,flag,kind,logo_url,data_status')
+      .select('id,name,country,region,tier,flag,kind,logo_url,data_status,api_football_id')
       .eq('is_active', true).order('name').order('id').range(from, from + 999)
     if (error) throw error
     const batch = (data ?? []) as CompetitionRow[]
@@ -113,6 +126,9 @@ export function LeagueDirectory() {
   const [allCompetitions,setAllCompetitions]=useState<DirectoryCompetition[]>(()=>listCompetitions({region:'All'}) as DirectoryCompetition[])
   const [loading,setLoading]=useState(true)
   const [loadError,setLoadError]=useState('')
+  const [regionTeams,setRegionTeams]=useState<FootballTeam[]>([])
+  const [regionTeamsLoading,setRegionTeamsLoading]=useState(false)
+  const [regionTeamsError,setRegionTeamsError]=useState('')
   useEffect(()=>{
     let cancelled=false
     void fetchAllCompetitions().then(items=>{
@@ -123,6 +139,56 @@ export function LeagueDirectory() {
     }).finally(()=>{if(!cancelled)setLoading(false)})
     return ()=>{cancelled=true}
   },[])
+  useEffect(()=>{
+    let cancelled=false
+    if(region==='All'){
+      setRegionTeams([])
+      setRegionTeamsLoading(false)
+      setRegionTeamsError('')
+      return
+    }
+    const competitionIds=allCompetitions.filter(item=>item.region===region).flatMap(item=>[
+      item.id,
+      ...(TEAM_COMPETITION_ALIASES[item.id]??[]),
+      ...(item.apiFootballId?['api-football-league-'+item.apiFootballId]:[])
+    ])
+    const localTeams=listTeams().filter(team=>team.competitionIds.some(id=>competitionIds.includes(id)))
+    setRegionTeamsLoading(true)
+    setRegionTeamsError('')
+    async function loadRegionTeams(){
+      if(!supabase || !competitionIds.length){
+        if(!cancelled)setRegionTeams(localTeams)
+        return
+      }
+      const rows:TeamRow[]=[]
+      for(let from=0;;from+=1000){
+        const {data,error}=await supabase.from('teams')
+          .select('id,name,country,competition_ids,crest_url')
+          .eq('is_active',true).overlaps('competition_ids',competitionIds)
+          .order('name').order('id').range(from,from+999)
+        if(error)throw error
+        const batch=(data??[]) as TeamRow[]
+        rows.push(...batch)
+        if(batch.length<1000)break
+      }
+      if(cancelled)return
+      const merged=new Map<string,FootballTeam>()
+      localTeams.forEach(team=>merged.set(team.id,team))
+      rows.forEach(row=>merged.set(row.id,{
+        id:row.id,name:row.name,country:row.country??'',
+        competitionIds:row.competition_ids??[],...(row.crest_url?{crestUrl:row.crest_url}:{})
+      }))
+      setRegionTeams([...merged.values()].sort((a,b)=>a.name.localeCompare(b.name)))
+    }
+    void loadRegionTeams().catch(error=>{
+      console.error('Regional clubs could not be loaded:',error)
+      if(!cancelled){
+        setRegionTeams(localTeams)
+        setRegionTeamsError('Some regional clubs could not be loaded. Showing locally available clubs.')
+      }
+    }).finally(()=>{if(!cancelled)setRegionTeamsLoading(false)})
+    return ()=>{cancelled=true}
+  },[region,allCompetitions])
   const filtered=useMemo(()=>{
     const term=query.trim().toLocaleLowerCase()
     return allCompetitions.filter(item=>(region==='All'||item.region===region) &&
@@ -144,6 +210,15 @@ export function LeagueDirectory() {
         <small>{item.tier}</small><ChevronRight className="league-card-arrow" size={15}/>
       </button>
     })}</div>:<div className="empty-state"><strong>{loading?'Loading competitions…':'No competitions found'}</strong><p>Try another league, country or region.</p></div>}
+    {region!=='All'&&<section className="regional-team-section">
+      <div className="league-results-heading"><b>{regionTeams.length.toLocaleString()} teams in {region}</b><span>Clubs across all listed {region} leagues</span></div>
+      {regionTeamsError&&<div className="league-load-note" role="status">{regionTeamsError}</div>}
+      {regionTeamsLoading?<div className="team-empty"><Users size={26}/><b>Loading {region} teams…</b></div>
+        :regionTeams.length?<div className="team-grid">{regionTeams.filter(team=>[team.name,team.country].some(value=>value.toLocaleLowerCase().includes(query.trim().toLocaleLowerCase()))).map(team=><article className="team-card" key={team.id}>
+          <div className="team-crest">{team.crestUrl&&<img src={team.crestUrl} alt="" loading="lazy" onError={event=>{event.currentTarget.style.display='none';const fallback=event.currentTarget.nextElementSibling as HTMLElement|null;if(fallback)fallback.style.display='grid'}}/>}<span style={{display:team.crestUrl?'none':'grid'}} aria-hidden="true">{team.name.slice(0,2).toUpperCase()}</span></div>
+          <div><b>{team.name}</b><span>{team.country||region}</span></div>
+        </article>)}</div>:<div className="team-empty"><Users size={26}/><b>No regional clubs available yet</b><p>Try another region or check back after the next verified club import.</p></div>}
+    </section>}
     <div className="league-rights-note"><ShieldCheck size={16}/><span>League and club listings are for discovery only. A listing does not imply live broadcast rights.</span></div>
   </section>
 }
@@ -161,7 +236,7 @@ function TeamDirectory({competition,onBack}:{competition:DirectoryCompetition;on
       for(let from=0;;from+=1000){
         const {data,error}=await supabase.from('teams')
           .select('id,name,country,competition_ids,crest_url')
-          .eq('is_active',true).overlaps('competition_ids',[competition.id,...(TEAM_COMPETITION_ALIASES[competition.id]??[])])
+          .eq('is_active',true).overlaps('competition_ids',[competition.id,...(TEAM_COMPETITION_ALIASES[competition.id]??[]),...(competition.apiFootballId?['api-football-league-'+competition.apiFootballId]:[])])
           .order('name').order('id').range(from,from+999)
         if(error)throw error
         const batch=(data??[]) as TeamRow[]
