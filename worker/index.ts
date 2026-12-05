@@ -26,6 +26,12 @@ export default {
           cf: { cacheTtl: 0, cacheEverything: false }
         })
 
+        // WebSocket upgrades (Supabase Realtime) must pass through unchanged;
+        // a 101 response cannot be reconstructed with the standard Response constructor.
+        if (request.headers.get('Upgrade')?.toLowerCase() === 'websocket') {
+          return upstreamResponse
+        }
+
         // Keep all Supabase API responses private: auth sessions and user data
         // must never be stored in a shared edge cache.
         const headers = new Headers(upstreamResponse.headers)
