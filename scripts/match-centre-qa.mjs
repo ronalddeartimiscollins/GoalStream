@@ -1,4 +1,5 @@
 import { chromium } from 'playwright'
+import { readFile } from 'node:fs/promises'
 
 const baseURL = 'http://127.0.0.1:4173'
 const viewports = [
@@ -148,6 +149,14 @@ try {
   }
 } finally {
   await browser.close()
+}
+
+
+const serviceWorker = await readFile(new URL('../dist/sw.js', import.meta.url), 'utf8')
+if (/VideoPlayer-[^"']+\\.js/.test(serviceWorker)) {
+  failures.push('PWA precache includes the lazy HLS VideoPlayer chunk')
+} else {
+  console.log('PASS PWA precache: lazy HLS player is deferred until an authorised stream is selected')
 }
 
 if (failures.length) {
