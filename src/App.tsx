@@ -16,7 +16,7 @@ export default function App() {
   const [notice, setNotice] = useState(false)
   const [selectedMatchId, setSelectedMatchId] = useState<string | null>(null)
 
-  const go = (next: Tab) => { setTab(next) }
+  const go = (next: Tab) => { setSelectedMatchId(null); setTab(next) }
 
   return <div className="app-shell">
     <header className="topbar">
