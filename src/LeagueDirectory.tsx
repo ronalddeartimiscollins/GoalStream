@@ -136,7 +136,7 @@ function TeamDirectory({competition,onBack}:{competition:DirectoryCompetition;on
   useEffect(()=>{
     let cancelled=false
     async function loadTeams(){
-      if(!supabase){if(!cancelled){setAllTeams(listTeams({competitionId:competition.id));setLoading(false)}return}
+      if(!supabase){if(!cancelled){setAllTeams(listTeams({competitionId:competition.id}));setLoading(false)}return}
       const rows:TeamRow[]=[]
       for(let from=0;;from+=1000){
         const {data,error}=await supabase.from('teams')
