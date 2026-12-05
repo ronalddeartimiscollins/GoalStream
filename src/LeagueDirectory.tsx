@@ -1,21 +1,38 @@
 import { useMemo, useState } from 'react'
-import { Search, Globe2, ShieldCheck } from 'lucide-react'
-import { listCompetitionRegions, listCompetitions } from './footballData'
+import { ArrowLeft, Search, Globe2, ShieldCheck, Users, ChevronRight } from 'lucide-react'
+import { listCompetitionRegions, listCompetitions, listTeams } from './footballData'
 import type { FootballRegion } from './data/competitions'
+import type { Competition } from './data/competitions'
 
 export function LeagueDirectory(){
  const [query,setQuery]=useState('')
  const [region,setRegion]=useState<'All' | FootballRegion>('All')
+ const [selected,setSelected]=useState<Competition | null>(null)
  const regions=listCompetitionRegions()
  const filtered=useMemo(()=>listCompetitions({search:query,region}),[query,region])
  const total=listCompetitions().length
+ if(selected) return <TeamDirectory competition={selected} onBack={()=>setSelected(null)}/>
  return <section className="league-directory">
  <div className="page-title"><span className="eyebrow">THE WORLD GAME</span><h1>League directory</h1><p>Explore domestic leagues and continental competitions from around the world.</p></div>
  <div className="league-summary"><Globe2 size={18}/><div><b>{total} competitions in the starter directory</b><span>Free local catalogue — no paid data service required.</span></div></div>
  <label className="league-search"><Search size={17}/><input value={query} onChange={e=>setQuery(e.target.value)} placeholder="Search leagues or countries..." aria-label="Search leagues or countries"/></label>
  <div className="filter-row league-filters">{regions.map(r=><button key={r} className={region===r?'selected':''} onClick={()=>setRegion(r)}>{r}</button>)}</div>
  <div className="league-results-heading"><b>{filtered.length} results</b><span>Myanmar clubs excluded</span></div>
- {filtered.length?<div className="league-grid">{filtered.map(l=><article className="league-card" key={l.id}><span className="league-flag">{l.flag}</span><div className="league-card-copy"><b>{l.name}</b><span>{l.country}</span></div><small>{l.tier}</small></article>)}</div>:<div className="empty-state"><strong>No competitions found</strong><p>Try another league, country or region.</p></div>}
+ {filtered.length?<div className="league-grid">{filtered.map(l=><button className="league-card league-card-button" key={l.id} onClick={()=>setSelected(l)}><span className="league-flag">{l.flag}</span><div className="league-card-copy"><b>{l.name}</b><span>{l.country}</span></div><small>{l.tier}</small><ChevronRight className="league-card-arrow" size={15}/></button>)}</div>:<div className="empty-state"><strong>No competitions found</strong><p>Try another league, country or region.</p></div>}
  <div className="league-rights-note"><ShieldCheck size={16}/><span>Directory listings are for discovery. Live video appears only when GoalStream has approved Myanmar broadcast rights.</span></div>
+ </section>
+}
+
+function TeamDirectory({competition,onBack}:{competition:Competition;onBack:()=>void}) {
+ const [query,setQuery]=useState('')
+ const teams=useMemo(()=>listTeams({competitionId:competition.id,search:query}),[competition.id,query])
+ const allTeams=listTeams({competitionId:competition.id})
+ return <section className="team-directory">
+  <button className="back-link" onClick={onBack}><ArrowLeft size={15}/> Back to leagues</button>
+  <div className="page-title"><span className="eyebrow">{competition.country.toUpperCase()} · {competition.tier.toUpperCase()}</span><h1>{competition.name}</h1><p>Teams participating in this competition.</p></div>
+  <div className="league-summary"><Users size={18}/><div><b>{allTeams.length} teams in this directory</b><span>Verified club records only.</span></div></div>
+  <label className="league-search"><Search size={17}/><input value={query} onChange={e=>setQuery(e.target.value)} placeholder="Search teams..." aria-label="Search teams"/></label>
+  {teams.length ? <div className="team-grid">{teams.map(team=><article className="team-card" key={team.id}><div className="team-crest">{team.crestUrl?<img src={team.crestUrl} alt=""/>:team.name.slice(0,2).toUpperCase()}</div><div><b>{team.name}</b><span>{team.country}</span></div></article>)}</div> : <div className="team-empty"><Users size={30}/><b>{query?'No teams match your search':'Team directory is being prepared'}</b><p>{query?'Try another team name or clear your search.':'The competition is listed, but verified club records have not been connected yet. Team names and badges will appear here when reliable data is available.'}</p></div>}
+  <div className="league-rights-note"><ShieldCheck size={16}/><span>Team listings are informational. They do not indicate live broadcast rights.</span></div>
  </section>
 }
