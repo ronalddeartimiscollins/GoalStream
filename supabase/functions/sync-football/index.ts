@@ -153,10 +153,12 @@ Deno.serve(async (req: Request) => {
     };
 
     try {
-      let competitions = await readAll("competitions", "id,name,country,kind,api_football_id,logo_url,slug,data_status");
+      let competitions = await readAll("competitions", "id,name,country,kind,api_football_id,logo_url,slug,data_status,updated_at");
       catalogueCount = competitions.filter((row: any) => String(row.data_status ?? "").startsWith("api-football-directory:")).length;
       const readyMarker = competitions.find((row: any) => String(row.data_status ?? "").startsWith("api-football-directory:ready:"));
-      if (!readyMarker) {
+      const markerAgeMs = readyMarker?.updated_at ? Date.now() - new Date(readyMarker.updated_at).getTime() : Number.POSITIVE_INFINITY;
+      const refreshCatalogue = !readyMarker || !Number.isFinite(markerAgeMs) || markerAgeMs > 30 * 24 * 60 * 60 * 1000;
+      if (refreshCatalogue) {
         const catalogue = await requestProvider("https://v3.football.api-sports.io/leagues");
         if (!catalogue.ok) {
           const status = catalogue.limited ? 429 : 502;
@@ -190,7 +192,12 @@ Deno.serve(async (req: Request) => {
           const id = existing?.id ?? "api-football-league-" + providerId;
           usedExisting.add(id);
           const season = seasonFor(entry);
-          const kind = country !== "World" && country ? "domestic" : "continental";
+          const existingStatus = String(existing?.data_status ?? "");
+          const existingSeason = Number(existingStatus.match(/:(\\d{4})$/)?.[1] ?? 0);
+          const alreadySynced = season > 0 && existingSeason === season && existingStatus.includes(":complete:");
+          const noSeasonAlreadyHandled = season === 0 && existingStatus.endsWith(":complete:no-season");
+          const preservedStatus = alreadySynced || noSeasonAlreadyHandled ? existingStatus : "api-football-directory:pending:" + season;
+          const kind = country !== "World" && country ? "domestic" : /world cup|fifa/i.test(String(league.name)) ? "international" : "continental";
           const logo = league.logo || "https://media.api-sports.io/football/leagues/" + providerId + ".png";
           catalogueRows.push({
             id,
@@ -201,7 +208,7 @@ Deno.serve(async (req: Request) => {
             tier: String(league.type ?? "Competition"),
             flag: flagFromCode(code, country),
             kind,
-            data_status: "api-football-directory:pending:" + season,
+            data_status: preservedStatus,
             api_football_id: Number(league.id),
             logo_url: logo,
             is_active: true,
@@ -223,7 +230,7 @@ Deno.serve(async (req: Request) => {
           .eq("id", sentinel.id);
         if (markerError) return json({ error: "Catalogue was saved, but its completion marker could not be written.", details: markerError.message }, 500);
         catalogueImported = true;
-        competitions = await readAll("competitions", "id,name,country,kind,api_football_id,logo_url,slug,data_status");
+        competitions = await readAll("competitions", "id,name,country,kind,api_football_id,logo_url,slug,data_status,updated_at");
         catalogueCount = catalogueRows.length;
       }
 
