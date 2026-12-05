@@ -124,3 +124,12 @@ These are source-level observations from the current feature branch, not claims 
 - Recorded the remaining Match Centre placeholder panels and the missing tracked scheduler/test configuration in `FEATURE_AUDIT.md`.
 - GitHub Actions TypeScript and production build passed for the Live Scores reliability fix: run #58.
 - Upstream fixture ingestion cadence, API quota history, and actual Supabase scheduler configuration still require live Supabase inspection; no such production access or changes were made.
+
+
+### 2026-12-05 — Production sync diagnosis and scheduled reconciliation fix (feature branch only)
+
+- Read-only inspection of the connected GoalStream Supabase project confirmed the two-hour live-sync cron job is active and recent runs succeeded.
+- The database snapshot nevertheless showed 223 matches marked `live`, no `finished` or `scheduled` rows, and 91 matches with kickoff times more than three hours old. This strongly indicates the existing `live=all`-only ingestion leaves completed fixtures stale after they disappear from the live feed.
+- Confirmed API-Football's Fixtures endpoint supports `from`, `to`, and `timezone` filters. Updated the feature-branch `sync-football` scheduled mode to reconcile yesterday through tomorrow in `Asia/Yangon` using one API request per run, and corrected the provider's `INT` status mapping.
+- Added a dedicated Deno CI workflow for the Supabase Edge Function. The first CI attempt revealed that Deno 2 requires npm dependencies to be installed when the repository has a root `package.json`; the workflow now runs `deno install` before `deno check`. Verify the new Deno run before calling the Edge Function change type-checked.
+- No Edge Function deployment, cron modification, production data update, or Supabase migration was performed. The source fix remains in the open draft PR until reviewed and separately approved.
