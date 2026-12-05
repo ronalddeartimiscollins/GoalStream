@@ -206,3 +206,9 @@ These are source-level observations from the current feature branch, not claims 
 - Production Supabase remains unchanged. Read-only snapshot at 2026-12-05 15:55 UTC still showed 223 matches marked live, 123 of them with kickoff more than three hours old, zero finished/scheduled rows and zero fixtures in the next seven days. The new sync function is not deployed; current daily API usage is 17/25 and the existing two-hour cron remains unchanged.
 - The user_roles table exists in production with RLS enabled and one row, but its migration version is absent from remote migration history. Removed a personal email address from the untracked source migration; do not apply migrations until the full migration history is reconciled.
 - A Vercel check is rate-limited for 24 hours; Cloudflare Workers Builds and GitHub CI checks succeeded. Cloudflare is the configured production deploy target for this repository.
+
+### 2026-12-05 — Mobile startup payload improvement
+
+- Build output showed the lazy HLS VideoPlayer chunk (about 600 KB minified) was still included in the PWA service-worker precache, causing mobile installs/startup to download player code before any authorised stream was selected.
+- Added a Workbox glob exclusion for VideoPlayer chunks so the lazy player remains on-demand. Extended the Playwright workflow to fail if the generated service worker precaches the HLS player.
+- Verification: Playwright run #47539392955 passed the seven Match Centre viewport/click-through checks and the PWA precache assertion. Latest branch CI/E2E checks are being repeated after the migration-reference cleanup.
