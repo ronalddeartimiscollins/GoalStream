@@ -136,10 +136,10 @@ These four items are tracked as open release tasks. Do not mark an item complete
 
 | Task | Status | Completion checks |
 |---|---|---|
-| Automatic Live Sync | Not complete | A secure scheduled job syncs live scores and match status without an admin click; scheduling, retries, UTC/day limits and failure alerts are verified. |
-| Team Logos (221 currently missing) | In progress | Every active team with a verified provider/source mapping has a valid crest URL; broken and mismatched images are excluded. Recount the remaining unmapped teams after each batch. |
-| League Logos (63 currently missing) | Not complete | Every active competition has a verified logo URL or a documented fallback; no invented or mismatched badges. |
-| Match Events | In progress | Admin can sync events for one selected provider-linked match; goals, cards, substitutions and other supported events are stored idempotently and displayed in that match centre. |
+| Automatic Live Sync | In progress | Secure Supabase Cron/Vault invocation is active and the live sync endpoint has passed a test (25 fixtures processed); the recurring run history and failure monitoring still need verification. Current cadence: every 2 hours to reserve API budget for logo batches. |
+| Team Logos (220 currently missing) | In progress | 220 active teams currently lack crest URLs. A daily provider batch is scheduled, but the first test batch did not resolve the initial league-name matches; improve matching and verify each batch before completion. |
+| League Logos (49 currently missing) | In progress | 19 of 68 active competitions now have logo URLs based on existing verified provider IDs. The remaining 49 need verified provider mappings or a documented fallback. |
+| Match Events | In progress | The Edge Function successfully fetched and stored one event for a provider-linked match; the admin control and match-centre event display are committed to GitHub but await a successful production deployment. |
 
 ### Implementation safeguards
 
