@@ -25,3 +25,13 @@
 .video-overlay>p{max-width:370px;margin:0;color:#91a0ad;font-size:10px;line-height:1.6}
 .spin{animation:goalstream-spin 1.1s linear infinite}
 @keyframes goalstream-spin{to{transform:rotate(360deg)}}
+
+.broadcast-list{display:grid;gap:9px}
+.broadcast-event{display:flex;align-items:center;gap:12px;width:100%;padding:14px;background:#111925;border:1px solid #ffffff12;border-radius:12px;color:#eef2f6;text-align:left}
+.broadcast-event-copy{display:grid;gap:5px;flex:1;min-width:0}
+.broadcast-event-copy b{font-size:12px}
+.broadcast-event-copy small{font-size:10px;color:#8d9ba8}
+.broadcast-event>svg:last-child{color:#7e8c98}
+.broadcast-live,.broadcast-upcoming{font-size:8px;font-weight:700;letter-spacing:.8px;padding:5px 7px;border-radius:5px;white-space:nowrap}
+.broadcast-live{background:#ff705e20;color:#ff8b7c}
+.broadcast-upcoming{background:#c8f16918;color:#c8f169}
