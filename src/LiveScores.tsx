@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { RefreshCw, CalendarDays, Activity } from 'lucide-react'
+import { RefreshCw, CalendarDays, Activity, ChevronDown, Clock3 } from 'lucide-react'
 import { supabase } from './supabase'
 
 type MatchRow = {
@@ -17,16 +17,35 @@ type TeamRow = { id: string; name: string; crest_url: string | null; country: st
 type CompetitionRow = { id: string; name: string; country: string | null }
 type MatchEventRow = { id: string; match_id: string; event_type: string; minute: number | null; added_time: number | null; team_id: string | null; player_name: string | null; related_player_name: string | null; detail: string | null }
 
-const initials = (name: string) => name.split(/\s+/).slice(0, 2).map(part => part[0] ?? '').join('').toUpperCase()
+type MatchFilter = 'all' | 'live' | 'upcoming' | 'results'
+type MatchPanel = 'overview' | 'events' | 'prediction'
+
+const initials = (name: string) => name.split(/\\s+/).slice(0, 2).map(part => part[0] ?? '').join('').toUpperCase()
+const dateKey = (value: string) => new Intl.DateTimeFormat('en-CA', {
+  timeZone: 'Asia/Yangon', year: 'numeric', month: '2-digit', day: '2-digit'
+}).format(new Date(value))
+const dateOffsetKey = (offset: number) => {
+  const parts = new Intl.DateTimeFormat('en-GB', {
+    timeZone: 'Asia/Yangon', year: 'numeric', month: '2-digit', day: '2-digit'
+  }).formatToParts(new Date())
+  const part = (type: string) => Number(parts.find(item => item.type === type)?.value ?? 0)
+  return new Date(Date.UTC(part('year'), part('month') - 1, part('day') + offset)).toISOString().slice(0, 10)
+}
 const kickoffLabel = (value: string) => new Intl.DateTimeFormat('en-GB', {
   timeZone: 'Asia/Yangon', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', hour12: true
 }).format(new Date(value))
 const statusLabel = (match: MatchRow) => {
-  if (match.status === 'live') return match.elapsed_minute == null ? 'LIVE' : `LIVE · ${match.elapsed_minute}'`
+  if (match.status === 'live') return match.elapsed_minute == null ? 'LIVE NOW' : `LIVE · ${match.elapsed_minute}'`
   if (match.status === 'finished') return 'FULL TIME'
   if (match.status === 'postponed') return 'POSTPONED'
   if (match.status === 'cancelled') return 'CANCELLED'
   return kickoffLabel(match.kickoff_at)
+}
+const dateLabel = (offset: number) => {
+  if (offset === 0) return 'Today'
+  if (offset === 1) return 'Tomorrow'
+  if (offset === -1) return 'Yesterday'
+  return new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Yangon', weekday: 'short', day: 'numeric', month: 'short' }).format(new Date(`${dateOffsetKey(offset)}T12:00:00+06:30`))
 }
 
 export function LiveScores({ compact = false }: { compact?: boolean }) {
@@ -38,7 +57,9 @@ export function LiveScores({ compact = false }: { compact?: boolean }) {
   const [refreshing, setRefreshing] = useState(false)
   const [error, setError] = useState('')
   const [expandedMatchId, setExpandedMatchId] = useState<string | null>(null)
-  const [activeMatchPanel, setActiveMatchPanel] = useState<'details' | 'prediction'>('details')
+  const [activePanel, setActivePanel] = useState<MatchPanel>('overview')
+  const [filter, setFilter] = useState<MatchFilter>('all')
+  const [selectedDate, setSelectedDate] = useState<string | null>(null)
 
   const load = useCallback(async (manual = false) => {
     if (!supabase) { setError('GoalStream database is not configured.'); setLoading(false); return }
@@ -90,82 +111,101 @@ export function LiveScores({ compact = false }: { compact?: boolean }) {
   const eventsByMatch = useMemo(() => {
     const grouped = new Map<string, MatchEventRow[]>()
     for (const event of events) grouped.set(event.match_id, [...(grouped.get(event.match_id) ?? []), event])
+    for (const rows of grouped.values()) rows.sort((a, b) => (a.minute ?? 0) - (b.minute ?? 0))
     return grouped
   }, [events])
-  const ordered = useMemo(() => [...matches].sort((a, b) => {
-    const priority = (status: MatchRow['status']) => status === 'live' ? 0 : status === 'scheduled' ? 1 : status === 'finished' ? 2 : 3
-    const difference = priority(a.status) - priority(b.status)
-    if (difference) return difference
-    return a.status === 'finished' ? new Date(b.kickoff_at).getTime() - new Date(a.kickoff_at).getTime() : new Date(a.kickoff_at).getTime() - new Date(b.kickoff_at).getTime()
-  }), [matches])
-  const visible = compact ? ordered.slice(0, 5) : ordered
+
+  const filtered = useMemo(() => {
+    return matches.filter(match => {
+      if (selectedDate && dateKey(match.kickoff_at) !== selectedDate) return false
+      if (filter === 'live') return match.status === 'live'
+      if (filter === 'upcoming') return match.status === 'scheduled'
+      if (filter === 'results') return match.status === 'finished'
+      return true
+    }).sort((a, b) => {
+      const priority = (status: MatchRow['status']) => status === 'live' ? 0 : status === 'scheduled' ? 1 : status === 'finished' ? 2 : 3
+      const difference = priority(a.status) - priority(b.status)
+      if (difference) return difference
+      return a.status === 'finished' ? new Date(b.kickoff_at).getTime() - new Date(a.kickoff_at).getTime() : new Date(a.kickoff_at).getTime() - new Date(b.kickoff_at).getTime()
+    })
+  }, [matches, filter, selectedDate])
+
+  const groups = useMemo(() => {
+    const grouped = new Map<string, MatchRow[]>()
+    for (const match of filtered) {
+      const name = competitionById.get(match.competition_id)?.name ?? 'Other matches'
+      grouped.set(name, [...(grouped.get(name) ?? []), match])
+    }
+    return [...grouped.entries()]
+  }, [filtered, competitionById])
+  const visibleGroups = compact ? groups.map(([name, rows]) => [name, rows.slice(0, 5)] as [string, MatchRow[]]).filter(([, rows]) => rows.length) : groups
+  const liveCount = matches.filter(match => match.status === 'live').length
+  const dateOptions = [-1, 0, 1, 2, 3, 4].map(offset => ({ key: dateOffsetKey(offset), label: dateLabel(offset) }))
 
   return <section className={compact ? 'live-scores compact' : 'live-scores'}>
-    {!compact && <div className="live-scores-heading"><div><span className="eyebrow">MATCH CENTRE</span><h2>Live Scores & Upcoming Matches</h2><p>Times shown in Myanmar Time (MMT).</p></div><button type="button" onClick={() => void load(true)} disabled={refreshing}><RefreshCw size={14} className={refreshing ? 'spin' : ''}/>{refreshing ? 'Refreshing…' : 'Refresh'}</button></div>}
+    {!compact && <div className="live-scores-heading">
+      <div><span className="eyebrow">MATCH CENTRE</span><h2>Football, at a glance.</h2><p>Live scores, fixtures and results · Myanmar Time (MMT)</p></div>
+      <button type="button" onClick={() => void load(true)} disabled={refreshing}><RefreshCw size={14} className={refreshing ? 'spin' : ''}/>{refreshing ? 'Refreshing…' : 'Refresh'}</button>
+    </div>}
+    {!compact && !loading && !error && matches.length > 0 && <>
+      <div className="match-date-rail" aria-label="Filter matches by date">
+        <button type="button" className={selectedDate === null ? 'selected' : ''} onClick={() => setSelectedDate(null)}>All dates</button>
+        {dateOptions.map(option => <button type="button" key={option.key} className={selectedDate === option.key ? 'selected' : ''} onClick={() => setSelectedDate(option.key)}>{option.label}</button>)}
+      </div>
+      <div className="match-filter-rail" aria-label="Filter match status">
+        {([{key:'all',label:'All matches'},{key:'live',label:'Live',count:liveCount},{key:'upcoming',label:'Upcoming'},{key:'results',label:'Results'}] as const).map(item =>
+          <button type="button" key={item.key} className={filter === item.key ? 'selected' : ''} onClick={() => setFilter(item.key)}>
+            {item.label}{item.count ? <span>{item.count}</span> : null}
+          </button>
+        )}
+      </div>
+    </>}
     {loading ? <div className="live-scores-empty"><Activity size={22}/><b>Loading match data…</b></div>
       : error ? <div className="live-scores-empty"><b>Match data unavailable</b><p>{error}</p><button type="button" onClick={() => void load(true)}>Try again</button></div>
-      : visible.length === 0 ? <div className="live-scores-empty"><CalendarDays size={22}/><b>No upcoming matches synced yet</b><p>Once the API-Football key is connected and an administrator syncs upcoming matches, live scores and upcoming matches will appear here.</p></div>
-      : <div className="live-score-list">{visible.map(match => {
-        const home = teamById.get(match.home_team_id)
-        const away = teamById.get(match.away_team_id)
-        const competition = competitionById.get(match.competition_id)
-        const hasScore = match.home_score !== null && match.away_score !== null
-        return <article className="live-score-card" key={match.id}>
-          <div className="live-score-meta"><span>{competition?.name ?? 'Football'}</span><span className={match.status === 'live' ? 'live-score-status live' : 'live-score-status'}>{statusLabel(match)}</span></div>
-          <div className="live-score-teams">
-            <div className="live-score-team">{home?.crest_url ? <img src={home.crest_url} alt="" loading="lazy"/> : <span className="live-score-crest">{initials(home?.name ?? 'Home')}</span>}<b>{home?.name ?? 'Home team'}</b></div>
-            <div className={match.status === 'live' ? 'live-score-number live' : 'live-score-number'}>{hasScore ? `${match.home_score} – ${match.away_score}` : 'vs'}</div>
-            <div className="live-score-team away">{away?.crest_url ? <img src={away.crest_url} alt="" loading="lazy"/> : <span className="live-score-crest">{initials(away?.name ?? 'Away')}</span>}<b>{away?.name ?? 'Away team'}</b></div>
-          </div>
-          <div className="match-card-footer">
-            <button
-              type="button"
-              className="match-centre-link"
-              aria-expanded={expandedMatchId === match.id}
-              onClick={() => {
-                setActiveMatchPanel('details')
-                setExpandedMatchId(current => current === match.id ? null : match.id)
-              }}
-            >{expandedMatchId === match.id ? 'Close Match Centre' : 'Match Centre'} <span aria-hidden="true">{expandedMatchId === match.id ? '−' : '↗'}</span></button>
-          </div>
-          {expandedMatchId === match.id && <section className="match-detail-panel" aria-label={`Match centre: ${home?.name ?? 'Home'} vs ${away?.name ?? 'Away'}`}>
-            <div className="match-centre-tabs" role="tablist" aria-label="Match centre sections">
-              <button type="button" role="tab" aria-selected={activeMatchPanel === 'details'} className={activeMatchPanel === 'details' ? 'active' : ''} onClick={() => setActiveMatchPanel('details')}>Overview</button>
-              <button type="button" role="tab" aria-selected={activeMatchPanel === 'prediction'} className={activeMatchPanel === 'prediction' ? 'active' : ''} onClick={() => setActiveMatchPanel('prediction')}>Prediction</button>
-            </div>
-            {activeMatchPanel === 'details' && <>
-              <div className="match-detail-summary"><span>{home?.name ?? 'Home'}</span><b>{hasScore ? `${match.home_score} – ${match.away_score}` : 'vs'}</b><span>{away?.name ?? 'Away'}</span><small>{statusLabel(match)}</small></div>
-              {(eventsByMatch.get(match.id)?.length ?? 0) > 0 && <details className="live-score-events" open>
-              <summary>Match events ({eventsByMatch.get(match.id)?.length})</summary>
-              <ol>{eventsByMatch.get(match.id)?.map(event => {
-                const eventTeam = event.team_id ? teamById.get(event.team_id)?.name : null
-                const eventTime = event.minute == null ? '' : `${event.minute}${event.added_time ? `+${event.added_time}` : ''}'`
-                return <li key={event.id}>
-                  <time>{eventTime}</time>
-                  <span><b>{event.event_type}</b>{event.detail ? ` · ${event.detail}` : ''}{event.player_name ? ` — ${event.player_name}` : ''}{event.related_player_name ? ` (Assist: ${event.related_player_name})` : ''}{eventTeam ? ` · ${eventTeam}` : ''}</span>
-                </li>
-              })}</ol>
-              </details>}
-            </>}
-            {activeMatchPanel === 'prediction' && <>
-            <div className="prediction-section">
-              <div className="prediction-section-title"><b>Match Winner (1X2)</b><span>Probability</span></div>
-              <div className="prediction-outcomes three">
-                <div><small>HOME</small><b>—</b><span>{home?.name ?? 'Home'}</span></div>
-                <div><small>DRAW</small><b>—</b><span>Draw</span></div>
-                <div><small>AWAY</small><b>—</b><span>{away?.name ?? 'Away'}</span></div>
+      : visibleGroups.length === 0 ? <div className="live-scores-empty"><CalendarDays size={22}/><b>{matches.length ? 'No matches in this view' : 'No matches synced yet'}</b><p>{matches.length ? 'Try another date or match filter to see more fixtures and results.' : 'Once the football data provider syncs fixtures, live scores and upcoming matches will appear here.'}</p>{!compact && <button type="button" onClick={() => { setSelectedDate(null); setFilter('all') }}>Show all matches</button>}</div>
+      : <div className="live-score-groups">{visibleGroups.map(([competitionName, groupMatches]) => <section className="live-score-group" key={competitionName}>
+        <div className="live-score-group-heading"><div><span className="competition-mark">◆</span><b>{competitionName}</b></div><span>{groupMatches.length} {groupMatches.length === 1 ? 'MATCH' : 'MATCHES'}</span></div>
+        <div className="live-score-list">{groupMatches.map(match => {
+          const home = teamById.get(match.home_team_id)
+          const away = teamById.get(match.away_team_id)
+          const hasScore = match.home_score !== null && match.away_score !== null
+          const matchEvents = eventsByMatch.get(match.id) ?? []
+          const isExpanded = expandedMatchId === match.id
+          return <article className={`live-score-card ${isExpanded ? 'expanded' : ''} ${match.status === 'live' ? 'is-live' : ''}`} key={match.id}>
+            <button type="button" className="live-score-card-trigger" aria-expanded={isExpanded} onClick={() => { setActivePanel('overview'); setExpandedMatchId(current => current === match.id ? null : match.id) }}>
+              <div className="live-score-card-top"><span className={match.status === 'live' ? 'live-score-status live' : 'live-score-status'}>{match.status === 'live' && <i/>}{statusLabel(match)}</span><span className="live-score-date">{new Intl.DateTimeFormat('en-GB', { timeZone:'Asia/Yangon', day:'numeric', month:'short' }).format(new Date(match.kickoff_at))}</span></div>
+              <div className="live-score-teams">
+                <div className="live-score-team">{home?.crest_url ? <img src={home.crest_url} alt="" loading="lazy"/> : <span className="live-score-crest">{initials(home?.name ?? 'Home')}</span>}<b>{home?.name ?? 'Home team'}</b></div>
+                <div className={match.status === 'live' ? 'live-score-number live' : 'live-score-number'}>{hasScore ? <><strong>{match.home_score}</strong><em>:</em><strong>{match.away_score}</strong></> : <span className="live-score-vs">VS</span>}</div>
+                <div className="live-score-team away">{away?.crest_url ? <img src={away.crest_url} alt="" loading="lazy"/> : <span className="live-score-crest">{initials(away?.name ?? 'Away')}</span>}<b>{away?.name ?? 'Away team'}</b></div>
               </div>
-            </div>
-            <div className="prediction-grid">
-              <div className="prediction-section"><div className="prediction-section-title"><b>Over / Under Goals</b></div><div className="prediction-pair"><span>Over 2.5 <b>—</b></span><span>Under 2.5 <b>—</b></span></div></div>
-              <div className="prediction-section"><div className="prediction-section-title"><b>Both Teams to Score</b></div><div className="prediction-pair"><span>Yes <b>—</b></span><span>No <b>—</b></span></div></div>
-              <div className="prediction-section"><div className="prediction-section-title"><b>Double Chance</b></div><div className="prediction-pair"><span>1X <b>—</b></span><span>12 <b>—</b></span><span>X2 <b>—</b></span></div></div>
-              <div className="prediction-section"><div className="prediction-section-title"><b>Correct Score</b></div><div className="correct-score-placeholder">— : —</div></div>
-            </div>
-            <p className="prediction-unavailable">Predictions unavailable · verified data source not connected.</p>
-            </>}
-          </section>}
-        </article>
-      })}</div>}
+              <div className="live-score-card-bottom"><span><Clock3 size={12}/>{match.status === 'scheduled' ? kickoffLabel(match.kickoff_at) : match.status === 'live' ? 'In progress' : match.status === 'finished' ? 'Match finished' : statusLabel(match)}</span><span className="match-centre-prompt">{isExpanded ? 'Close match centre' : 'Match centre'} <ChevronDown size={13}/></span></div>
+            </button>
+            {isExpanded && <section className="match-centre-panel" aria-label={`Match centre: ${home?.name ?? 'Home'} vs ${away?.name ?? 'Away'}`}>
+              <div className="match-centre-hero">
+                <div className="match-centre-side">{home?.crest_url ? <img src={home.crest_url} alt="" loading="lazy"/> : <span className="live-score-crest">{initials(home?.name ?? 'Home')}</span>}<b>{home?.name ?? 'Home team'}</b></div>
+                <div className="match-centre-score"><strong>{hasScore ? match.home_score : '—'}</strong><span>:</span><strong>{hasScore ? match.away_score : '—'}</strong><small>{statusLabel(match)}</small></div>
+                <div className="match-centre-side">{away?.crest_url ? <img src={away.crest_url} alt="" loading="lazy"/> : <span className="live-score-crest">{initials(away?.name ?? 'Away')}</span>}<b>{away?.name ?? 'Away team'}</b></div>
+              </div>
+              <div className="match-centre-tabs" role="tablist" aria-label="Match centre sections">
+                {([{key:'overview',label:'Overview'},{key:'events',label:`Events ${matchEvents.length ? `· ${matchEvents.length}` : ''}`},{key:'prediction',label:'Prediction'}] as const).map(tab =>
+                  <button type="button" role="tab" aria-selected={activePanel === tab.key} className={activePanel === tab.key ? 'active' : ''} key={tab.key} onClick={() => setActivePanel(tab.key)}>{tab.label}</button>
+                )}
+              </div>
+              {activePanel === 'overview' && <div className="match-centre-overview">
+                <div className="match-centre-info"><span>COMPETITION</span><b>{competitionById.get(match.competition_id)?.name ?? 'Football'}</b></div>
+                <div className="match-centre-info"><span>KICK-OFF · MMT</span><b>{kickoffLabel(match.kickoff_at)}</b></div>
+                <div className="match-centre-info"><span>MATCH STATUS</span><b>{statusLabel(match)}</b></div>
+                <div className="match-centre-events-preview"><div><b>Match events</b><span>{matchEvents.length ? `${matchEvents.length} recorded` : 'No events recorded yet'}</span></div>{matchEvents.length > 0 && <button type="button" onClick={() => setActivePanel('events')}>View all events</button>}</div>
+                {matchEvents.length > 0 && <ol className="match-event-timeline">{matchEvents.slice(0,3).map(event => <li key={event.id}><time>{event.minute == null ? '—' : `${event.minute}${event.added_time ? `+${event.added_time}` : ''}'`}</time><span><b>{event.event_type}</b>{event.player_name ? ` · ${event.player_name}` : ''}{event.detail ? ` · ${event.detail}` : ''}</span></li>)}</ol>}
+              </div>}
+              {activePanel === 'events' && <div className="match-centre-events">{matchEvents.length ? <ol className="match-event-timeline">{matchEvents.map(event => <li key={event.id}><time>{event.minute == null ? '—' : `${event.minute}${event.added_time ? `+${event.added_time}` : ''}'`}</time><span><b>{event.event_type}</b>{event.player_name ? ` · ${event.player_name}` : ''}{event.related_player_name ? ` (Assist: ${event.related_player_name})` : ''}{event.detail ? ` · ${event.detail}` : ''}{event.team_id ? ` · ${teamById.get(event.team_id)?.name ?? ''}` : ''}</span></li>)}</ol> : <div className="match-centre-empty"><Activity size={18}/><b>No match events yet</b><span>Verified goal, card and substitution events will appear here when available.</span></div>}</div>}
+              {activePanel === 'prediction' && <div className="match-centre-prediction">
+                <div className="prediction-coming-soon"><span>GOALSTREAM INSIGHTS</span><b>Match predictions are not available yet.</b><p>We’ll show probabilities only when a verified prediction model and its data source are connected. No guessed percentages.</p></div>
+              </div>}
+            </section>}
+          </article>
+        })}</div>
+      </section>)}</div>}
   </section>
 }
