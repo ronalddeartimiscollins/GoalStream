@@ -129,6 +129,9 @@ export function LeagueDirectory() {
   const [regionTeams,setRegionTeams]=useState<FootballTeam[]>([])
   const [regionTeamsLoading,setRegionTeamsLoading]=useState(false)
   const [regionTeamsError,setRegionTeamsError]=useState('')
+  const [globalTeams,setGlobalTeams]=useState<FootballTeam[]>([])
+  const [globalTeamsLoading,setGlobalTeamsLoading]=useState(false)
+  const [globalTeamsError,setGlobalTeamsError]=useState('')
   useEffect(()=>{
     let cancelled=false
     void fetchAllCompetitions().then(items=>{
@@ -139,6 +142,52 @@ export function LeagueDirectory() {
     }).finally(()=>{if(!cancelled)setLoading(false)})
     return ()=>{cancelled=true}
   },[])
+  useEffect(()=>{
+    let cancelled=false
+    const term=query.trim()
+    if(term.length<2){
+      setGlobalTeams([])
+      setGlobalTeamsLoading(false)
+      setGlobalTeamsError('')
+      return
+    }
+    const pattern=`%${term.replace(/[\\%_]/g,'\\  useEffect(()=>{
+    let cancelled=false
+    if(region==='All'){
+')}%`
+    setGlobalTeamsLoading(true)
+    setGlobalTeamsError('')
+    async function searchEveryTeam(){
+      const local=listTeams({search:term})
+      if(!supabase){
+        if(!cancelled)setGlobalTeams(local)
+        return
+      }
+      const [byName,byCountry]=await Promise.all([
+        supabase.from('teams').select('id,name,country,competition_ids,crest_url').eq('is_active',true).ilike('name',pattern).order('name').limit(100),
+        supabase.from('teams').select('id,name,country,competition_ids,crest_url').eq('is_active',true).ilike('country',pattern).order('name').limit(100)
+      ])
+      if(byName.error)throw byName.error
+      if(byCountry.error)throw byCountry.error
+      if(cancelled)return
+      const merged=new Map<string,FootballTeam>()
+      local.forEach(team=>merged.set(team.id,team))
+      ;[...(byName.data??[]),...(byCountry.data??[])].forEach((row:TeamRow)=>merged.set(row.id,{
+        id:row.id,name:row.name,country:row.country??'',
+        competitionIds:row.competition_ids??[],...(row.crest_url?{crestUrl:row.crest_url}:{})
+      }))
+      setGlobalTeams([...merged.values()].sort((a,b)=>a.name.localeCompare(b.name)))
+    }
+    void searchEveryTeam().catch(error=>{
+      console.error('Global team search failed:',error)
+      if(!cancelled){
+        setGlobalTeams(listTeams({search:term}))
+        setGlobalTeamsError('Live team search is temporarily unavailable. Showing locally available matches.')
+      }
+    }).finally(()=>{if(!cancelled)setGlobalTeamsLoading(false)})
+    return ()=>{cancelled=true}
+  },[query])
+
   useEffect(()=>{
     let cancelled=false
     if(region==='All'){
@@ -198,7 +247,19 @@ export function LeagueDirectory() {
   return <section className="league-directory">
     <div className="page-title"><span className="eyebrow">THE WORLD GAME</span><h1>Leagues around the world</h1><p>Explore football competitions by country and continent, then discover every club in each league.</p></div>
     <div className="league-summary"><Globe2 size={18}/><div><b>{allCompetitions.length.toLocaleString()} competitions</b><span>{loading?'Updating the global catalogue…':'Worldwide competition catalogue · league badges where available'}</span></div></div>
-    <label className="league-search"><Search size={17}/><input value={query} onChange={e=>setQuery(e.target.value)} placeholder="Search leagues or countries…" aria-label="Search leagues or countries"/></label>
+    <label className="league-search"><Search size={17}/><input value={query} onChange={e=>setQuery(e.target.value)} placeholder="Search leagues, countries or teams…" aria-label="Search leagues, countries or teams"/></label>
+    {region==='All'&&!query.trim()&&<section className="popular-leagues">
+      <div className="league-results-heading"><b>Popular leagues</b><span>Quick access to major competitions</span></div>
+      <div className="popular-league-grid">{['comp-001','comp-003','comp-005','comp-007','comp-009'].map(id=>{
+        const item=allCompetitions.find(competition=>competition.id===id)
+        if(!item)return null
+        const logo=leagueLogoUrl(item)
+        return <button className="league-card league-card-button" key={item.id} onClick={()=>setSelected(item)}>
+          <span className="league-logo-wrap"><img src={logo} alt="" loading="lazy" onError={event=>{event.currentTarget.style.display='none';const fallback=event.currentTarget.nextElementSibling as HTMLElement|null;if(fallback)fallback.style.display='grid'}}/><span className="league-logo-fallback" style={{display:logo?'none':'grid'}}>{item.flag}<small>{leagueInitials(item.name)}</small></span></span>
+          <span className="league-card-copy"><b>{item.name}</b><span>{item.country}</span></span><small>{item.tier}</small><ChevronRight className="league-card-arrow" size={15}/>
+        </button>
+      })}</div>
+    </section>}
     <div className="filter-row league-filters">{REGIONS.map(item=><button key={item} className={region===item?'selected':''} onClick={()=>setRegion(item)}>{item}</button>)}</div>
     <div className="league-results-heading"><b>{filtered.length.toLocaleString()} results</b><span>Global competitions and continental cups</span></div>
     {loadError&&<div className="league-load-note" role="status">{loadError}</div>}
@@ -210,6 +271,15 @@ export function LeagueDirectory() {
         <small>{item.tier}</small><ChevronRight className="league-card-arrow" size={15}/>
       </button>
     })}</div>:<div className="empty-state"><strong>{loading?'Loading competitions…':'No competitions found'}</strong><p>Try another league, country or region.</p></div>}
+    {query.trim().length>=2&&<section className="global-team-search">
+      <div className="league-results-heading"><b>{globalTeams.length.toLocaleString()} team matches</b><span>Search across all competitions</span></div>
+      {globalTeamsError&&<div className="league-load-note" role="status">{globalTeamsError}</div>}
+      {globalTeamsLoading?<div className="team-empty"><Users size={26}/><b>Searching teams…</b></div>
+        :globalTeams.length?<div className="team-grid">{globalTeams.map(team=><article className="team-card" key={team.id}>
+          <div className="team-crest">{team.crestUrl&&<img src={team.crestUrl} alt="" loading="lazy" onError={event=>{event.currentTarget.style.display='none';const fallback=event.currentTarget.nextElementSibling as HTMLElement|null;if(fallback)fallback.style.display='grid'}}/>}<span style={{display:team.crestUrl?'none':'grid'}} aria-hidden="true">{team.name.slice(0,2).toUpperCase()}</span></div>
+          <div><b>{team.name}</b><span>{team.country||'Club'}</span></div>
+        </article>)}</div>:<div className="team-empty"><Users size={26}/><b>No teams match “{query.trim()}”</b><p>Try the club's full or shorter name</p></div>}
+    </section>}
     {region!=='All'&&<section className="regional-team-section">
       <div className="league-results-heading"><b>{regionTeams.length.toLocaleString()} teams in {region}</b><span>Clubs across all listed {region} leagues</span></div>
       {regionTeamsError&&<div className="league-load-note" role="status">{regionTeamsError}</div>}
