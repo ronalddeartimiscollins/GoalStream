@@ -65,6 +65,7 @@ export type FootballMatch = {
   status: 'scheduled' | 'live' | 'finished' | 'postponed' | 'cancelled'
   homeScore?: number
   awayScore?: number
+  providerMatchId?: string
 }
 
 export type LeagueStanding = {
