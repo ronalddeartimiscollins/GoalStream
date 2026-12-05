@@ -1,7 +1,7 @@
-import { useEffect, useState } from 'react'
+import { lazy, Suspense, useEffect, useState } from 'react'
 import { CalendarDays, CirclePlay, ShieldCheck, Tv } from 'lucide-react'
 import { fetchStreamEvents, type StreamEvent } from './streaming'
-import { VideoPlayer } from './VideoPlayer'
+const VideoPlayer = lazy(() => import('./VideoPlayer').then(module => ({ default: module.VideoPlayer })))
 
 export function WatchPage() {
   const [events, setEvents] = useState<StreamEvent[]>([])
@@ -26,7 +26,7 @@ export function WatchPage() {
     {selected && <section className="watch-feature">
       <div className="watch-feature-heading"><span className={selected.status === 'live' ? 'broadcast-live' : 'broadcast-upcoming'}>{selected.status === 'live' ? 'LIVE NOW' : 'UPCOMING'}</span><span>{selected.competition}</span></div>
       <h2>{selected.title}</h2>
-      <VideoPlayer eventId={selected.id}/>
+      <Suspense fallback={<div className="video-loading">Loading secure player…</div>}><VideoPlayer eventId={selected.id}/></Suspense>
       <p className="watch-kickoff"><CalendarDays size={14}/>{dateLabel(selected.startsAt)} · Myanmar Time</p>
     </section>}
     <div className="section-heading watch-list-heading"><div><span className="eyebrow">OFFICIAL FEEDS</span><h2>Available broadcasts</h2></div><Tv size={19}/></div>
