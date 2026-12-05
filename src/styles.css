@@ -537,3 +537,15 @@
 .match-detail-summary>span:nth-of-type(1){text-align:left}
 .match-detail-summary>small{grid-column:1/-1;color:#9aa8b3;font-size:9px;letter-spacing:.8px}
 @media(max-width:480px){.match-action-row{gap:7px}.match-action-button{min-width:0;flex:1;padding:10px 8px;font-size:9px}.match-detail-summary{gap:6px;padding:10px}.match-detail-summary>b{font-size:16px}}
+
+
+/* Compact match actions — keep the score as the visual focus */
+.match-action-row{gap:7px;margin-top:7px;padding-top:8px;border-top-color:#ffffff0b}
+.match-action-button{min-width:0;padding:7px 12px;border-radius:7px;font-size:9px;line-height:1.2}
+.match-action-button.prediction{border-color:#ffffff20;color:#aebbc5}
+.match-action-button.prediction:hover,.match-action-button.prediction.active{border-color:#c8f16970;color:#c8f169;background:#c8f16912}
+.match-action-button.prediction.active{background:#c8f169;color:#10170c}
+@media(max-width:480px){
+ .match-action-row{gap:6px;margin-top:6px;padding-top:7px}
+ .match-action-button{flex:0 1 auto;padding:7px 10px;font-size:8px}
+}
