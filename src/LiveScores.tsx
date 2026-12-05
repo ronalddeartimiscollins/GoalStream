@@ -48,7 +48,7 @@ const dateLabel = (offset: number) => {
   return new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Yangon', weekday: 'short', day: 'numeric', month: 'short' }).format(new Date(`${dateOffsetKey(offset)}T12:00:00+06:30`))
 }
 
-export function LiveScores({ compact = false }: { compact?: boolean }) {
+export function LiveScores({ compact = false, selectedMatchId = null, onMatchSelect, onBack }: { compact?: boolean; selectedMatchId?: string | null; onMatchSelect?: (matchId: string) => void; onBack?: () => void }) {
   const [matches, setMatches] = useState<MatchRow[]>([])
   const [teams, setTeams] = useState<TeamRow[]>([])
   const [competitions, setCompetitions] = useState<CompetitionRow[]>([])
@@ -56,7 +56,6 @@ export function LiveScores({ compact = false }: { compact?: boolean }) {
   const [loading, setLoading] = useState(true)
   const [refreshing, setRefreshing] = useState(false)
   const [error, setError] = useState('')
-  const [expandedMatchId, setExpandedMatchId] = useState<string | null>(null)
   const [activePanel, setActivePanel] = useState<MatchPanel>('overview')
   const [watchNoticeMatchId, setWatchNoticeMatchId] = useState<string | null>(null)
   const [filter, setFilter] = useState<MatchFilter>('all')
@@ -143,6 +142,49 @@ export function LiveScores({ compact = false }: { compact?: boolean }) {
   const liveCount = matches.filter(match => match.status === 'live').length
   const dateOptions = [-1, 0, 1, 2, 3, 4].map(offset => ({ key: dateOffsetKey(offset), label: dateLabel(offset) }))
 
+  const selectedMatch = selectedMatchId ? matches.find(match => match.id === selectedMatchId) : null
+  const selectedHome = selectedMatch ? teamById.get(selectedMatch.home_team_id) : undefined
+  const selectedAway = selectedMatch ? teamById.get(selectedMatch.away_team_id) : undefined
+  const selectedEvents = selectedMatch ? eventsByMatch.get(selectedMatch.id) ?? [] : []
+  const selectedHasScore = !!selectedMatch && selectedMatch.home_score !== null && selectedMatch.away_score !== null
+
+  if (selectedMatchId) return <section className="live-scores match-detail-page">
+    <button type="button" className="match-detail-back" onClick={onBack}><ChevronDown size={15}/> Back to matches</button>
+    {loading ? <div className="live-scores-empty"><Activity size={22}/><b>Loading match details…</b></div>
+      : !selectedMatch ? <div className="live-scores-empty"><b>Match not found</b><p>This match may no longer be in the current fixture list.</p><button type="button" onClick={onBack}>Back to matches</button></div>
+      : <>
+        <div className="match-detail-heading"><span className="eyebrow">MATCH CENTRE</span><h1>{selectedHome?.name ?? 'Home'} <span>vs</span> {selectedAway?.name ?? 'Away'}</h1><p>{competitionById.get(selectedMatch.competition_id)?.name ?? 'Football'} · {kickoffLabel(selectedMatch.kickoff_at)} · Myanmar Time</p></div>
+        <section className="match-centre-panel match-detail-panel" aria-label={`Match centre: ${selectedHome?.name ?? 'Home'} vs ${selectedAway?.name ?? 'Away'}`}>
+          <div className="match-centre-hero">
+            <div className="match-centre-side">{selectedHome?.crest_url ? <img src={selectedHome.crest_url} alt="" loading="lazy"/> : <span className="live-score-crest">{initials(selectedHome?.name ?? 'Home')}</span>}<b>{selectedHome?.name ?? 'Home team'}</b></div>
+            <div className="match-centre-score-wrap">
+              <div className="match-centre-score"><strong>{selectedHasScore ? selectedMatch.home_score : '—'}</strong><span>:</span><strong>{selectedHasScore ? selectedMatch.away_score : '—'}</strong></div>
+              <small className="match-centre-status">{statusLabel(selectedMatch)}</small>
+              <button type="button" className="match-watch-button" onClick={() => setWatchNoticeMatchId(current => current === selectedMatch.id ? null : selectedMatch.id)}>▶ <span>Watch Now</span></button>
+              {watchNoticeMatchId === selectedMatch.id && <p className="match-watch-notice">{selectedMatch.status === 'live' ? 'No verified official live stream is available for this match yet.' : selectedMatch.status === 'finished' ? 'This match has finished.' : 'An official watch link will appear here when one is available.'}</p>}
+            </div>
+            <div className="match-centre-side">{selectedAway?.crest_url ? <img src={selectedAway.crest_url} alt="" loading="lazy"/> : <span className="live-score-crest">{initials(selectedAway?.name ?? 'Away')}</span>}<b>{selectedAway?.name ?? 'Away team'}</b></div>
+          </div>
+          <div className="match-centre-tabs" role="tablist" aria-label="Match centre sections">
+            {([{key:'overview',label:'Overview'},{key:'lineup',label:'Line Up'},{key:'h2h',label:'H2H'},{key:'prediction',label:'Prediction'},{key:'stats',label:'Stats'}] as const).map(tab =>
+              <button type="button" role="tab" aria-selected={activePanel === tab.key} className={activePanel === tab.key ? 'active' : ''} key={tab.key} onClick={() => setActivePanel(tab.key)}>{tab.label}</button>
+            )}
+          </div>
+          {activePanel === 'overview' && <div className="match-centre-overview">
+            <div className="match-centre-info"><span>COMPETITION</span><b>{competitionById.get(selectedMatch.competition_id)?.name ?? 'Football'}</b></div>
+            <div className="match-centre-info"><span>KICK-OFF · MMT</span><b>{kickoffLabel(selectedMatch.kickoff_at)}</b></div>
+            <div className="match-centre-info"><span>MATCH STATUS</span><b>{statusLabel(selectedMatch)}</b></div>
+            <div className="match-centre-events-preview"><div><b>Match events</b><span>{selectedEvents.length ? `${selectedEvents.length} recorded` : 'No events recorded yet'}</span></div></div>
+            {selectedEvents.length > 0 ? <ol className="match-event-timeline">{selectedEvents.map(event => <li key={event.id}><time>{event.minute == null ? '—' : `${event.minute}${event.added_time ? `+${event.added_time}` : ''}'`}</time><span><b>{event.event_type}</b>{event.player_name ? ` · ${event.player_name}` : ''}{event.related_player_name ? ` (Assist: ${event.related_player_name})` : ''}{event.detail ? ` · ${event.detail}` : ''}{event.team_id ? ` · ${teamById.get(event.team_id)?.name ?? ''}` : ''}</span></li>)}</ol> : <div className="match-centre-empty"><Activity size={18}/><b>No match events yet</b><span>Verified goals, cards and substitutions will appear here when available.</span></div>}
+          </div>}
+          {activePanel === 'lineup' && <div className="match-centre-tab-content"><div className="match-centre-empty"><Activity size={18}/><b>Lineups are not available yet</b><span>Starting XI, substitutes and formations will appear here when verified lineup data is connected.</span></div></div>}
+          {activePanel === 'h2h' && <div className="match-centre-tab-content"><div className="match-centre-empty"><Activity size={18}/><b>Head-to-head data is not available yet</b><span>Previous meetings between these teams will appear here when historical match data is connected.</span></div></div>}
+          {activePanel === 'prediction' && <div className="match-centre-prediction"><div className="prediction-coming-soon"><span>GOALSTREAM INSIGHTS</span><b>Match predictions are not available yet.</b><p>We’ll show probabilities only when a verified prediction model and its data source are connected. No guessed percentages.</p></div></div>}
+          {activePanel === 'stats' && <div className="match-centre-tab-content"><div className="match-centre-empty"><Activity size={18}/><b>Match statistics are not available yet</b><span>Possession, shots, corners and other statistics will appear here when verified match data is available.</span></div></div>}
+        </section>
+      </>}
+  </section>
+
   return <section className={compact ? 'live-scores compact' : 'live-scores'}>
     {!compact && <div className="live-scores-heading">
       <div><span className="eyebrow">MATCH CENTRE</span><h2>Football, at a glance.</h2><p>Live scores, fixtures and results · Myanmar Time (MMT)</p></div>
@@ -170,48 +212,16 @@ export function LiveScores({ compact = false }: { compact?: boolean }) {
           const home = teamById.get(match.home_team_id)
           const away = teamById.get(match.away_team_id)
           const hasScore = match.home_score !== null && match.away_score !== null
-          const matchEvents = eventsByMatch.get(match.id) ?? []
-          const isExpanded = expandedMatchId === match.id
-          return <article className={`live-score-card ${isExpanded ? 'expanded' : ''} ${match.status === 'live' ? 'is-live' : ''}`} key={match.id}>
-            <button type="button" className="live-score-card-trigger" aria-expanded={isExpanded} onClick={() => { setActivePanel('overview'); setExpandedMatchId(current => current === match.id ? null : match.id) }}>
+          return <article className={`live-score-card ${match.status === 'live' ? 'is-live' : ''}`} key={match.id}>
+            <button type="button" className="live-score-card-trigger" onClick={() => onMatchSelect?.(match.id)}>
               <div className="live-score-card-top"><span className={match.status === 'live' ? 'live-score-status live' : 'live-score-status'}>{match.status === 'live' && <i/>}{statusLabel(match)}</span><span className="live-score-date">{new Intl.DateTimeFormat('en-GB', { timeZone:'Asia/Yangon', day:'numeric', month:'short' }).format(new Date(match.kickoff_at))}</span></div>
               <div className="live-score-teams">
                 <div className="live-score-team">{home?.crest_url ? <img src={home.crest_url} alt="" loading="lazy"/> : <span className="live-score-crest">{initials(home?.name ?? 'Home')}</span>}<b>{home?.name ?? 'Home team'}</b></div>
                 <div className={match.status === 'live' ? 'live-score-number live' : 'live-score-number'}>{hasScore ? <><strong>{match.home_score}</strong><em>:</em><strong>{match.away_score}</strong></> : <span className="live-score-vs">VS</span>}</div>
                 <div className="live-score-team away">{away?.crest_url ? <img src={away.crest_url} alt="" loading="lazy"/> : <span className="live-score-crest">{initials(away?.name ?? 'Away')}</span>}<b>{away?.name ?? 'Away team'}</b></div>
               </div>
-              <div className="live-score-card-bottom"><span><Clock3 size={12}/>{match.status === 'scheduled' ? kickoffLabel(match.kickoff_at) : match.status === 'live' ? 'In progress' : match.status === 'finished' ? 'Match finished' : statusLabel(match)}</span><span className="match-centre-prompt">{isExpanded ? 'Close match centre' : 'Match centre'} <ChevronDown size={13}/></span></div>
+              <div className="live-score-card-bottom"><span><Clock3 size={12}/>{match.status === 'scheduled' ? kickoffLabel(match.kickoff_at) : match.status === 'live' ? 'In progress' : match.status === 'finished' ? 'Match finished' : statusLabel(match)}</span><span className="match-centre-prompt">View match <ChevronDown size={13}/></span></div>
             </button>
-            {isExpanded && <section className="match-centre-panel" aria-label={`Match centre: ${home?.name ?? 'Home'} vs ${away?.name ?? 'Away'}`}>
-              <div className="match-centre-hero">
-                <div className="match-centre-side">{home?.crest_url ? <img src={home.crest_url} alt="" loading="lazy"/> : <span className="live-score-crest">{initials(home?.name ?? 'Home')}</span>}<b>{home?.name ?? 'Home team'}</b></div>
-                <div className="match-centre-score-wrap">
-                  <div className="match-centre-score"><strong>{hasScore ? match.home_score : '—'}</strong><span>:</span><strong>{hasScore ? match.away_score : '—'}</strong></div>
-                  <small className="match-centre-status">{statusLabel(match)}</small>
-                  <button type="button" className="match-watch-button" onClick={() => setWatchNoticeMatchId(current => current === match.id ? null : match.id)}>▶ <span>Watch Now</span></button>
-                  {watchNoticeMatchId === match.id && <p className="match-watch-notice">{match.status === 'live' ? 'No verified official live stream is available for this match yet.' : match.status === 'finished' ? 'This match has finished.' : 'An official watch link will appear here when one is available.'}</p>}
-                </div>
-                <div className="match-centre-side">{away?.crest_url ? <img src={away.crest_url} alt="" loading="lazy"/> : <span className="live-score-crest">{initials(away?.name ?? 'Away')}</span>}<b>{away?.name ?? 'Away team'}</b></div>
-              </div>
-              <div className="match-centre-tabs" role="tablist" aria-label="Match centre sections">
-                {([{key:'overview',label:'Overview'},{key:'lineup',label:'Line Up'},{key:'h2h',label:'H2H'},{key:'prediction',label:'Prediction'},{key:'stats',label:'Stats'}] as const).map(tab =>
-                  <button type="button" role="tab" aria-selected={activePanel === tab.key} className={activePanel === tab.key ? 'active' : ''} key={tab.key} onClick={() => setActivePanel(tab.key)}>{tab.label}</button>
-                )}
-              </div>
-              {activePanel === 'overview' && <div className="match-centre-overview">
-                <div className="match-centre-info"><span>COMPETITION</span><b>{competitionById.get(match.competition_id)?.name ?? 'Football'}</b></div>
-                <div className="match-centre-info"><span>KICK-OFF · MMT</span><b>{kickoffLabel(match.kickoff_at)}</b></div>
-                <div className="match-centre-info"><span>MATCH STATUS</span><b>{statusLabel(match)}</b></div>
-                <div className="match-centre-events-preview"><div><b>Match events</b><span>{matchEvents.length ? `${matchEvents.length} recorded` : 'No events recorded yet'}</span></div></div>
-                {matchEvents.length > 0 ? <ol className="match-event-timeline">{matchEvents.map(event => <li key={event.id}><time>{event.minute == null ? '—' : `${event.minute}${event.added_time ? `+${event.added_time}` : ''}'`}</time><span><b>{event.event_type}</b>{event.player_name ? ` · ${event.player_name}` : ''}{event.related_player_name ? ` (Assist: ${event.related_player_name})` : ''}{event.detail ? ` · ${event.detail}` : ''}{event.team_id ? ` · ${teamById.get(event.team_id)?.name ?? ''}` : ''}</span></li>)}</ol> : <div className="match-centre-empty"><Activity size={18}/><b>No match events yet</b><span>Verified goals, cards and substitutions will appear here when available.</span></div>}
-              </div>}
-              {activePanel === 'lineup' && <div className="match-centre-tab-content"><div className="match-centre-empty"><Activity size={18}/><b>Lineups are not available yet</b><span>Starting XI, substitutes and formations will appear here when verified lineup data is connected.</span></div></div>}
-              {activePanel === 'h2h' && <div className="match-centre-tab-content"><div className="match-centre-empty"><Activity size={18}/><b>Head-to-head data is not available yet</b><span>Previous meetings between these teams will appear here when historical match data is connected.</span></div></div>}
-              {activePanel === 'prediction' && <div className="match-centre-prediction">
-                <div className="prediction-coming-soon"><span>GOALSTREAM INSIGHTS</span><b>Match predictions are not available yet.</b><p>We’ll show probabilities only when a verified prediction model and its data source are connected. No guessed percentages.</p></div>
-              </div>}
-              {activePanel === 'stats' && <div className="match-centre-tab-content"><div className="match-centre-empty"><Activity size={18}/><b>Match statistics are not available yet</b><span>Possession, shots, corners and other statistics will appear here when verified match data is available.</span></div></div>}
-            </section>}
           </article>
         })}</div>
       </section>)}</div>}
