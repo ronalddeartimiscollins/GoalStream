@@ -3,9 +3,28 @@ import type { FootballTeam, FootballMatch } from './footballData'
 import { supabase } from './supabase'
 
 export type AdminData = { competitions: Competition[]; teams: FootballTeam[]; matches: FootballMatch[] }
+const KEY = 'goalstream-admin-data-v1'
 const emptyData = (): AdminData => ({ competitions: [], teams: [], matches: [] })
 
-export async function readAdminData(): Promise<AdminData> {
+export function readAdminData(): AdminData {
+  if (typeof window === 'undefined') return emptyData()
+  try {
+    const value = JSON.parse(window.localStorage.getItem(KEY) || '{}') as Partial<AdminData>
+    return {
+      competitions: Array.isArray(value.competitions) ? value.competitions : [],
+      teams: Array.isArray(value.teams) ? value.teams : [],
+      matches: Array.isArray(value.matches) ? value.matches : []
+    }
+  } catch { return emptyData() }
+}
+
+function cacheAdminData(value: AdminData): void {
+  if (typeof window === 'undefined') return
+  window.localStorage.setItem(KEY, JSON.stringify(value))
+  window.dispatchEvent(new Event('goalstream-admin-data-updated'))
+}
+
+export async function loadAdminData(): Promise<AdminData> {
   if (!supabase) throw new Error('Supabase is not configured.')
   const [competitionsResult, teamsResult, matchesResult] = await Promise.all([
     supabase.from('competitions').select('*').order('name'),
@@ -16,7 +35,7 @@ export async function readAdminData(): Promise<AdminData> {
   if (teamsResult.error) throw teamsResult.error
   if (matchesResult.error) throw matchesResult.error
 
-  return {
+  const value: AdminData = {
     competitions: (competitionsResult.data ?? []).map(row => ({
       id: row.id, name: row.name, country: row.country ?? '', region: row.region,
       tier: row.tier, flag: row.flag, kind: row.kind, dataStatus: 'seed' as const
@@ -30,6 +49,8 @@ export async function readAdminData(): Promise<AdminData> {
       awayTeamId: row.away_team_id, kickoffAt: row.kickoff_at, status: row.status
     }))
   }
+  cacheAdminData(value)
+  return value
 }
 
 export async function writeAdminData(value: AdminData, previous: AdminData): Promise<void> {
@@ -69,6 +90,7 @@ export async function writeAdminData(value: AdminData, previous: AdminData): Pro
   await deleteRemoved('competitions', previous.competitions, value.competitions)
   await deleteRemoved('teams', previous.teams, value.teams)
   await deleteRemoved('matches', previous.matches, value.matches)
+  cacheAdminData(value)
 }
 
 export function makeId(prefix: string): string {
