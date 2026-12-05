@@ -843,3 +843,94 @@ body{font-size:14px}
  .match-centre-tabs button{font-size:12px}
  .match-centre-side b{font-size:11px}
 }
+
+
+/* Mobile compatibility pass — consolidated overrides for narrow screens. */
+html { -webkit-text-size-adjust: 100%; }
+body { overflow-x: hidden; }
+#root, .app-shell, .main-content, .admin-dashboard, .account-panel,
+.live-scores, .premium-dashboard { min-width: 0; }
+img, video, iframe { max-width: 100%; }
+button, input, select, textarea { touch-action: manipulation; }
+
+@media (max-width: 640px) {
+  .app-shell { width: 100%; padding-bottom: calc(82px + env(safe-area-inset-bottom)); }
+  .topbar { height: 62px; padding: 0 14px; }
+  .brand { gap: 8px; font-size: 19px; }
+  .brand-mark { width: 33px; height: 33px; }
+  .top-actions { gap: 8px; }
+  .api-status { max-width: 112px; font-size: 7px; letter-spacing: .6px; }
+  .main-content { width: 100%; padding: 22px 14px 18px; }
+  .welcome-row { min-height: 190px; padding-right: 66px; }
+  .welcome-row h1, .page-title h1 { font-size: clamp(30px, 9vw, 43px); letter-spacing: -1.3px; }
+  .welcome-row p, .page-title p { max-width: 100%; line-height: 1.55; }
+  .hero-ball { right: -5px; font-size: 68px; }
+  .live-strip { flex-wrap: wrap; align-items: flex-start; padding: 12px; gap: 9px; }
+  .live-strip > div:nth-child(2) { flex: 1 1 calc(100% - 48px); min-width: 0; }
+  .live-strip > div:nth-child(2) span { line-height: 1.45; }
+  .live-strip button { margin-left: 44px; min-height: 36px; }
+  .section-heading { align-items: flex-start; gap: 10px; }
+  .section-heading h2 { font-size: 19px; line-height: 1.25; }
+  .bottom-nav { justify-content: space-around; padding: 8px 7px calc(8px + env(safe-area-inset-bottom)); }
+  .bottom-nav button { min-width: 0; min-height: 44px; gap: 3px; }
+  .bottom-nav small { font-size: 9px; }
+  .footer-note { padding-bottom: 8px; }
+  .match-date-rail, .match-filter-rail, .match-centre-tabs { max-width: 100%; overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none; }
+  .match-date-rail::-webkit-scrollbar, .match-filter-rail::-webkit-scrollbar, .match-centre-tabs::-webkit-scrollbar { display: none; }
+  .live-score-group, .live-score-card, .match-centre-panel, .match-detail-panel { min-width: 0; }
+  .live-score-teams { grid-template-columns: minmax(0,1fr) 54px minmax(0,1fr); gap: 5px; }
+  .live-score-team { min-width: 0; }
+  .live-score-team b, .match-centre-side b { overflow-wrap: anywhere; }
+  .match-centre-panel { margin-left: 0; margin-right: 0; }
+  .match-centre-hero { grid-template-columns: minmax(0,1fr) 88px minmax(0,1fr); gap: 5px; }
+  .match-centre-score { font-size: clamp(18px, 5vw, 23px); }
+  .match-centre-tabs { justify-content: flex-start; }
+  .league-grid { grid-template-columns: minmax(0,1fr); }
+  .admin-control-room { padding: 18px 12px calc(95px + env(safe-area-inset-bottom)); }
+  .admin-hero { padding: 18px 15px; gap: 14px; border-radius: 14px; }
+  .admin-hero h1 { font-size: 32px; }
+  .admin-hero-status { white-space: normal; max-width: 100%; }
+  .admin-overview-grid { grid-template-columns: repeat(2, minmax(0,1fr)); gap: 8px; }
+  .admin-overview-card { min-width: 0; padding: 11px 9px; }
+  .admin-overview-card > div { min-width: 0; }
+  .admin-overview-card span { overflow-wrap: anywhere; }
+  .admin-operations-panel, .admin-management-panel { padding: 13px; }
+  .admin-operation-grid, .admin-workspace { grid-template-columns: minmax(0,1fr); }
+  .admin-operation-date { min-width: 0; }
+  .admin-operation-date label { min-width: 0; flex: 1 1 100%; }
+  .admin-operation-date input, .admin-operation-date select { width: 100%; max-width: 100%; }
+  .admin-tabs { grid-template-columns: repeat(3, minmax(0,1fr)); gap: 5px; }
+  .admin-tabs button { min-width: 0; flex-wrap: wrap; padding: 9px 3px; font-size: 9px; }
+  .admin-form, .admin-records { min-width: 0; }
+  .admin-record { min-width: 0; }
+  .admin-record > div { min-width: 0; }
+  .premium-user-tools { flex-wrap: wrap; }
+  .premium-search { flex: 1 1 100%; }
+  .premium-user-tools select { width: 100%; min-height: 40px; }
+  .premium-user-row { min-width: 0; flex-wrap: wrap; }
+  .premium-user-info { flex: 1 1 calc(100% - 48px); }
+  .premium-user-badge { margin-left: 42px; }
+  .premium-role-button { margin-left: auto; min-height: 36px; }
+  .premium-payment-panel { max-width: 100%; overflow-x: auto; -webkit-overflow-scrolling: touch; }
+  .premium-payment-table { min-width: 590px; }
+  .account-status-card, .settings-list > div, .account-feature-card { min-width: 0; }
+  .account-status-copy { min-width: 0; overflow-wrap: anywhere; }
+  .admin-login-form input, .admin-form input, .admin-form select,
+  .premium-price-fields input, .premium-search input,
+  .premium-user-tools select { font-size: 16px; }
+  .account-panel { padding-left: 0; padding-right: 0; }
+}
+
+@media (max-width: 380px) {
+  .topbar { padding-left: 10px; padding-right: 10px; }
+  .brand { font-size: 17px; }
+  .api-status { max-width: 88px; font-size: 6px; }
+  .main-content { padding-left: 11px; padding-right: 11px; }
+  .bottom-nav { padding-left: 3px; padding-right: 3px; }
+  .bottom-nav small { font-size: 8px; }
+  .live-score-teams { grid-template-columns: minmax(0,1fr) 46px minmax(0,1fr); gap: 3px; }
+  .live-score-team b { font-size: 9px; }
+  .match-centre-hero { grid-template-columns: minmax(0,1fr) 78px minmax(0,1fr); }
+  .admin-overview-grid { grid-template-columns: minmax(0,1fr); }
+  .admin-tabs button { font-size: 8px; }
+}
