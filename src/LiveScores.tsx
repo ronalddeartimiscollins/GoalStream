@@ -126,7 +126,7 @@ export function LiveScores({ compact = false }: { compact?: boolean }) {
                 setActiveMatchPanel('details')
                 setExpandedMatchId(current => current === match.id && activeMatchPanel === 'details' ? null : match.id)
               }}
-            >View Match Details</button>
+            >View Details</button>
             <button
               type="button"
               className={`match-action-button prediction ${expandedMatchId === match.id && activeMatchPanel === 'prediction' ? 'active' : ''}`}
