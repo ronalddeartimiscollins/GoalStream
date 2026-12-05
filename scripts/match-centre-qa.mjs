@@ -29,13 +29,13 @@ const matches = [
   },
 ]
 const teams = [
-  { id: 'team-river', name: 'River City FC', crest_url: 'https://media.api-sports.io/football/teams/50.png', country: 'Testland', competition_ids: ['competition-premier'] },
+  { id: 'team-river', name: 'River City FC', crest_url: 'https://example.invalid/river.png', country: 'Testland', competition_ids: ['competition-premier'] },
   { id: 'team-harbor', name: 'Harbor United', crest_url: null, country: 'Testland', competition_ids: ['competition-premier'] },
   { id: 'team-mountain', name: 'Mountain Athletic', crest_url: null, country: 'Testland', competition_ids: ['competition-premier'] },
   { id: 'team-lakeside', name: 'Lakeside Rovers', crest_url: null, country: 'Testland', competition_ids: ['competition-premier'] },
 ]
 const competitions = [
-  { id: 'competition-premier', name: 'GoalStream Test Premier League', country: 'Testland', region: 'Europe', tier: 'Top division', flag: '🏆', kind: 'domestic', logo_url: null },
+  { id: 'competition-premier', name: 'GoalStream Test Premier League', country: 'Testland', region: 'Europe', tier: 'Top division', flag: '🏆', kind: 'domestic', logo_url: null, data_status: 'api-football-directory:complete:2026' },
 ]
 const events = [
   {
@@ -87,6 +87,7 @@ try {
     })
     page.on('pageerror', error => failures.push('[' + viewport.name + '] JavaScript error: ' + error.message))
 
+    await page.route('https://example.invalid/**', route => route.abort())
     await page.route('http://127.0.0.1:54321/**', async route => {
       const request = route.request()
       if (request.method() === 'OPTIONS') {
@@ -147,6 +148,7 @@ try {
       const liveCentre = page.locator('[aria-label="Match centre: River City FC vs Harbor United"]')
       await liveCentre.waitFor({ state: 'visible', timeout: 10000 })
       await page.getByText('GOALSTREAM MATCH CENTRE').waitFor()
+      if (await page.locator('.match-centre-side .live-score-crest').count() < 2) failures.push('[' + viewport.name + '] Team crest fallback initials did not render for failed/missing images')
       await page.getByText('Alex Striker').waitFor()
       const score = await page.locator('.match-centre-score').getAttribute('aria-label')
       if (!score?.includes('2 to 1')) failures.push('[' + viewport.name + '] live Match Centre showed wrong score: ' + score)
@@ -184,8 +186,8 @@ try {
       await leagueCard.click()
       await page.getByRole('heading', { name: 'GoalStream Test Premier League' }).waitFor()
       await page.getByText('River City FC').waitFor()
-      const crest = page.locator('img[alt="River City FC"]')
-      if (await crest.getAttribute('src') !== 'https://media.api-sports.io/football/teams/50.png') {
+      const crest = page.locator('.team-crest img')
+      if (await crest.getAttribute('src') !== 'https://example.invalid/river.png') {
         failures.push('[' + viewport.name + '] team badge URL was not rendered')
       }
       const leagueOverflow = await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth)
