@@ -86,5 +86,5 @@ The mobile layout has already passed the seven-viewport smoke workflow, and the 
 ### Change and verification
 
 - Updated `src/LiveScores.tsx` with request cancellation, stale-response protection, safe Myanmar-time formatting for invalid timestamps, and correct added-time ordering for match events.
-- TypeScript and production build verification for this change: GitHub Actions run #58 is pending at the time of this update.
+- TypeScript and production build verification for this change: GitHub Actions run #58 passed.
 - No provider API calls, production database changes, or stream access were performed.
