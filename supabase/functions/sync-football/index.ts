@@ -154,6 +154,7 @@ Deno.serve(async (req: Request) => {
 
     try {
       let competitions = await readAll("competitions", "id,name,country,kind,api_football_id,logo_url,slug,data_status");
+      catalogueCount = competitions.filter((row: any) => String(row.data_status ?? "").startsWith("api-football-directory:")).length;
       const readyMarker = competitions.find((row: any) => String(row.data_status ?? "").startsWith("api-football-directory:ready:"));
       if (!readyMarker) {
         const catalogue = await requestProvider("https://v3.football.api-sports.io/leagues");
@@ -223,6 +224,7 @@ Deno.serve(async (req: Request) => {
         if (markerError) return json({ error: "Catalogue was saved, but its completion marker could not be written.", details: markerError.message }, 500);
         catalogueImported = true;
         competitions = await readAll("competitions", "id,name,country,kind,api_football_id,logo_url,slug,data_status");
+        catalogueCount = catalogueRows.length;
       }
 
       const teams = await readAll("teams", "id,name,country,competition_ids,api_football_id,crest_url,logo_url,slug");
@@ -333,7 +335,7 @@ Deno.serve(async (req: Request) => {
         success: true,
         mode,
         catalogue_imported: catalogueImported,
-        catalogue_competitions: catalogueImported ? catalogueCount : competitions.length,
+        catalogue_competitions: catalogueCount,
         team_leagues_synced: leaguesSynced,
         teams_added: teamsAdded,
         teams_updated: teamsUpdated,
