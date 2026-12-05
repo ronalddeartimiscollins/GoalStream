@@ -6,13 +6,34 @@ export type CompetitionQuery = {
   region?: 'All' | FootballRegion
 }
 
-/** Local-first catalogue access; no API key or paid provider required. */
+const COUNTRY_REGION: Record<string, FootballRegion> = {
+  'laos': 'Asia', 'hong-kong': 'Asia', 'hong kong': 'Asia',
+  'philippines': 'Asia', 'south-korea': 'Asia', 'south korea': 'Asia',
+  'south-africa': 'Africa', 'south africa': 'Africa'
+}
+
+function competitionRegion(item: Competition): FootballRegion {
+  const storedRegion = String(item.region ?? '').trim()
+  if (storedRegion && storedRegion !== 'Continental') return storedRegion as FootballRegion
+  if (item.kind === 'continental') return 'Continental'
+  const country = String(item.country ?? '').trim().toLocaleLowerCase()
+  return COUNTRY_REGION[country] ?? (storedRegion === 'Continental' ? 'Asia' : 'Europe')
+}
+
+/** Local-first catalogue access; normalize regions and prefer shared database records. */
 export function listCompetitions(query: CompetitionQuery = {}): Competition[] {
   const search = (query.search ?? '').trim().toLocaleLowerCase()
-  return [...competitions, ...readAdminData().competitions].filter(item => {
-    const regionMatches = !query.region || query.region === 'All' || item.region === query.region
+  const records = new Map<string, Competition>()
+  for (const item of competitions) records.set(item.id, item)
+  for (const item of readAdminData().competitions) records.set(item.id, item)
+
+  return [...records.values()].filter(item => {
+    const region = query.region ?? 'All'
+    const actualRegion = competitionRegion(item)
+    const regionMatches = region === 'All'
+      || (region === 'Continental' ? item.kind === 'continental' : actualRegion === region)
     const searchMatches = !search || [item.name, item.country, item.region, item.tier]
-      .some(value => value.toLocaleLowerCase().includes(search))
+      .some(value => String(value ?? '').toLocaleLowerCase().includes(search))
     return regionMatches && searchMatches
   })
 }
