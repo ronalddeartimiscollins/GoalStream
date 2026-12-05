@@ -510,3 +510,15 @@
 .admin-control-room .admin-tabs button{border-radius:9px}
 @media(max-width:850px){.admin-overview-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.admin-control-room{padding:25px 18px 100px}}
 @media(max-width:600px){.admin-hero{align-items:flex-start;flex-direction:column;padding:21px}.admin-hero-status{white-space:normal}.admin-operations-panel,.admin-management-panel{padding:15px}.admin-operation-grid{grid-template-columns:1fr}.admin-operation-date{flex-wrap:wrap}.admin-operation-date label{min-width:calc(100% - 52px)}.admin-operation-date>button{margin-left:48px}.admin-premium-wrap .premium-dashboard{padding:15px}.admin-overview-card{padding:13px;gap:10px}.admin-overview-icon{width:34px;height:34px}.admin-overview-card b{font-size:21px}}
+
+/* Clearer hierarchy for admin tools and optional advanced manual controls */
+.admin-advanced-panel{margin:0 0 20px;border:1px solid #ffffff16;border-radius:15px;background:#101923;overflow:hidden}
+.admin-advanced-panel>summary{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:17px 20px;cursor:pointer;list-style:none;color:#eaf0f4}
+.admin-advanced-panel>summary::-webkit-details-marker{display:none}
+.admin-advanced-panel>summary>span:first-child{display:grid;gap:5px}
+.admin-advanced-panel>summary b{font:600 13px 'Space Grotesk'}
+.admin-advanced-panel>summary small{font-size:10px;color:#8796a3}
+.admin-advanced-chevron{width:27px;height:27px;display:grid;place-items:center;border:1px solid #ffffff1c;border-radius:8px;color:#c8f169;font-size:18px;transition:transform .2s}
+.admin-advanced-panel[open] .admin-advanced-chevron{transform:rotate(45deg)}
+.admin-advanced-panel .admin-management-panel{margin:0;border:0;border-top:1px solid #ffffff12;border-radius:0;box-shadow:none}
+@media(max-width:600px){.admin-advanced-panel>summary{padding:15px}}
