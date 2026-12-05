@@ -71,3 +71,29 @@ export const initialFootballData = {
   matches: [] as FootballMatch[],
   standings: [] as LeagueStanding[]
 }
+
+
+import { teams } from './data/teams'
+
+export type TeamQuery = {
+  search?: string
+  competitionId?: string
+}
+
+/** Search the verified local team catalogue. */
+export function listTeams(query: TeamQuery = {}): FootballTeam[] {
+  const search = (query.search ?? '').trim().toLocaleLowerCase()
+  return teams.filter(team => {
+    const competitionMatches = !query.competitionId || team.competitionIds.includes(query.competitionId)
+    const searchMatches = !search || [team.name, team.country].some(value => value.toLocaleLowerCase().includes(search))
+    return competitionMatches && searchMatches
+  })
+}
+
+export function getTeamById(id: string): FootballTeam | undefined {
+  return teams.find(team => team.id === id)
+}
+
+export function getTeamsCount(competitionId?: string): number {
+  return listTeams({ competitionId }).length
+}
