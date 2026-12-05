@@ -122,3 +122,24 @@ The mobile layout has already passed the seven-viewport smoke workflow, and the 
 - Aligned the client query window and date rail to the same rolling period. This makes upcoming fixtures available for the next week when the existing scheduled sync populates them.
 - API-Football recommends once-daily fixture calls when no fixtures are in progress; the current two-hour schedule is existing production configuration and was not changed.
 - The branch changes have not been deployed to Render or Supabase. The production cron and database remain unchanged.
+
+## Additional live database and security review — 2026-12-05
+
+### Read-only production evidence
+
+- Rechecked the connected GoalStream Supabase project (ioxmfljfrflywuucryxf) using read-only catalog queries and table metadata.
+- The project is healthy. Public schema currently includes user_roles, competitions, teams, matches, broadcasts, match_events, api_request_usage, premium_plans, and premium_payments.
+- Current fixture snapshot: 223 matches have status live, 0 are finished, 0 are scheduled, 94 live rows have kickoffs more than three hours old, and 0 matches have kickoffs in the next seven days. This reinforces the stale-ingestion / missing-upcoming-fixtures finding. The feature-branch sync change has not been deployed, so this is the current production state, not a verification of the proposed fix.
+- Supabase migration history currently lists nine versions. The repository's supabase/migrations directory contains only two files: the unrecorded user_roles migration and the recorded revoke_public_execute_rls_auto_enable hardening migration. Eight live baseline/schema/scheduler migrations are not represented in the repository. Do not run a fresh-project migration sequence or create replacement baseline migrations until the exact applied schema history is recovered and reconciled.
+- RLS is enabled on all nine public tables. Policies are present for the public catalogue/match data, admin-managed writes, approved Myanmar broadcasts, and users reading their own role.
+- The core catalogue tables (competitions, teams, matches, match_events, and broadcasts) currently grant broad table-level privileges to anon and/or authenticated; RLS policies still constrain which rows/actions are permitted. In particular, no anonymous write policies were found. This is not evidence of an immediately exploitable anonymous write path, but it is broader than least-privilege grants require. Recommend reviewing/revoking unnecessary anonymous DML privileges in a versioned migration after migration history is reconciled.
+- api_request_usage, premium_payments, and premium_plans have RLS enabled and no browser-role grants/policies in the inspected snapshot. Keep them server-only unless a specific client use case is designed and reviewed.
+- Several admin ALL policies use direct auth.uid() calls rather than scalar subqueries. Existing advisor findings also include policy-overlap/init-plan warnings. Review and tune the exact policies in a migration only after baseline reconciliation; no production policy or grant was changed.
+- The Premium Edge Function assigns the premium role through an explicit administrator action. Since no payment provider is connected, this is a manual entitlement, not evidence of a paid subscription. UI copy should distinguish manual access from verified paid billing.
+
+### Updated verification and boundaries
+
+- Latest feature-branch TypeScript/production build passed: GitHub Actions run #85.
+- Latest feature-branch Deno Edge Function check passed: run #23.
+- Latest mobile viewport workflow passed: run #8. This exercises the existing Render test URL and is layout smoke coverage, not a complete functional/backend test.
+- No production database rows, grants, policies, migrations, cron jobs, Edge Functions, Cloudflare resources, or DNS were changed.
