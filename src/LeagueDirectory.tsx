@@ -5,10 +5,10 @@ import type { FootballTeam } from './footballData'
 import { supabase } from './supabase'
 import type { FootballRegion, Competition } from './data/competitions'
 
-type DirectoryCompetition = Competition & { logoUrl?: string }
+type DirectoryCompetition = Competition & { logoUrl?: string; directoryStatus?: string | null }
 type CompetitionRow = {
   id: string; name: string; country: string | null; region: string | null
-  tier: string | null; flag: string | null; kind: string | null; logo_url: string | null
+  tier: string | null; flag: string | null; kind: string | null; logo_url: string | null; data_status?: string | null
 }
 type TeamRow = {
   id: string; name: string; country: string | null; competition_ids: string[] | null; crest_url: string | null
@@ -68,7 +68,8 @@ function toCompetition(row: CompetitionRow): DirectoryCompetition {
     : kind === 'continental' ? 'Continental' : (CONTINENT_COUNTRIES[country] ?? 'Europe')
   return {
     id: row.id, name: row.name, country, region, tier: row.tier || (kind === 'continental' ? 'Continental' : 'League'),
-    flag: row.flag || COUNTRY_FLAGS[country] || '🌍', kind, dataStatus: 'seed',
+    flag: row.flag || COUNTRY_FLAGS[country] || '🌍', kind, dataStatus: row.data_status || 'seed',
+    directoryStatus: row.data_status,
     ...(row.logo_url ? { logoUrl: row.logo_url } : {})
   }
 }
@@ -86,7 +87,7 @@ async function fetchAllCompetitions(): Promise<DirectoryCompetition[]> {
   const rows: CompetitionRow[] = []
   for (let from = 0; ; from += 1000) {
     const { data, error } = await supabase.from('competitions')
-      .select('id,name,country,region,tier,flag,kind,logo_url')
+      .select('id,name,country,region,tier,flag,kind,logo_url,data_status')
       .eq('is_active', true).order('name').order('id').range(from, from + 999)
     if (error) throw error
     const batch = (data ?? []) as CompetitionRow[]
@@ -182,11 +183,11 @@ function TeamDirectory({competition,onBack}:{competition:DirectoryCompetition;on
   return <section className="team-directory">
     <button className="back-link" onClick={onBack}><ArrowLeft size={15}/> Back to leagues</button>
     <div className="page-title"><span className="eyebrow">{competition.country.toUpperCase()} · {competition.tier.toUpperCase()}</span><h1>{competition.name}</h1><p>Clubs registered to this competition.</p></div>
-    <div className="league-summary"><Users size={18}/><div><b>{allTeams.length.toLocaleString()} teams</b><span>Verified club records with team badges where available</span></div></div>
+    <div className="league-summary"><Users size={18}/><div><b>{allTeams.length.toLocaleString()} teams</b><span>{loading?'Loading verified club records…':competition.directoryStatus?.includes(':pending:')?'Club list is queued for verified provider import. It is added in daily batches.':'Verified club records with team badges where available'}</span></div></div>
     <label className="league-search"><Search size={17}/><input value={query} onChange={event=>setQuery(event.target.value)} placeholder="Search teams…" aria-label="Search teams"/></label>
     {loadError&&<div className="league-load-note" role="status">{loadError}</div>}
     {loading?<div className="team-empty"><Users size={30}/><b>Loading clubs…</b></div>:teams.length?<div className="team-grid">{teams.map(team=><article className="team-card" key={team.id}>
-      <div className="team-crest">{team.crestUrl?<img src={team.crestUrl} alt={team.name} loading="lazy"/>:<span>{team.name.slice(0,2).toUpperCase()}</span>}</div>
+      <div className="team-crest">{team.crestUrl&&<img src={team.crestUrl} alt="" loading="lazy" onError={event=>{event.currentTarget.style.display='none';const fallback=event.currentTarget.nextElementSibling as HTMLElement|null;if(fallback)fallback.style.display='grid'}}/>}<span style={{display:team.crestUrl?'none':'grid'}} aria-hidden="true">{team.name.slice(0,2).toUpperCase()}</span></div>
       <div><b>{team.name}</b><span>{team.country||competition.country}</span></div>
     </article>)}</div>:<div className="team-empty"><Users size={30}/><b>{query?'No teams match your search':'No linked clubs yet'}</b><p>{query?'Try another club name or clear your search.':'This competition is listed, but no verified club records are currently linked to it.'}</p></div>}
     <div className="league-rights-note"><ShieldCheck size={16}/><span>Club listings are informational and do not indicate live broadcast availability.</span></div>
