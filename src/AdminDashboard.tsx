@@ -1,18 +1,19 @@
 import { useEffect, useMemo, useState, type FormEvent } from 'react'
-import { ArrowLeft, Trash2, Pencil, ShieldAlert, Save, Database, Trophy, Users, CalendarDays } from 'lucide-react'
+import { ArrowLeft, Trash2, Pencil, ShieldAlert, Save, Database, Trophy, Users, CalendarDays, RefreshCw } from 'lucide-react'
 import { competitions as seedCompetitions, type Competition } from './data/competitions'
 import type { FootballMatch, FootballTeam } from './footballData'
-import { makeId, loadAdminData, writeAdminData, type AdminData } from './adminStore'
+import { makeId, loadAdminData, writeAdminData, type AdminData } from './adminStore'\nimport { supabase } from './supabase'
 type Section='competitions'|'teams'|'matches'
 const toLocalDateTimeInput=(value:string)=>{const d=new Date(value);const pad=(n:number)=>String(n).padStart(2,'0');return `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`}
 const fresh=():AdminData=>({competitions:[],teams:[],matches:[]})
 export function AdminDashboard({onBack}:{onBack:()=>void}){
- const [data,setData]=useState<AdminData>(fresh),[section,setSection]=useState<Section>('competitions'),[editing,setEditing]=useState<string|null>(null),[message,setMessage]=useState(''),[loading,setLoading]=useState(true)
+ const [data,setData]=useState<AdminData>(fresh),[section,setSection]=useState<Section>('competitions'),[editing,setEditing]=useState<string|null>(null),[message,setMessage]=useState(''),[loading,setLoading]=useState(true),[syncing,setSyncing]=useState(false),[syncMessage,setSyncMessage]=useState('')
  useEffect(()=>{let active=true;loadAdminData().then(value=>{if(active)setData(value)}).catch(error=>{if(active)setMessage(error instanceof Error?error.message:'Could not load records from the database.')}).finally(()=>{if(active)setLoading(false)});return()=>{active=false}},[])
  const [comp,setComp]=useState<{name:string;country:string;region:Competition['region'];tier:string;flag:string;kind:Competition['kind']}>({name:'',country:'',region:'Europe',tier:'Top division',flag:'🌍',kind:'domestic'})
  const [team,setTeam]=useState({name:'',country:'',competitionId:'',crestUrl:''})
  const [match,setMatch]=useState({competitionId:'',homeTeamId:'',awayTeamId:'',kickoffAt:'',status:'scheduled' as FootballMatch['status']})
  const allComps=useMemo(()=>seedCompetitions.concat(data.competitions),[data.competitions]),allTeams=data.teams
+ const syncLiveScores=async()=>{if(!supabase){setSyncMessage('Supabase is not configured.');return}setSyncing(true);setSyncMessage('Checking live fixtures with API-Football…');try{const {data:result,error}=await supabase.functions.invoke('sync-football',{body:{mode:'live'}});if(error)throw error;if(result?.error)throw new Error(result.error);const freshData=await loadAdminData();setData(freshData);setSyncMessage(`Sync complete: ${result.received} fixtures received, ${result.inserted} new and ${result.updated} updated. API requests remaining today: ${result.quota?.remaining??'unknown'}.`)}catch(error){setSyncMessage(error instanceof Error?error.message:'Live score sync failed. Check the API key and admin access.')}finally{setSyncing(false)}}
  const save=async(next:AdminData)=>{setMessage('Saving to database…');try{await writeAdminData(next,data);setData(next);setEditing(null);setMessage('Saved to the GoalStream database.')}catch(error){setMessage(error instanceof Error?error.message:'Could not save to the database.')}}
  const reset=()=>{setEditing(null);setComp({name:'',country:'',region:'Europe',tier:'Top division',flag:'🌍',kind:'domestic'});setTeam({name:'',country:'',competitionId:'',crestUrl:''});setMatch({competitionId:'',homeTeamId:'',awayTeamId:'',kickoffAt:'',status:'scheduled'})}
  const edit=(id:string)=>{setEditing(id);if(section==='competitions'){const x=data.competitions.find(v=>v.id===id);if(x)setComp({name:x.name,country:x.country,region:x.region,tier:x.tier,flag:x.flag,kind:x.kind})}if(section==='teams'){const x=data.teams.find(v=>v.id===id);if(x)setTeam({name:x.name,country:x.country,competitionId:x.competitionIds[0]||'',crestUrl:x.crestUrl||''})}if(section==='matches'){const x=data.matches.find(v=>v.id===id);if(x)setMatch({competitionId:x.competitionId,homeTeamId:x.homeTeamId,awayTeamId:x.awayTeamId,kickoffAt:toLocalDateTimeInput(x.kickoffAt),status:x.status})}}
@@ -27,7 +28,7 @@ export function AdminDashboard({onBack}:{onBack:()=>void}){
  return <section className="admin-dashboard">
  <button className="back-link" onClick={onBack}><ArrowLeft size={15}/> Back to Settings</button>
  <div className="page-title"><span className="eyebrow">GOALSTREAM CONTROL ROOM</span><h1>Admin dashboard</h1><p>Manage your football catalogue.</p></div>
- <div className="admin-warning"><ShieldAlert size={18}/><div><b>Database connected</b><span>Records are now stored in the shared GoalStream database. Only authorised admins can change them.</span></div></div>
+ <div className="admin-warning"><ShieldAlert size={18}/><div><b>Database connected</b><span>Records are now stored in the shared GoalStream database. Only authorised admins can change them.</span></div></div>\n <div className="admin-sync-card"><div><b>Live score data</b><span>Fetch current live fixtures from API-Football. Only administrators can run a sync.</span></div><button type="button" className="admin-sync-button" onClick={syncLiveScores} disabled={syncing}><RefreshCw size={14} className={syncing?'spin':''}/>{syncing?'Syncing…':'Sync live scores'}</button>{syncMessage&&<p role="status">{syncMessage}</p>}</div>
  <div className="admin-stats"><div><Trophy/><b>{allComps.length}</b><span>Leagues</span></div><div><Users/><b>{allTeams.length}</b><span>Teams</span></div><div><CalendarDays/><b>{data.matches.length}</b><span>Matches</span></div></div>
  <div className="admin-tabs">{nav.map(({id,label,Icon,count})=><button key={id} className={section===id?'selected':''} onClick={()=>{setSection(id);reset();setMessage('')}}><Icon size={15}/>{label}<span>{count}</span></button>)}</div>
  <form className="admin-form" onSubmit={submit}>
