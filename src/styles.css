@@ -1366,3 +1366,14 @@ body{
   pointer-events:auto;
   touch-action:manipulation;
 }
+
+/* Ensure the detached fixed navigation wins hit-testing over the content shell. */
+.app-shell{position:relative;z-index:0}
+.bottom-nav{
+  position:fixed!important;
+  inset:auto 0 0 0;
+  z-index:1000!important;
+  pointer-events:auto!important;
+  transform:translateZ(0);
+}
+.bottom-nav button{pointer-events:auto!important}
