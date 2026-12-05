@@ -38,6 +38,7 @@ export function LiveScores({ compact = false }: { compact?: boolean }) {
   const [refreshing, setRefreshing] = useState(false)
   const [error, setError] = useState('')
   const [expandedMatchId, setExpandedMatchId] = useState<string | null>(null)
+  const [activeMatchPanel, setActiveMatchPanel] = useState<'details' | 'prediction'>('details')
 
   const load = useCallback(async (manual = false) => {
     if (!supabase) { setError('GoalStream database is not configured.'); setLoading(false); return }
@@ -116,21 +117,34 @@ export function LiveScores({ compact = false }: { compact?: boolean }) {
             <div className={match.status === 'live' ? 'live-score-number live' : 'live-score-number'}>{hasScore ? `${match.home_score} – ${match.away_score}` : 'vs'}</div>
             <div className="live-score-team away">{away?.crest_url ? <img src={away.crest_url} alt="" loading="lazy"/> : <span className="live-score-crest">{initials(away?.name ?? 'Away')}</span>}<b>{away?.name ?? 'Away team'}</b></div>
           </div>
-          <button
-            type="button"
-            className="match-details-toggle"
-            aria-expanded={expandedMatchId === match.id}
-            onClick={() => setExpandedMatchId(current => current === match.id ? null : match.id)}
-          >
-            {expandedMatchId === match.id ? 'Hide match details' : 'View match details'}
-            <span>{expandedMatchId === match.id ? '−' : '+'}</span>
-          </button>
-          {expandedMatchId === match.id && <section className="match-detail-panel" aria-label={`Match details: ${home?.name ?? 'Home'} vs ${away?.name ?? 'Away'}`}>
+          <div className="match-action-row" aria-label="Match actions">
+            <button
+              type="button"
+              className={`match-action-button ${expandedMatchId === match.id && activeMatchPanel === 'details' ? 'active' : ''}`}
+              aria-expanded={expandedMatchId === match.id && activeMatchPanel === 'details'}
+              onClick={() => {
+                setActiveMatchPanel('details')
+                setExpandedMatchId(current => current === match.id && activeMatchPanel === 'details' ? null : match.id)
+              }}
+            >View Match Details</button>
+            <button
+              type="button"
+              className={`match-action-button prediction ${expandedMatchId === match.id && activeMatchPanel === 'prediction' ? 'active' : ''}`}
+              aria-expanded={expandedMatchId === match.id && activeMatchPanel === 'prediction'}
+              onClick={() => {
+                setActiveMatchPanel('prediction')
+                setExpandedMatchId(current => current === match.id && activeMatchPanel === 'prediction' ? null : match.id)
+              }}
+            >Prediction</button>
+          </div>
+          {expandedMatchId === match.id && <section className="match-detail-panel" aria-label={`${activeMatchPanel === 'details' ? 'Match details' : 'Prediction'}: ${home?.name ?? 'Home'} vs ${away?.name ?? 'Away'}`}>
             <div className="match-detail-heading">
-              <span className="prediction-kicker">MATCH CENTRE</span>
-              <h3>Match insights</h3>
+              <span className="prediction-kicker">{activeMatchPanel === 'details' ? 'MATCH CENTRE' : 'MATCH PREDICTION'}</span>
+              <h3>{activeMatchPanel === 'details' ? 'Match Details' : 'Prediction'}</h3>
             </div>
-            {(eventsByMatch.get(match.id)?.length ?? 0) > 0 && <details className="live-score-events" open>
+            {activeMatchPanel === 'details' && <>
+              <div className="match-detail-summary"><span>{home?.name ?? 'Home'}</span><b>{hasScore ? `${match.home_score} – ${match.away_score}` : 'vs'}</b><span>{away?.name ?? 'Away'}</span><small>{statusLabel(match)}</small></div>
+              {(eventsByMatch.get(match.id)?.length ?? 0) > 0 && <details className="live-score-events" open>
               <summary>Match events ({eventsByMatch.get(match.id)?.length})</summary>
               <ol>{eventsByMatch.get(match.id)?.map(event => {
                 const eventTeam = event.team_id ? teamById.get(event.team_id)?.name : null
@@ -140,7 +154,9 @@ export function LiveScores({ compact = false }: { compact?: boolean }) {
                   <span><b>{event.event_type}</b>{event.detail ? ` · ${event.detail}` : ''}{event.player_name ? ` — ${event.player_name}` : ''}{event.related_player_name ? ` (Assist: ${event.related_player_name})` : ''}{eventTeam ? ` · ${eventTeam}` : ''}</span>
                 </li>
               })}</ol>
-            </details>}
+              </details>}
+            </>}
+            {activeMatchPanel === 'prediction' && <>
             <div className="prediction-section">
               <div className="prediction-section-title"><b>Match Winner (1X2)</b><span>Probability</span></div>
               <div className="prediction-outcomes three">
@@ -156,6 +172,7 @@ export function LiveScores({ compact = false }: { compact?: boolean }) {
               <div className="prediction-section"><div className="prediction-section-title"><b>Correct Score</b></div><div className="correct-score-placeholder">— : —</div></div>
             </div>
             <p className="prediction-unavailable">Predictions unavailable · verified data source not connected.</p>
+            </>}
           </section>}
         </article>
       })}</div>}
