@@ -23,7 +23,19 @@ export function LeagueDirectory(){
  useEffect(()=>{
   let cancelled=false
   async function loadLeagueLogos(){
-   // One directory request replaces 52 separate scoreboard requests.
+   const cacheKey='goalstream-league-logos-v1'
+   const cacheTtl=24*60*60*1000
+   try{
+    const cached=localStorage.getItem(cacheKey)
+    if(cached){
+     const parsed=JSON.parse(cached) as {savedAt?:number;logos?:Record<string,string>}
+     if(parsed.savedAt && Date.now()-parsed.savedAt<cacheTtl && parsed.logos){
+      if(!cancelled)setLeagueLogos(parsed.logos)
+      return
+     }
+    }
+   }catch{/* Ignore an unavailable or invalid browser cache. */}
+   // One directory request, cached for 24 hours, replaces 52 separate scoreboard requests.
    try{
     const response=await fetch('https://site.api.espn.com/apis/site/v2/sports/soccer')
     if(!response.ok)throw new Error('League logo directory unavailable')
@@ -38,7 +50,10 @@ export function LeagueDirectory(){
      const logo=match?.logos?.find((item:{href?:string})=>typeof item.href==='string'&&item.href.startsWith('https://a.espncdn.com/'))
      if(logo?.href)next[competition.id]=logo.href
     }
-    if(!cancelled)setLeagueLogos(next)
+    if(!cancelled){
+     setLeagueLogos(next)
+     try{localStorage.setItem(cacheKey,JSON.stringify({savedAt:Date.now(),logos:next}))}catch{/* Cache is optional. */}
+    }
    }catch(error){console.warn('League logos could not be loaded:',error)}
   }
   void loadLeagueLogos()
