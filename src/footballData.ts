@@ -1,4 +1,5 @@
 import { competitions, type Competition, type FootballRegion } from './data/competitions'
+import { readAdminData } from './adminStore'
 
 export type CompetitionQuery = {
   search?: string
@@ -8,7 +9,7 @@ export type CompetitionQuery = {
 /** Local-first catalogue access; no API key or paid provider required. */
 export function listCompetitions(query: CompetitionQuery = {}): Competition[] {
   const search = (query.search ?? '').trim().toLocaleLowerCase()
-  return competitions.filter(item => {
+  return [...competitions, ...readAdminData().competitions].filter(item => {
     const regionMatches = !query.region || query.region === 'All' || item.region === query.region
     const searchMatches = !search || [item.name, item.country, item.region, item.tier]
       .some(value => value.toLocaleLowerCase().includes(search))
@@ -83,7 +84,7 @@ export type TeamQuery = {
 /** Search the verified local team catalogue. */
 export function listTeams(query: TeamQuery = {}): FootballTeam[] {
   const search = (query.search ?? '').trim().toLocaleLowerCase()
-  return teams.filter(team => {
+  return [...teams, ...readAdminData().teams].filter(team => {
     const competitionMatches = !query.competitionId || team.competitionIds.includes(query.competitionId)
     const searchMatches = !search || [team.name, team.country].some(value => value.toLocaleLowerCase().includes(search))
     return competitionMatches && searchMatches
@@ -91,9 +92,9 @@ export function listTeams(query: TeamQuery = {}): FootballTeam[] {
 }
 
 export function getTeamById(id: string): FootballTeam | undefined {
-  return teams.find(team => team.id === id)
+  return [...teams, ...readAdminData().teams].find(team => team.id === id)
 }
 
-export function getTeamsCount(competitionId?: string): number {
+export function listMatches(): FootballMatch[] { return readAdminData().matches }\n\nexport function getTeamsCount(competitionId?: string): number {
   return listTeams({ competitionId }).length
 }
