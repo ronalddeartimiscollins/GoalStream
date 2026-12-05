@@ -1,0 +1,9 @@
+project_id = "ioxmfljfrflywuucryxf"
+
+# The sync endpoint validates admin JWTs itself and also supports a stored cron secret.
+[functions.sync-football]
+verify_jwt = false
+
+# The premium administration endpoint requires a valid Supabase JWT.
+[functions.premium-admin]
+verify_jwt = true
