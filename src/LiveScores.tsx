@@ -15,6 +15,7 @@ type MatchRow = {
 }
 type TeamRow = { id: string; name: string; crest_url: string | null; country: string | null }
 type CompetitionRow = { id: string; name: string; country: string | null }
+type MatchEventRow = { id: string; match_id: string; event_type: string; minute: number | null; added_time: number | null; team_id: string | null; player_name: string | null; related_player_name: string | null; detail: string | null }
 
 const initials = (name: string) => name.split(/\s+/).slice(0, 2).map(part => part[0] ?? '').join('').toUpperCase()
 const kickoffLabel = (value: string) => new Intl.DateTimeFormat('en-GB', {
@@ -32,6 +33,7 @@ export function LiveScores({ compact = false }: { compact?: boolean }) {
   const [matches, setMatches] = useState<MatchRow[]>([])
   const [teams, setTeams] = useState<TeamRow[]>([])
   const [competitions, setCompetitions] = useState<CompetitionRow[]>([])
+  const [events, setEvents] = useState<MatchEventRow[]>([])
   const [loading, setLoading] = useState(true)
   const [refreshing, setRefreshing] = useState(false)
   const [error, setError] = useState('')
@@ -56,9 +58,16 @@ export function LiveScores({ compact = false }: { compact?: boolean }) {
       ])
       if (teamResult.error) throw teamResult.error
       if (competitionResult.error) throw competitionResult.error
+      const eventResult = rows.length
+        ? await supabase.from('match_events')
+            .select('id,match_id,event_type,minute,added_time,team_id,player_name,related_player_name,detail')
+            .in('match_id', rows.map(row => row.id))
+        : { data: [], error: null }
+      if (eventResult.error) throw eventResult.error
       setMatches(rows)
       setTeams((teamResult.data ?? []) as TeamRow[])
       setCompetitions((competitionResult.data ?? []) as CompetitionRow[])
+      setEvents((eventResult.data ?? []) as MatchEventRow[])
       setError('')
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'Could not load match data.')
@@ -76,6 +85,11 @@ export function LiveScores({ compact = false }: { compact?: boolean }) {
 
   const teamById = useMemo(() => new Map(teams.map(team => [team.id, team])), [teams])
   const competitionById = useMemo(() => new Map(competitions.map(competition => [competition.id, competition])), [competitions])
+  const eventsByMatch = useMemo(() => {
+    const grouped = new Map<string, MatchEventRow[]>()
+    for (const event of events) grouped.set(event.match_id, [...(grouped.get(event.match_id) ?? []), event])
+    return grouped
+  }, [events])
   const ordered = useMemo(() => [...matches].sort((a, b) => {
     const priority = (status: MatchRow['status']) => status === 'live' ? 0 : status === 'scheduled' ? 1 : status === 'finished' ? 2 : 3
     const difference = priority(a.status) - priority(b.status)
@@ -101,6 +115,17 @@ export function LiveScores({ compact = false }: { compact?: boolean }) {
             <div className={match.status === 'live' ? 'live-score-number live' : 'live-score-number'}>{hasScore ? `${match.home_score} – ${match.away_score}` : 'vs'}</div>
             <div className="live-score-team away">{away?.crest_url ? <img src={away.crest_url} alt="" loading="lazy"/> : <span className="live-score-crest">{initials(away?.name ?? 'Away')}</span>}<b>{away?.name ?? 'Away team'}</b></div>
           </div>
+          {(eventsByMatch.get(match.id)?.length ?? 0) > 0 && <details className="live-score-events">
+            <summary>Match events ({eventsByMatch.get(match.id)?.length})</summary>
+            <ol>{eventsByMatch.get(match.id)?.map(event => {
+              const eventTeam = event.team_id ? teamById.get(event.team_id)?.name : null
+              const eventTime = event.minute == null ? '' : `${event.minute}${event.added_time ? `+${event.added_time}` : ''}'`
+              return <li key={event.id}>
+                <time>{eventTime}</time>
+                <span><b>{event.event_type}</b>{event.detail ? ` · ${event.detail}` : ''}{event.player_name ? ` — ${event.player_name}` : ''}{event.related_player_name ? ` (Assist: ${event.related_player_name})` : ''}{eventTeam ? ` · ${eventTeam}` : ''}</span>
+              </li>
+            })}</ol>
+          </details>}
         </article>
       })}</div>}
   </section>
