@@ -82,7 +82,8 @@ export function LiveScores({ compact = false, selectedMatchId = null, onMatchSel
     setActivePanel('overview')
     activeEventLoad.current?.abort()
     setEvents([])
-    if (!selectedMatchId || !supabase) return
+    const client = supabase
+    if (!selectedMatchId || !client) return
 
     let disposed = false
     const fetchEvents = async () => {
@@ -90,7 +91,7 @@ export function LiveScores({ compact = false, selectedMatchId = null, onMatchSel
       const controller = new AbortController()
       activeEventLoad.current = controller
       try {
-        const { data, error } = await supabase.from('match_events')
+        const { data, error } = await client.from('match_events')
           .select('id,match_id,event_type,minute,added_time,team_id,player_name,related_player_name,detail')
           .eq('match_id', selectedMatchId)
           .order('minute', { ascending: true })
