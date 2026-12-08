@@ -115,6 +115,14 @@ try {
         }
       }
       else if (pathname.endsWith('/competitions')) payload = competitions
+      else if (pathname.endsWith('/functions/v1/match-h2h')) payload = {
+        success: true,
+        meetings: [
+          { id: 'history-1', kickoff_at: '2026-10-12T16:00:00Z', status: 'finished', home_score: 2, away_score: 0, home_team_id: 'team-river', away_team_id: 'team-harbor', home_team_name: 'River City FC', away_team_name: 'Harbor United', competition_name: 'GoalStream Test Premier League' },
+          { id: 'history-2', kickoff_at: '2026-08-02T16:00:00Z', status: 'finished', home_score: 1, away_score: 1, home_team_id: 'team-harbor', away_team_id: 'team-river', home_team_name: 'Harbor United', away_team_name: 'River City FC', competition_name: 'GoalStream Test Premier League' },
+        ],
+        currentFixture: { status: 'live', elapsed_minute: 67, home_score: 2, away_score: 1 },
+      }
       else if (pathname.endsWith('/match_events')) {
         const url = new URL(request.url())
         payload = url.searchParams.get('match_id') === 'eq.fixture-live-1' ? events : []
@@ -191,7 +199,9 @@ try {
       await page.getByText('Goals', { exact: true }).waitFor()
       if (await page.locator('.match-centre-stat-card').count() !== 4) failures.push('[' + viewport.name + '] verified event summary did not render all four metric cards')
       await page.getByRole('tab', { name: 'H2H' }).click()
-      await page.getByText('No previous meetings found').waitFor()
+      await page.getByText('Previous meetings').waitFor()
+      await page.getByText('River City FC', { exact: false }).filter({ hasText: '2 : 0' }).waitFor()
+      if (await page.locator('.match-centre-history ol li').count() !== 2) failures.push('[' + viewport.name + '] H2H provider results did not render two verified historical meetings')
       await page.getByRole('tab', { name: 'Line Up' }).click()
       await page.getByText('Lineups are not available yet').waitFor()
 
