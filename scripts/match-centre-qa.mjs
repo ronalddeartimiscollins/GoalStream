@@ -42,6 +42,7 @@ const events = [
     id: 'event-goal-1', match_id: 'fixture-live-1', event_type: 'goal',
     minute: 67, added_time: null, team_id: 'team-river',
     player_name: 'Alex Striker', related_player_name: 'Sam Assist', detail: 'Normal Goal',
+    data_provider: 'API-Football', provider_event_id: 'fixture-live-1:67:team-river:Goal',
   },
 ]
 
@@ -183,6 +184,8 @@ try {
       if (visualMetrics.tabHeight < 44) failures.push('[' + viewport.name + '] Match Centre tab touch target is too short: ' + visualMetrics.tabHeight + 'px')
       if (await page.locator('.match-centre-side img, .match-centre-side .live-score-crest').count() < 2) failures.push('[' + viewport.name + '] Team logos or initials did not render')
       await page.getByText('Alex Striker').waitFor()
+      await page.locator('.match-event-title').getByText('Goal', { exact: true }).waitFor()
+      await page.getByText('Verified · API-Football', { exact: true }).waitFor()
       const score = await page.locator('.match-centre-score').getAttribute('aria-label')
       if (!score?.includes('2 to 1')) failures.push('[' + viewport.name + '] live Match Centre showed wrong score: ' + score)
 
