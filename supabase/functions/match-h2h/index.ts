@@ -120,10 +120,6 @@ Deno.serve(async (req: Request) => {
   if (!homeTeamId || !awayTeamId || homeTeamId === awayTeamId || homeTeamId.length > 128 || awayTeamId.length > 128) {
     return json({ success: false, error: "Choose two different valid teams." }, 400);
   }
-  if (currentProviderMatchId && !/^\d+$/.test(currentProviderMatchId)) {
-    return json({ success: false, error: "The selected match has an invalid provider ID." }, 400);
-  }
-
   console.info("match-h2h configuration validated");
   const admin = createClient(supabaseUrl, serviceKey, { auth: { persistSession: false, autoRefreshToken: false } });
   console.info("match-h2h resolving team mappings", { homeTeamId, awayTeamId });
