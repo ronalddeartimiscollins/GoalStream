@@ -1,5 +1,5 @@
 import { Activity, ArrowLeftRight, CircleAlert, Flag, Goal, ShieldAlert, Video } from 'lucide-react'
-import type { ComponentType } from 'react'
+import type { LucideIcon } from 'lucide-react'
 import './MatchTimeline.css'
 
 export type MatchTimelineEvent = {
@@ -19,7 +19,7 @@ type Props = {
   teamNameById: ReadonlyMap<string, string>
 }
 
-const eventPresentation: Record<string, { label: string; Icon: ComponentType<{ size?: number; 'aria-hidden'?: boolean }> }> = {
+const eventPresentation: Record<string, { label: string; Icon: LucideIcon }> = {
   goal: { label: 'Goal', Icon: Goal },
   own_goal: { label: 'Own goal', Icon: Goal },
   penalty_goal: { label: 'Penalty scored', Icon: Goal },
@@ -73,7 +73,7 @@ export function MatchTimeline({ events, teamNameById }: Props) {
       const people = eventPeople(event)
       const teamName = event.team_id ? teamNameById.get(event.team_id) : null
       return <li className={`match-event-item event-${event.event_type.replace(/[^a-z0-9_-]/gi, '')}`} key={event.id}>
-        <time dateTime={event.minute == null ? undefined : `PT${event.minute}M`}>{eventMinute(event)}</time>
+        <time>{eventMinute(event)}</time>
         <span className="match-event-icon" aria-hidden="true"><Icon size={16}/></span>
         <span className="match-event-copy">
           <b>{presentation.label}</b>
