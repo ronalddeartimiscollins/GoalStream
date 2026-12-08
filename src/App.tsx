@@ -20,6 +20,7 @@ export default function App() {
   const [tab, setTab] = useState<Tab>('Home')
   const [notice, setNotice] = useState(false)
   const [selectedMatchId, setSelectedMatchId] = useState<string | null>(null)
+  const [scheduleFilter, setScheduleFilter] = useState<'all' | 'live' | 'upcoming' | 'results'>('all')
 
   const go = (next: Tab) => { setSelectedMatchId(null); setTab(next) }
 
@@ -33,9 +34,8 @@ export default function App() {
       <Suspense fallback={<div className="page-loading">Loading GoalStream…</div>}>
       {selectedMatchId ? <LiveScores selectedMatchId={selectedMatchId} onBack={() => setSelectedMatchId(null)}/> : <>
         {tab === 'Home' && <>
-          <section className="welcome-row"><div><span className="eyebrow">FOOTBALL FROM AROUND THE WORLD</span><h1>Every match.<br/><em>Every moment.</em></h1><p>Follow live scores, discover fixtures, catch authorised broadcasts and stay close to the game.</p><div className="home-hero-actions"><button onClick={() => go('Watch')}><CirclePlay size={16}/> Watch football</button><button className="secondary" onClick={() => go('Schedule')}>View schedule <ChevronRight size={15}/></button></div></div><div className="hero-ball">⚽</div></section>
-          <section className="live-strip"><div className="live-strip-icon"><Activity size={18}/></div><div><b>Live scores and match centre</b><span>Follow verified scores, upcoming matches and match details.</span></div><button onClick={() => go('Schedule')}>Explore <ChevronRight size={15}/></button></section>
-          <section className="section-block"><div className="section-heading"><div><span className="eyebrow">MATCH CENTRE</span><h2>Live Scores & Upcoming Matches</h2></div><button className="text-link" onClick={() => go('Schedule')}>View all <ChevronRight size={15}/></button></div><LiveScores compact onMatchSelect={setSelectedMatchId}/></section>
+          <section className="home-intro"><span className="eyebrow">FOOTBALL FROM AROUND THE WORLD</span><h1>Football, <em>live.</em></h1><p>Live scores and upcoming fixtures, all in one place.</p></section>
+          <LiveScores compact onMatchSelect={setSelectedMatchId} onViewAllLive={() => { setScheduleFilter('live'); go('Schedule') }} onViewMore={() => { setScheduleFilter('upcoming'); go('Schedule') }}/>
           <section className="home-discovery-grid">
             <button className="home-discovery-card" onClick={() => go('Leagues')}><Trophy size={20}/><span><b>Explore leagues</b><small>Browse competitions and teams</small></span><ChevronRight size={16}/></button>
             <button className="home-discovery-card" onClick={() => go('News')}><Newspaper size={20}/><span><b>Latest football news</b><small>Stories from around the game</small></span><ChevronRight size={16}/></button>
@@ -43,7 +43,7 @@ export default function App() {
           <section className="rights-card"><ShieldCheck size={20}/><div><b>Official broadcasts only</b><p>Video is shown only when a broadcaster or rights holder has approved the feed for GoalStream.</p></div></section>
         </>}
         {tab === 'Watch' && <WatchPage/>}
-        {tab === 'Schedule' && <><PageTitle eyebrow="MATCHDAY" title="Match schedule" sub="Live scores, upcoming fixtures and recent results from around the world."/><LiveScores onMatchSelect={setSelectedMatchId}/></>}
+        {tab === 'Schedule' && <><PageTitle eyebrow="MATCHDAY" title="Match schedule" sub="Live scores, upcoming fixtures and recent results from around the world."/><LiveScores initialFilter={scheduleFilter} onMatchSelect={setSelectedMatchId}/></>}
         {tab === 'News' && <NewsPage/>}
         {tab === 'Profile' && <AccountPanel/>}
         {tab === 'Leagues' && <LeagueDirectory/>}
