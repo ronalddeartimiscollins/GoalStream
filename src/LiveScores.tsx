@@ -136,7 +136,12 @@ export function LiveScores({ compact = false, selectedMatchId = null, onMatchSel
     if (cached && cached.expiresAt > Date.now()) {
       setPreviousMeetings(cached.data.meetings)
       if (cached.data.currentFixture) {
-        setMatches(current => current.map(match => match.id === selected.id ? { ...match, ...cached.data.currentFixture } : match))
+        setMatches(current => {
+          const existing = current.find(match => match.id === selected.id)
+          const update = cached.data.currentFixture!
+          if (!existing || (existing.status === update.status && existing.elapsed_minute === update.elapsed_minute && existing.home_score === update.home_score && existing.away_score === update.away_score)) return current
+          return current.map(match => match.id === selected.id ? { ...match, ...update } : match)
+        })
       }
       setH2hLoading(false)
       return
@@ -160,7 +165,12 @@ export function LiveScores({ compact = false, selectedMatchId = null, onMatchSel
         data: safeResult,
       })
       if (safeResult.currentFixture) {
-        setMatches(current => current.map(match => match.id === selected.id ? { ...match, ...safeResult.currentFixture } : match))
+        setMatches(current => {
+          const existing = current.find(match => match.id === selected.id)
+          const update = safeResult.currentFixture!
+          if (!existing || (existing.status === update.status && existing.elapsed_minute === update.elapsed_minute && existing.home_score === update.home_score && existing.away_score === update.away_score)) return current
+          return current.map(match => match.id === selected.id ? { ...match, ...update } : match)
+        })
       }
     }).catch(cause => {
       if (!disposed) setH2hError(cause instanceof Error ? cause.message : 'Could not load previous meetings.')
