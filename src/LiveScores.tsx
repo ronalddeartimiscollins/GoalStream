@@ -223,7 +223,7 @@ export function LiveScores({ compact = false, selectedMatchId = null, onMatchSel
     try {
       const now = Date.now()
       const from = new Date(now - 2 * 86400000).toISOString()
-      const to = new Date(now + 7 * 86400000).toISOString()
+      const to = new Date(now + 30 * 86400000).toISOString()
       const rows: MatchRow[] = []
       const pageSize = 1000
       for (let page = 0; ; page++) {
@@ -322,7 +322,7 @@ export function LiveScores({ compact = false, selectedMatchId = null, onMatchSel
   const homeUpcomingMatches = useMemo(() => matches
     .filter(match => match.status === 'scheduled' && new Date(match.kickoff_at).getTime() >= Date.now())
     .sort((a, b) => new Date(a.kickoff_at).getTime() - new Date(b.kickoff_at).getTime()).slice(0, 3), [matches])
-  const dateOptions = [0, 1, 2, 3, 4, 5, 6, 7].map(offset => ({ key: dateOffsetKey(offset), label: dateLabel(offset) }))
+  const dateOptions = Array.from({ length: 31 }, (_, offset) => ({ key: dateOffsetKey(offset), label: dateLabel(offset) }))
 
   const selectedMatch = selectedMatchId ? matches.find(match => match.id === selectedMatchId) : null
   const selectedHome = selectedMatch ? teamById.get(selectedMatch.home_team_id) : undefined

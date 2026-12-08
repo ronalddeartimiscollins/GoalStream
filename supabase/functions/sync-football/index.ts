@@ -68,7 +68,7 @@ Deno.serve(async (req: Request) => {
   }
 
   if (isCron) {
-    if (!["live", "logos", "events"].includes(mode)) return json({ error: "The scheduled credential cannot run this sync mode." }, 403);
+    if (!["live", "logos", "events", "upcoming"].includes(mode)) return json({ error: "The scheduled credential cannot run this sync mode." }, 403);
   } else {
     if (!token) return json({ error: "Sign in as an authorised GoalStream admin first." }, 401);
     const { data: authData, error: authError } = await admin.auth.getUser(token);
@@ -445,6 +445,16 @@ Deno.serve(async (req: Request) => {
   let endpoint: string;
   if (mode === "live") {
     endpoint = "https://v3.football.api-sports.io/fixtures?live=all&timezone=Asia%2FYangon";
+  } else if (mode === "upcoming") {
+    // One quota-aware global request retrieves every provider fixture in the next 30 calendar days.
+    // This avoids one API request per league or per date while keeping the full provider response.
+    const fromDate = new Intl.DateTimeFormat("en-CA", {
+      timeZone: "Asia/Yangon", year: "numeric", month: "2-digit", day: "2-digit",
+    }).format(new Date());
+    const toDate = new Date(`${fromDate}T00:00:00.000Z`);
+    toDate.setUTCDate(toDate.getUTCDate() + 30);
+    const throughDate = toDate.toISOString().slice(0, 10);
+    endpoint = `https://v3.football.api-sports.io/fixtures?from=${fromDate}&to=${throughDate}&timezone=Asia%2FYangon`;
   } else if (mode === "date") {
     if (!body.date || !/^\d{4}-\d{2}-\d{2}$/.test(body.date)) return json({ error: "Provide a date in YYYY-MM-DD format." }, 400);
     endpoint = `https://v3.football.api-sports.io/fixtures?date=${body.date}&timezone=Asia%2FYangon`;
@@ -463,23 +473,54 @@ Deno.serve(async (req: Request) => {
   }
 
   const fixtures = Array.isArray(providerPayload.response) ? providerPayload.response : [];
-  const { data: competitionRows, error: competitionReadError } = await admin.from("competitions")
-    .select("id,name,country,api_football_id");
-  if (competitionReadError) return json({ error: "Could not load GoalStream competitions." }, 500);
-  const { data: teamRows, error: teamReadError } = await admin.from("teams")
-    .select("id,name,country,competition_ids,api_football_id,crest_url");
-  if (teamReadError) return json({ error: "Could not load GoalStream teams." }, 500);
-  const { data: existingMatches, error: matchReadError } = await admin.from("matches")
-    .select("id,provider_match_id").not("provider_match_id", "is", null);
-  if (matchReadError) return json({ error: "Could not load existing matches." }, 500);
+  const readAllRows = async (table: string, columns: string) => {
+    const rows: any[] = [];
+    for (let offset = 0; ; offset += 1000) {
+      const { data, error } = await admin.from(table).select(columns).order("id").range(offset, offset + 999);
+      if (error) throw error;
+      const batch = data ?? [];
+      rows.push(...batch);
+      if (batch.length < 1000) break;
+    }
+    return rows;
+  };
 
-  const competitionCache = competitionRows ?? [];
-  const teamCache = teamRows ?? [];
-  const matchCache = existingMatches ?? [];
+  const [competitionRows, teamRows, existingMatches] = await Promise.all([
+    readAllRows("competitions", "id,name,country,api_football_id"),
+    readAllRows("teams", "id,name,country,competition_ids,api_football_id,crest_url"),
+    readAllRows("matches", "id,provider_match_id"),
+  ]);
+  const competitionCache = competitionRows;
+  const teamCache = teamRows;
+  const matchByProviderId = new Map<string, any>(
+    existingMatches.filter((match: any) => match.provider_match_id)
+      .map((match: any) => [String(match.provider_match_id), match])
+  );
+  const competitionByProviderId = new Map<string, any>();
+  const teamByProviderId = new Map<string, any>();
+  const competitionByName = new Map<string, any[]>();
+  const teamByName = new Map<string, any[]>();
+  const competitionUpserts = new Map<string, any>();
+  const teamUpserts = new Map<string, any>();
+  const matchUpserts = new Map<string, any>();
+  const normalName = (value: unknown) => normalise(String(value ?? ""));
+  const keyFor = (name: unknown, country: unknown) => normalName(name) + "|" + normalName(country);
+  for (const row of competitionCache) {
+    if (row.api_football_id) competitionByProviderId.set(String(row.api_football_id), row);
+    const key = keyFor(row.name, row.country);
+    competitionByName.set(key, [...(competitionByName.get(key) ?? []), row]);
+  }
+  for (const row of teamCache) {
+    if (row.api_football_id) teamByProviderId.set(String(row.api_football_id), row);
+    const key = keyFor(row.name, row.country);
+    teamByName.set(key, [...(teamByName.get(key) ?? []), row]);
+  }
+
   let inserted = 0;
   let updated = 0;
   let skipped = 0;
   const errors: string[] = [];
+  const now = new Date().toISOString();
 
   for (const item of fixtures) {
     try {
@@ -487,107 +528,133 @@ Deno.serve(async (req: Request) => {
       const league = item.league;
       const home = item.teams?.home;
       const away = item.teams?.away;
-      if (!fixture?.id || !league?.id || !home?.id || !away?.id || !home?.name || !away?.name) {
+      if (!fixture?.id || !league?.id || !home?.id || !away?.id || !home?.name || !away?.name || !fixture?.date) {
         skipped++;
         continue;
       }
 
-      let competition = competitionCache.find((c: any) => Number(c.api_football_id) === Number(league.id));
+      let competition = competitionByProviderId.get(String(league.id));
       if (!competition) {
-        competition = competitionCache.find((c: any) =>
-          normalise(c.name) === normalise(league.name ?? "") &&
-          (!c.country || !league.country || normalise(c.country) === normalise(league.country)));
+        const exact = (competitionByName.get(keyFor(league.name, league.country)) ?? []).filter((row: any) => !row.api_football_id);
+        if (exact.length === 1) competition = exact[0];
+        else if (exact.length > 1) throw new Error(`Ambiguous competition mapping: ${league.name}`);
       }
       if (!competition) {
         const id = `api-football-league-${league.id}`;
-        const country = league.country ?? "International";
-        const region = regionFor(country);
-        const { data, error } = await admin.from("competitions").upsert({
-          id, name: league.name, slug: id, country, region,
-          tier: league.type ?? "Competition",
-          flag: "🌍",
+        competition = {
+          id, name: league.name, country: league.country ?? "International",
+          api_football_id: Number(league.id),
+        };
+        competitionCache.push(competition);
+        competitionByProviderId.set(String(league.id), competition);
+        competitionUpserts.set(id, {
+          id, name: league.name, slug: id, country: league.country ?? "International",
+          region: regionFor(league.country ?? "International"),
+          tier: league.type ?? "Competition", flag: "🌍",
           kind: league.country ? "domestic" : "continental",
-          data_status: "api-football",
-          api_football_id: league.id,
-          is_active: true,
-        }, { onConflict: "id" }).select("id,name,country,api_football_id").single();
-        if (error || !data) throw new Error(`Competition ${league.name}: ${error?.message ?? "save failed"}`);
-        competition = data;
-        competitionCache.push(data);
+          data_status: "api-football", api_football_id: Number(league.id), is_active: true,
+        });
       } else if (!competition.api_football_id) {
-        const { error } = await admin.from("competitions").update({ api_football_id: league.id }).eq("id", competition.id);
-        if (error) throw error;
-        competition.api_football_id = league.id;
+        competition.api_football_id = Number(league.id);
+        competitionByProviderId.set(String(league.id), competition);
+        competitionUpserts.set(competition.id, { id: competition.id, api_football_id: Number(league.id) });
       }
 
-      const resolveTeam = async (providerTeam: any) => {
-        let team = teamCache.find((t: any) => Number(t.api_football_id) === Number(providerTeam.id));
+      const resolveTeam = (providerTeam: any) => {
+        const providerId = String(providerTeam.id);
+        let team = teamByProviderId.get(providerId);
         if (!team) {
-          team = teamCache.find((t: any) =>
-            normalise(t.name) === normalise(providerTeam.name) &&
-            (!t.country || !providerTeam.country || normalise(t.country) === normalise(providerTeam.country)));
+          const exact = (teamByName.get(keyFor(providerTeam.name, providerTeam.country ?? league.country)) ?? []).filter((row: any) => !row.api_football_id);
+          if (exact.length === 1) team = exact[0];
+          else if (exact.length > 1) throw new Error(`Ambiguous team mapping: ${providerTeam.name}`);
         }
         if (!team) {
-          const id = `api-football-team-${providerTeam.id}`;
-          const { data, error } = await admin.from("teams").upsert({
-            id, name: providerTeam.name, slug: id, country: providerTeam.country ?? league.country ?? "",
-            competition_ids: [competition.id], api_football_id: providerTeam.id, crest_url: providerTeam.logo ?? `https://media.api-sports.io/football/teams/${providerTeam.id}.png`, is_active: true,
-          }, { onConflict: "id" }).select("id,name,country,competition_ids,api_football_id,crest_url").single();
-          if (error || !data) throw new Error(`Team ${providerTeam.name}: ${error?.message ?? "save failed"}`);
-          teamCache.push(data);
-          return data;
+          const id = `api-football-team-${providerId}`;
+          team = {
+            id, name: providerTeam.name, country: providerTeam.country ?? league.country ?? "",
+            competition_ids: [], api_football_id: Number(providerTeam.id),
+            crest_url: providerTeam.logo ?? `https://media.api-sports.io/football/teams/${providerId}.png`,
+          };
+          teamCache.push(team);
+          teamByProviderId.set(providerId, team);
+          teamByName.set(keyFor(team.name, team.country), [...(teamByName.get(keyFor(team.name, team.country)) ?? []), team]);
+          teamUpserts.set(id, {
+            id, name: team.name, slug: id, country: team.country,
+            competition_ids: [competition.id], api_football_id: Number(providerTeam.id),
+            crest_url: team.crest_url, logo_url: team.crest_url, is_active: true,
+          });
+          team.competition_ids = [competition.id];
+          return team;
         }
-        const logoUrl = providerTeam.logo ?? (providerTeam.id ? `https://media.api-sports.io/football/teams/${providerTeam.id}.png` : null);
-        if (logoUrl && !team.crest_url) {
-          const { error } = await admin.from("teams").update({ crest_url: logoUrl }).eq("id", team.id);
-          if (error) throw error;
-          team.crest_url = logoUrl;
-        }
-        if (!team.api_football_id) {
-          const { error } = await admin.from("teams").update({ api_football_id: providerTeam.id }).eq("id", team.id);
-          if (error) throw error;
-          team.api_football_id = providerTeam.id;
-        }
+
         const memberships = Array.isArray(team.competition_ids) ? team.competition_ids : [];
-        if (!memberships.includes(competition.id)) {
-          const { error } = await admin.from("teams").update({ competition_ids: [...memberships, competition.id] }).eq("id", team.id);
-          if (error) throw error;
-          team.competition_ids = [...memberships, competition.id];
+        const nextMemberships = memberships.includes(competition.id) ? memberships : [...memberships, competition.id];
+        const patch: any = { id: team.id };
+        if (!team.api_football_id) {
+          team.api_football_id = Number(providerTeam.id);
+          teamByProviderId.set(providerId, team);
+          patch.api_football_id = Number(providerTeam.id);
         }
+        if (!memberships.includes(competition.id)) {
+          team.competition_ids = nextMemberships;
+          patch.competition_ids = nextMemberships;
+        }
+        if (!team.crest_url && providerTeam.logo) {
+          team.crest_url = providerTeam.logo;
+          patch.crest_url = providerTeam.logo;
+          patch.logo_url = providerTeam.logo;
+        }
+        if (Object.keys(patch).length > 1) teamUpserts.set(team.id, { ...(teamUpserts.get(team.id) ?? {}), ...patch });
         return team;
       };
 
-      const homeTeam = await resolveTeam(home);
-      const awayTeam = await resolveTeam(away);
-      const existing = matchCache.find((m: any) => String(m.provider_match_id) === String(fixture.id));
-      const matchId = existing?.id ?? `api-football-match-${fixture.id}`;
-      const status = statusFor(fixture.status?.short ?? "NS");
-      const scoreHome = item.goals?.home ?? null;
-      const scoreAway = item.goals?.away ?? null;
-      const now = new Date().toISOString();
-      const matchRecord = {
+      const homeTeam = resolveTeam(home);
+      const awayTeam = resolveTeam(away);
+      const providerFixtureId = String(fixture.id);
+      const existing = matchByProviderId.get(providerFixtureId);
+      const matchId = existing?.id ?? `api-football-match-${providerFixtureId}`;
+      matchUpserts.set(matchId, {
         id: matchId,
         competition_id: competition.id,
         home_team_id: homeTeam.id,
         away_team_id: awayTeam.id,
         kickoff_at: fixture.date,
-        status,
+        status: statusFor(fixture.status?.short ?? "NS"),
         venue: fixture.venue?.name ?? null,
-        home_score: scoreHome,
-        away_score: scoreAway,
+        home_score: item.goals?.home ?? null,
+        away_score: item.goals?.away ?? null,
         elapsed_minute: fixture.status?.elapsed ?? null,
-        score_updated_at: status === "live" || scoreHome !== null || scoreAway !== null ? now : null,
+        score_updated_at: statusFor(fixture.status?.short ?? "NS") === "live" || item.goals?.home != null || item.goals?.away != null ? now : null,
         data_provider: "API-Football",
-        provider_match_id: String(fixture.id),
+        provider_match_id: providerFixtureId,
         last_synced_at: now,
-      };
-      const { error } = await admin.from("matches").upsert(matchRecord, { onConflict: "id" });
-      if (error) throw error;
+      });
       if (existing) updated++; else inserted++;
-      if (!existing) matchCache.push({ id: matchId, provider_match_id: String(fixture.id) });
+      matchByProviderId.set(providerFixtureId, { id: matchId, provider_match_id: providerFixtureId });
     } catch (error) {
+      skipped++;
       errors.push(error instanceof Error ? error.message : "Unknown fixture sync error");
     }
+  }
+
+  const upsertInBatches = async (table: string, records: any[]) => {
+    for (let offset = 0; offset < records.length; offset += 100) {
+      const { error } = await admin.from(table).upsert(records.slice(offset, offset + 100), { onConflict: "id" });
+      if (error) throw new Error(`Could not save ${table}: ${error.message}`);
+    }
+  };
+
+  try {
+    await upsertInBatches("competitions", [...competitionUpserts.values()]);
+    await upsertInBatches("teams", [...teamUpserts.values()]);
+    await upsertInBatches("matches", [...matchUpserts.values()]);
+  } catch (error) {
+    return json({
+      error: "Fixture sync could not persist the complete provider response.",
+      details: error instanceof Error ? error.message : "Unknown persistence error",
+      received: fixtures.length,
+      prepared: matchUpserts.size,
+    }, 500);
   }
 
   return json({
@@ -597,8 +664,9 @@ Deno.serve(async (req: Request) => {
     inserted,
     updated,
     skipped,
-    errors: errors.slice(0, 5),
+    errors: errors.slice(0, 10),
     quota: { remaining, limit },
     timezone: "Asia/Yangon",
+    window_days: mode === "upcoming" ? 30 : undefined,
   });
 });
