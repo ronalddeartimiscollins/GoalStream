@@ -232,7 +232,7 @@ try {
       }
       const overviewSelected = await page.getByRole('tab', { name: 'Overview' }).getAttribute('aria-selected')
       if (overviewSelected !== 'true') failures.push('[' + viewport.name + '] Match Centre did not reset to Overview')
-      await page.getByText('No match events recorded').waitFor()
+      await page.getByText('No verified match events recorded').waitFor()
       await page.locator('.match-centre-timeline-section').waitFor({ state: 'visible' })
       const redundantInfoCards = await page.locator('.match-centre-overview .match-centre-info-grid').count()
       if (redundantInfoCards !== 0) failures.push('[' + viewport.name + '] Overview still shows redundant match metadata cards')
