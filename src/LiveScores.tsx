@@ -20,7 +20,7 @@ type CompetitionRow = { id: string; name: string; country: string | null }
 type H2HMeeting = { id: string; kickoff_at: string; status: string; home_score: number; away_score: number; home_team_id: string; away_team_id: string; home_team_name: string; away_team_name: string; competition_name: string }
 type H2HResponse = { success: boolean; meetings: H2HMeeting[]; currentFixture?: { status: MatchRow['status']; elapsed_minute: number | null; home_score: number | null; away_score: number | null } | null; error?: string }
 const h2hCache = new Map<string, { expiresAt: number; data: H2HResponse }>()
-const h2hInFlight = new Map<string, Promise<void>>()
+const h2hInFlight = new Map<string, Promise<H2HResponse>>()
 const H2H_CACHE_TTL = 24 * 60 * 60 * 1000
 
 type MatchEventRow = { id: string; match_id: string; event_type: string; minute: number | null; added_time: number | null; team_id: string | null; player_name: string | null; related_player_name: string | null; detail: string | null }
