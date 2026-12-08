@@ -49,7 +49,8 @@ async function resolveProviderTeamId(
   const budget = await claimProviderRequest(admin);
   if (!budget.allowed) return { error: budget.error, quota: true };
   const endpoint = new URL("https://v3.football.api-sports.io/teams");
-  endpoint.searchParams.set("search", team.name);
+  endpoint.searchParams.set("name", team.name);
+  endpoint.searchParams.set("country", team.country ?? "");
   const response = await fetch(endpoint, { headers: { "x-apisports-key": apiKey } });
   const payload = await response.json().catch(() => ({}));
   if (!response.ok || (payload?.errors && Object.keys(payload.errors).length > 0)) {
@@ -76,6 +77,25 @@ async function resolveProviderTeamId(
   const id = uniqueIds[0];
   providerTeamCache.set(cacheKey, { id, expiresAt: Date.now() + 24 * 60 * 60 * 1000 });
   return { id, cached: false };
+}
+
+
+async function persistVerifiedTeamMapping(team: { id: string; api_football_id?: number | null }, providerId: number, admin: any) {
+  if (team.api_football_id) return;
+  const { data: existing, error: lookupError } = await admin.from("teams")
+    .select("id").eq("api_football_id", providerId).neq("id", team.id).limit(1);
+  if (lookupError) {
+    console.warn("match-h2h verified mapping persistence lookup failed", { teamId: team.id });
+    return;
+  }
+  if ((existing ?? []).length > 0) return;
+  const { error: updateError } = await admin.from("teams")
+    .update({ api_football_id: providerId }).eq("id", team.id).is("api_football_id", null);
+  if (updateError) {
+    console.warn("match-h2h verified mapping persistence failed", { teamId: team.id });
+    return;
+  }
+  console.info("match-h2h verified team mapping persisted", { teamId: team.id, providerId });
 }
 
 Deno.serve(async (req: Request) => {
@@ -123,6 +143,10 @@ Deno.serve(async (req: Request) => {
     return json({ success: false, error: homeMapping.error ?? awayMapping.error ?? "Verified provider team mappings are unavailable." }, quotaExceeded ? 429 : 200);
   }
 
+  await Promise.all([
+    persistVerifiedTeamMapping(homeTeam, homeMapping.id, admin),
+    persistVerifiedTeamMapping(awayTeam, awayMapping.id, admin),
+  ]);
   console.info("match-h2h team mappings resolved", {
     homeProviderId: homeMapping.id, awayProviderId: awayMapping.id,
     homeMappingCached: homeMapping.cached, awayMappingCached: awayMapping.cached,
@@ -133,8 +157,7 @@ Deno.serve(async (req: Request) => {
   const h2h = [homeMapping.id, awayMapping.id].join("-");
   const endpoint = new URL("https://v3.football.api-sports.io/fixtures/headtohead");
   endpoint.searchParams.set("h2h", h2h);
-  endpoint.searchParams.set("last", "20");
-  endpoint.searchParams.set("timezone", "Asia/Yangon");
+    endpoint.searchParams.set("timezone", "Asia/Yangon");
 
   try {
     console.info("match-h2h calling API-Football", { endpoint: endpoint.toString() });
@@ -158,7 +181,7 @@ Deno.serve(async (req: Request) => {
         && Number.isInteger(item?.goals?.away)
         && item?.teams?.home?.id
         && item?.teams?.away?.id;
-    }).sort((a: any, b: any) => new Date(b.fixture.date).getTime() - new Date(a.fixture.date).getTime()).slice(0, 20);
+    }).sort((a: any, b: any) => new Date(b.fixture.date).getTime() - new Date(a.fixture.date).getTime());
 
     const meetings = finished.map((item: any) => {
       const homeProviderId = Number(item.teams.home.id);
