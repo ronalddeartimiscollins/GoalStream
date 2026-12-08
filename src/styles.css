@@ -1397,3 +1397,7 @@ body{
 .match-event-source{margin-top:2px;color:#71818d;font-size:10px!important;letter-spacing:.1px}
 .match-event-retry{margin-top:5px;padding:7px 11px;border:1px solid #ffffff20;border-radius:8px;background:#111925;color:#c8f169;font-size:11px;font-weight:700}
 @media(max-width:640px){.match-event-timeline li.match-event-item{grid-template-columns:42px 24px minmax(0,1fr);gap:8px;padding:13px 0}.match-event-icon{width:24px;height:24px}.match-event-title>b{font-size:12px}.match-event-copy>span{font-size:12px}}
+
+/* A stale provider status must never look like a confirmed live match. */
+.live-score-status.delayed{color:#d2a86d;background:#d2a86d12;border-color:#d2a86d35}
+.match-centre-status.status-delayed{color:#d2a86d}
