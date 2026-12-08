@@ -535,7 +535,7 @@ Deno.serve(async (req: Request) => {
 
       let competition = competitionByProviderId.get(String(league.id));
       if (!competition) {
-        const exact = competitionByName.get(keyFor(league.name, league.country)) ?? [];
+        const exact = (competitionByName.get(keyFor(league.name, league.country)) ?? []).filter((row: any) => !row.api_football_id);
         if (exact.length === 1) competition = exact[0];
         else if (exact.length > 1) throw new Error(`Ambiguous competition mapping: ${league.name}`);
       }
@@ -564,7 +564,7 @@ Deno.serve(async (req: Request) => {
         const providerId = String(providerTeam.id);
         let team = teamByProviderId.get(providerId);
         if (!team) {
-          const exact = teamByName.get(keyFor(providerTeam.name, providerTeam.country ?? league.country)) ?? [];
+          const exact = (teamByName.get(keyFor(providerTeam.name, providerTeam.country ?? league.country)) ?? []).filter((row: any) => !row.api_football_id);
           if (exact.length === 1) team = exact[0];
           else if (exact.length > 1) throw new Error(`Ambiguous team mapping: ${providerTeam.name}`);
         }
