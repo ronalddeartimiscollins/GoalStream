@@ -190,7 +190,9 @@ try {
       await page.getByText('Event summary').waitFor()
       await page.getByText('Goals', { exact: true }).waitFor()
       if (await page.locator('.match-centre-stat-card').count() !== 4) failures.push('[' + viewport.name + '] verified event summary did not render all four metric cards')
-      await page.getByRole('tab', { name: 'H2H' }).click()\n      await page.getByText('No previous meetings found').waitFor()\n      await page.getByRole('tab', { name: 'Line Up' }).click()
+      await page.getByRole('tab', { name: 'H2H' }).click()
+      await page.getByText('No previous meetings found').waitFor()
+      await page.getByRole('tab', { name: 'Line Up' }).click()
       await page.getByText('Lineups are not available yet').waitFor()
 
       await page.getByRole('button', { name: 'Back to matches' }).click()
