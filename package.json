@@ -6,7 +6,8 @@
   "scripts": {
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "check:build": "npm run build && node scripts/check-build-budget.mjs"
   },
   "dependencies": {
     "hls.js": "^1.6.13",

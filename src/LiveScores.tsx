@@ -85,6 +85,7 @@ export function LiveScores({ compact = false, selectedMatchId = null, onMatchSel
   const [filter, setFilter] = useState<MatchFilter>(initialFilter)
   const [selectedDate, setSelectedDate] = useState<string | null>(null)
   const activeLoad = useRef<AbortController | null>(null)
+  const lastSuccessfulLoadAt = useRef(0)
   const activeEventLoad = useRef<AbortController | null>(null)
 
   useEffect(() => {
@@ -253,6 +254,7 @@ export function LiveScores({ compact = false, selectedMatchId = null, onMatchSel
       ])
       for (const result of teamResults) if (result.error) throw result.error
       for (const result of competitionResults) if (result.error) throw result.error
+      lastSuccessfulLoadAt.current = Date.now()
       setMatches(rows)
       setTeams(teamResults.flatMap(result => result.data ?? []) as TeamRow[])
       setCompetitions(competitionResults.flatMap(result => result.data ?? []) as CompetitionRow[])
@@ -271,9 +273,18 @@ export function LiveScores({ compact = false, selectedMatchId = null, onMatchSel
 
   useEffect(() => {
     void load()
-    const interval = window.setInterval(() => { void load() }, 60000)
+    const interval = window.setInterval(() => {
+      if (document.visibilityState === 'visible') void load()
+    }, 60000)
+    const refreshWhenVisible = () => {
+      if (document.visibilityState === 'visible' && Date.now() - lastSuccessfulLoadAt.current >= 60000) {
+        void load()
+      }
+    }
+    document.addEventListener('visibilitychange', refreshWhenVisible)
     return () => {
       window.clearInterval(interval)
+      document.removeEventListener('visibilitychange', refreshWhenVisible)
       activeLoad.current?.abort()
     }
   }, [load])
