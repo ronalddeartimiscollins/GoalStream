@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { RefreshCw, CalendarDays, Activity, ChevronDown, Clock3, ArrowLeft } from 'lucide-react'
+import { RefreshCw, CalendarDays, Activity, ChevronDown, ChevronRight, Clock3, ArrowLeft } from 'lucide-react'
 import { supabase } from './supabase'
 import { MatchTimeline } from './MatchTimeline'
 
@@ -71,7 +71,7 @@ const dateLabel = (offset: number) => {
   return new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Yangon', weekday: 'short', day: 'numeric', month: 'short' }).format(new Date(`${dateOffsetKey(offset)}T12:00:00+06:30`))
 }
 
-export function LiveScores({ compact = false, selectedMatchId = null, onMatchSelect, onBack }: { compact?: boolean; selectedMatchId?: string | null; onMatchSelect?: (matchId: string) => void; onBack?: () => void }) {
+export function LiveScores({ compact = false, selectedMatchId = null, onMatchSelect, onBack, onViewAllLive, onViewMore, initialFilter = 'all' }: { compact?: boolean; selectedMatchId?: string | null; onMatchSelect?: (matchId: string) => void; onBack?: () => void; onViewAllLive?: () => void; onViewMore?: () => void; initialFilter?: MatchFilter }) {
   const [matches, setMatches] = useState<MatchRow[]>([])
   const [teams, setTeams] = useState<TeamRow[]>([])
   const [competitions, setCompetitions] = useState<CompetitionRow[]>([])
@@ -83,7 +83,7 @@ export function LiveScores({ compact = false, selectedMatchId = null, onMatchSel
   const [refreshing, setRefreshing] = useState(false)
   const [error, setError] = useState('')
   const [activePanel, setActivePanel] = useState<MatchPanel>('overview')
-  const [filter, setFilter] = useState<MatchFilter>('all')
+  const [filter, setFilter] = useState<MatchFilter>(initialFilter)
   const [selectedDate, setSelectedDate] = useState<string | null>(null)
   const activeLoad = useRef<AbortController | null>(null)
   const activeEventLoad = useRef<AbortController | null>(null)
@@ -318,6 +318,11 @@ export function LiveScores({ compact = false, selectedMatchId = null, onMatchSel
   }, [filtered, competitionById])
   const visibleGroups = compact ? groups.map(([name, rows]) => [name, rows.slice(0, 5)] as [string, MatchRow[]]).filter(([, rows]) => rows.length) : groups
   const liveCount = matches.filter(match => match.status === 'live').length
+  const homeLiveMatches = useMemo(() => matches.filter(match => match.status === 'live')
+    .sort((a, b) => new Date(a.kickoff_at).getTime() - new Date(b.kickoff_at).getTime()).slice(0, 3), [matches])
+  const homeUpcomingMatches = useMemo(() => matches
+    .filter(match => match.status === 'scheduled' && new Date(match.kickoff_at).getTime() >= Date.now())
+    .sort((a, b) => new Date(a.kickoff_at).getTime() - new Date(b.kickoff_at).getTime()).slice(0, 3), [matches])
   const dateOptions = [-2, -1, 0, 1, 2, 3, 4, 5, 6, 7].map(offset => ({ key: dateOffsetKey(offset), label: dateLabel(offset) }))
 
   const selectedMatch = selectedMatchId ? matches.find(match => match.id === selectedMatchId) : null
@@ -395,6 +400,48 @@ export function LiveScores({ compact = false, selectedMatchId = null, onMatchSel
           </div>}
         </section>
       </>}
+  </section>
+
+  const renderHomeMatchCard = (match: MatchRow) => {
+    const home = teamById.get(match.home_team_id)
+    const away = teamById.get(match.away_team_id)
+    const hasScore = match.home_score !== null && match.away_score !== null
+    return <article className={`live-score-card home-match-card ${match.status === 'live' ? 'is-live' : ''}`} key={match.id}>
+      <button type="button" className="live-score-card-trigger" aria-label={`Open match centre: ${home?.name ?? 'Home team'} versus ${away?.name ?? 'Away team'}, ${statusLabel(match)}`} onClick={() => onMatchSelect?.(match.id)}>
+        <div className="live-score-card-top">
+          <span className={match.status === 'live' ? 'live-score-status live' : 'live-score-status'}>{match.status === 'live' && <i/>}{statusLabel(match)}</span>
+          <span className="home-match-competition">{competitionById.get(match.competition_id)?.name ?? 'Football'}</span>
+        </div>
+        <div className="live-score-teams">
+          <div className="live-score-team"><TeamCrest key={home?.id ?? 'home'} team={home}/><b>{home?.name ?? 'Home team'}</b></div>
+          <div className={match.status === 'live' ? 'live-score-number live' : 'live-score-number'}>{hasScore ? <><strong>{match.home_score}</strong><em>:</em><strong>{match.away_score}</strong></> : <span className="live-score-vs">VS</span>}</div>
+          <div className="live-score-team away"><TeamCrest key={away?.id ?? 'away'} team={away}/><b>{away?.name ?? 'Away team'}</b></div>
+        </div>
+        <div className="live-score-card-bottom">
+          <span><Clock3 size={12}/>{match.status === 'scheduled' ? kickoffLabel(match.kickoff_at) : 'In progress'}</span>
+          <span className="home-match-date">{new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Yangon', day: 'numeric', month: 'short' }).format(new Date(match.kickoff_at))}</span>
+        </div>
+      </button>
+    </article>
+  }
+
+  if (compact) return <section className="live-scores compact home-match-sections" aria-label="Live and upcoming matches">
+    {loading ? <div className="live-scores-empty"><Activity size={22}/><b>Loading match data…</b><p>Fetching verified fixtures and live scores.</p></div>
+      : error ? <div className="live-scores-empty"><b>Match data unavailable</b><p>{error}</p><button type="button" onClick={() => void load(true)}>Try again</button></div>
+      : <>
+        {homeLiveMatches.length > 0 && <section className="home-match-section" aria-labelledby="home-live-heading">
+          <div className="home-match-heading"><div><span className="eyebrow">HAPPENING NOW</span><h2 id="home-live-heading">Live Now <span className="home-live-indicator"><i/> LIVE</span></h2></div></div>
+          <div className="home-match-list">{homeLiveMatches.map(renderHomeMatchCard)}</div>
+          <button type="button" className="home-section-cta" onClick={onViewAllLive}>View All Live Matches <ChevronRight size={16}/></button>
+        </section>}
+        <section className="home-match-section" aria-labelledby="home-upcoming-heading">
+          <div className="home-match-heading"><div><span className="eyebrow">WHAT'S NEXT</span><h2 id="home-upcoming-heading">Upcoming Matches</h2></div></div>
+          {homeUpcomingMatches.length > 0
+            ? <div className="home-match-list">{homeUpcomingMatches.map(renderHomeMatchCard)}</div>
+            : <div className="home-upcoming-empty"><CalendarDays size={19}/><span>No upcoming fixtures are available right now.</span></div>}
+          <button type="button" className="home-section-cta" onClick={onViewMore}>View More <ChevronRight size={16}/></button>
+        </section>
+      </> }
   </section>
 
   return <section className={compact ? 'live-scores compact' : 'live-scores'}>

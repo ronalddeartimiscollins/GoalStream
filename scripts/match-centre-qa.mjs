@@ -152,6 +152,25 @@ try {
       })
       await liveCard.waitFor({ state: 'visible', timeout: 15000 })
 
+      // The homepage now prioritizes live and upcoming fixtures, with focused
+      // links into the corresponding Schedule filters.
+      await page.getByRole('heading', { name: 'Live Now' }).waitFor()
+      await page.getByRole('heading', { name: 'Upcoming Matches' }).waitFor()
+      await page.getByRole('button', { name: /View All Live Matches/ }).click()
+      await page.getByRole('heading', { name: 'Match schedule' }).waitFor()
+      if (!(await page.locator('.match-filter-rail button.selected').textContent())?.trim().startsWith('Live')) {
+        failures.push('[' + viewport.name + '] View All Live Matches did not preselect the Live filter')
+      }
+      await page.getByRole('button', { name: 'Home', exact: true }).click()
+      await page.getByRole('heading', { name: 'Upcoming Matches' }).waitFor()
+      await page.getByRole('button', { name: 'View More', exact: true }).click()
+      await page.getByRole('heading', { name: 'Match schedule' }).waitFor()
+      if (!(await page.locator('.match-filter-rail button.selected').textContent())?.trim().startsWith('Upcoming')) {
+        failures.push('[' + viewport.name + '] View More did not preselect the Upcoming filter')
+      }
+      await page.getByRole('button', { name: 'Home', exact: true }).click()
+      await page.getByRole('heading', { name: 'Live Now' }).waitFor()
+
       if (teamRequestCount < 4) failures.push('[' + viewport.name + '] expected chunked team lookups; saw ' + teamRequestCount + ' requests')
       if (longestTeamRequest > 12000) failures.push('[' + viewport.name + '] team lookup URL exceeded safe size: ' + longestTeamRequest)
       const homeOverflow = await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth)
@@ -251,7 +270,7 @@ try {
         { label: 'Watch', heading: 'Watch football' },
         { label: 'Schedule', heading: 'Match schedule' },
         { label: 'Profile', heading: 'Settings' },
-        { label: 'Home', heading: 'Every match.' },
+        { label: 'Home', heading: 'Football, live.' },
       ]
       for (const item of navigationChecks) {
         await page.getByRole('button', { name: item.label, exact: true }).click()
