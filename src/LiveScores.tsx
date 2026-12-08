@@ -170,10 +170,10 @@ export function LiveScores({ compact = false, selectedMatchId = null, onMatchSel
       })
       if (safeResult.currentFixture) {
         setMatches(current => {
-          const existing = current.find(match => match.id === selected.id)
+          const existing = current.find(match => match.id === selectedMatchId)
           const update = safeResult.currentFixture!
           if (!existing || (existing.status === update.status && existing.elapsed_minute === update.elapsed_minute && existing.home_score === update.home_score && existing.away_score === update.away_score)) return current
-          return current.map(match => match.id === selected.id ? { ...match, ...update } : match)
+          return current.map(match => match.id === selectedMatchId ? { ...match, ...update } : match)
         })
       }
     }).catch(async cause => {
