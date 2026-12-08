@@ -1378,3 +1378,22 @@ body{
 }
 .bottom-nav button{pointer-events:auto!important}
 
+
+/* Verified Match Centre timeline — preserve the approved palette and phone-first spacing. */
+.match-event-timeline li.match-event-item{grid-template-columns:48px 26px minmax(0,1fr);align-items:start;gap:10px;padding:15px 4px}
+.match-event-minute{padding-top:4px;font-size:11px!important;font-variant-numeric:tabular-nums;white-space:nowrap}
+.match-event-icon{display:grid;width:26px;height:26px;place-items:center;border:1px solid #ffffff18;border-radius:8px;background:#ffffff08;color:#aab8c2}
+.match-event-item.tone-goal .match-event-icon{color:#c8f169;border-color:#c8f16945;background:#c8f16912}
+.match-event-item.tone-yellow .match-event-icon{color:#f4d35e;border-color:#f4d35e45;background:#f4d35e12}
+.match-event-item.tone-red .match-event-icon{color:#ff7565;border-color:#ff756545;background:#ff756512}
+.match-event-item.tone-warning .match-event-icon{color:#ffad75;border-color:#ffad7545;background:#ffad7512}
+.match-event-copy{display:grid;gap:4px;min-width:0;color:#b7c2ca;overflow-wrap:anywhere}
+.match-event-title{display:flex;align-items:center;flex-wrap:wrap;gap:8px}
+.match-event-title>b{color:#edf2f5;font-size:13px}
+.match-event-team{padding:3px 7px;border:1px solid #ffffff18;border-radius:20px;color:#9eacb8;font-size:10px!important}
+.match-event-team.home{border-color:#c8f16935;color:#c8f169}
+.match-event-team.away{border-color:#82b7ff35;color:#9bc6ff}
+.match-event-copy>span{font-size:12px;line-height:1.45}
+.match-event-source{margin-top:2px;color:#71818d;font-size:10px!important;letter-spacing:.1px}
+.match-event-retry{margin-top:5px;padding:7px 11px;border:1px solid #ffffff20;border-radius:8px;background:#111925;color:#c8f169;font-size:11px;font-weight:700}
+@media(max-width:640px){.match-event-timeline li.match-event-item{grid-template-columns:42px 24px minmax(0,1fr);gap:8px;padding:13px 0}.match-event-icon{width:24px;height:24px}.match-event-title>b{font-size:12px}.match-event-copy>span{font-size:12px}}
