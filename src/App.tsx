@@ -22,7 +22,7 @@ export default function App() {
   const [selectedMatchId, setSelectedMatchId] = useState<string | null>(null)
   const [scheduleFilter, setScheduleFilter] = useState<'all' | 'live' | 'upcoming' | 'results'>('all')
 
-  const go = (next: Tab) => { setSelectedMatchId(null); setTab(next) }
+  const go = (next: Tab, nextScheduleFilter: 'all' | 'live' | 'upcoming' | 'results' = 'all') => { setSelectedMatchId(null); if (next === 'Schedule') setScheduleFilter(nextScheduleFilter); setTab(next) }
 
   return <div className="app-shell">
     <header className="topbar">
@@ -35,7 +35,7 @@ export default function App() {
       {selectedMatchId ? <LiveScores selectedMatchId={selectedMatchId} onBack={() => setSelectedMatchId(null)}/> : <>
         {tab === 'Home' && <>
           <section className="home-intro"><span className="eyebrow">FOOTBALL FROM AROUND THE WORLD</span><h1>Football, <em>live.</em></h1><p>Live scores and upcoming fixtures, all in one place.</p></section>
-          <LiveScores compact onMatchSelect={setSelectedMatchId} onViewAllLive={() => { setScheduleFilter('live'); go('Schedule') }} onViewMore={() => { setScheduleFilter('upcoming'); go('Schedule') }}/>
+          <LiveScores compact onMatchSelect={setSelectedMatchId} onViewAllLive={() => go('Schedule', 'live')} onViewMore={() => go('Schedule', 'upcoming')}/>
           <section className="home-discovery-grid">
             <button className="home-discovery-card" onClick={() => go('Leagues')}><Trophy size={20}/><span><b>Explore leagues</b><small>Browse competitions and teams</small></span><ChevronRight size={16}/></button>
             <button className="home-discovery-card" onClick={() => go('News')}><Newspaper size={20}/><span><b>Latest football news</b><small>Stories from around the game</small></span><ChevronRight size={16}/></button>
