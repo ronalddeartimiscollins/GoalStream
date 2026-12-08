@@ -503,6 +503,20 @@ Deno.serve(async (req: Request) => {
   const competitionUpserts = new Map<string, any>();
   const teamUpserts = new Map<string, any>();
   const matchUpserts = new Map<string, any>();
+  const mappingReviewUpserts = new Map<string, any>();
+  let exactTeamMappings = 0;
+  let ambiguousTeamMappings = 0;
+  let exactCompetitionMappings = 0;
+  let ambiguousCompetitionMappings = 0;
+  const recordMappingReview = (entry: any) => {
+    const key = entry.entity_type + ":" + entry.provider_entity_id;
+    const previous = mappingReviewUpserts.get(key);
+    mappingReviewUpserts.set(key, {
+      ...previous,
+      ...entry,
+      source_fixture_ids: [...new Set([...(previous?.source_fixture_ids ?? []), ...(entry.source_fixture_ids ?? [])])],
+    });
+  };
   const normalName = (value: unknown) => normalise(String(value ?? ""));
   const keyFor = (name: unknown, country: unknown) => normalName(name) + "|" + normalName(country);
   for (const row of competitionCache) {
@@ -536,8 +550,37 @@ Deno.serve(async (req: Request) => {
       let competition = competitionByProviderId.get(String(league.id));
       if (!competition) {
         const exact = (competitionByName.get(keyFor(league.name, league.country)) ?? []).filter((row: any) => !row.api_football_id);
-        if (exact.length === 1) competition = exact[0];
-        else if (exact.length > 1) throw new Error(`Ambiguous competition mapping: ${league.name}`);
+        if (exact.length === 1) {
+          competition = exact[0];
+          exactCompetitionMappings++;
+          recordMappingReview({
+            entity_type: "competition", provider_entity_id: Number(league.id),
+            provider_name: String(league.name), provider_country: String(league.country ?? ""),
+            candidate_goalstream_ids: [competition.id], matched_goalstream_id: competition.id,
+            status: "auto_mapped", source_fixture_ids: [String(fixture.id)], updated_at: now,
+          });
+        } else if (exact.length > 1) {
+          ambiguousCompetitionMappings++;
+          recordMappingReview({
+            entity_type: "competition", provider_entity_id: Number(league.id),
+            provider_name: String(league.name), provider_country: String(league.country ?? ""),
+            candidate_goalstream_ids: exact.map((row: any) => row.id),
+            status: "pending", source_fixture_ids: [String(fixture.id)], updated_at: now,
+          });
+          throw new Error(`Ambiguous competition mapping queued for review: ${league.name}`);
+        } else {
+          const sameName = competitionCache.filter((row: any) =>
+            !row.api_football_id && normalName(row.name) === normalName(league.name));
+          if (sameName.length) {
+            recordMappingReview({
+              entity_type: "competition", provider_entity_id: Number(league.id),
+              provider_name: String(league.name), provider_country: String(league.country ?? ""),
+              candidate_goalstream_ids: sameName.map((row: any) => row.id),
+              status: "pending", source_fixture_ids: [String(fixture.id)], updated_at: now,
+            });
+            throw new Error(`Competition identity needs country verification; queued for admin review: ${league.name}`);
+          }
+        }
       }
       if (!competition) {
         const id = `api-football-league-${league.id}`;
@@ -564,9 +607,39 @@ Deno.serve(async (req: Request) => {
         const providerId = String(providerTeam.id);
         let team = teamByProviderId.get(providerId);
         if (!team) {
-          const exact = (teamByName.get(keyFor(providerTeam.name, providerTeam.country ?? league.country)) ?? []).filter((row: any) => !row.api_football_id);
-          if (exact.length === 1) team = exact[0];
-          else if (exact.length > 1) throw new Error(`Ambiguous team mapping: ${providerTeam.name}`);
+          const providerCountry = providerTeam.country ?? league.country ?? "";
+          const exact = (teamByName.get(keyFor(providerTeam.name, providerCountry)) ?? []).filter((row: any) => !row.api_football_id);
+          if (exact.length === 1) {
+            team = exact[0];
+            exactTeamMappings++;
+            recordMappingReview({
+              entity_type: "team", provider_entity_id: Number(providerTeam.id),
+              provider_name: String(providerTeam.name), provider_country: String(providerCountry),
+              candidate_goalstream_ids: [team.id], matched_goalstream_id: team.id,
+              status: "auto_mapped", source_fixture_ids: [String(fixture.id)], updated_at: now,
+            });
+          } else if (exact.length > 1) {
+            ambiguousTeamMappings++;
+            recordMappingReview({
+              entity_type: "team", provider_entity_id: Number(providerTeam.id),
+              provider_name: String(providerTeam.name), provider_country: String(providerCountry),
+              candidate_goalstream_ids: exact.map((row: any) => row.id),
+              status: "pending", source_fixture_ids: [String(fixture.id)], updated_at: now,
+            });
+            throw new Error(`Ambiguous team mapping queued for review: ${providerTeam.name}`);
+          } else {
+            const sameName = teamCache.filter((row: any) =>
+              !row.api_football_id && normalName(row.name) === normalName(providerTeam.name));
+            if (sameName.length) {
+              recordMappingReview({
+                entity_type: "team", provider_entity_id: Number(providerTeam.id),
+                provider_name: String(providerTeam.name), provider_country: String(providerCountry),
+                candidate_goalstream_ids: sameName.map((row: any) => row.id),
+                status: "pending", source_fixture_ids: [String(fixture.id)], updated_at: now,
+              });
+              throw new Error(`Team identity needs country verification; queued for admin review: ${providerTeam.name}`);
+            }
+          }
         }
         if (!team) {
           const id = `api-football-team-${providerId}`;
@@ -648,6 +721,27 @@ Deno.serve(async (req: Request) => {
     await upsertInBatches("competitions", [...competitionUpserts.values()]);
     await upsertInBatches("teams", [...teamUpserts.values()]);
     await upsertInBatches("matches", [...matchUpserts.values()]);
+    const mappingReviews = [...mappingReviewUpserts.values()];
+    const terminalMappingKeys = new Set<string>();
+    for (const entityType of ["team", "competition"]) {
+      const ids = mappingReviews.filter((row: any) => row.entity_type === entityType).map((row: any) => row.provider_entity_id);
+      if (!ids.length) continue;
+      const { data: existingReviews, error: reviewReadError } = await admin.from("team_mapping_reviews")
+        .select("entity_type,provider_entity_id,status")
+        .eq("entity_type", entityType).in("provider_entity_id", ids);
+      if (reviewReadError) throw new Error(`Could not inspect existing mapping decisions: ${reviewReadError.message}`);
+      for (const row of existingReviews ?? []) {
+        if (["approved", "rejected"].includes(row.status)) terminalMappingKeys.add(row.entity_type + ":" + row.provider_entity_id);
+      }
+    }
+    const writableReviews = mappingReviews.filter((row: any) =>
+      !terminalMappingKeys.has(row.entity_type + ":" + row.provider_entity_id));
+    for (let offset = 0; offset < writableReviews.length; offset += 100) {
+      const { error } = await admin.from("team_mapping_reviews").upsert(writableReviews.slice(offset, offset + 100), {
+        onConflict: "entity_type,provider_entity_id",
+      });
+      if (error) throw new Error(`Could not save mapping review queue: ${error.message}`);
+    }
   } catch (error) {
     return json({
       error: "Fixture sync could not persist the complete provider response.",
@@ -668,5 +762,12 @@ Deno.serve(async (req: Request) => {
     quota: { remaining, limit },
     timezone: "Asia/Yangon",
     window_days: mode === "upcoming" ? 30 : undefined,
+    mapping: mode === "upcoming" ? {
+      exact_team_mappings: exactTeamMappings,
+      ambiguous_team_mappings_queued: ambiguousTeamMappings,
+      exact_competition_mappings: exactCompetitionMappings,
+      ambiguous_competition_mappings_queued: ambiguousCompetitionMappings,
+      reviews_written: mappingReviewUpserts.size,
+    } : undefined,
   });
 });

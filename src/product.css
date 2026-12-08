@@ -438,3 +438,23 @@
  .home-match-card .live-score-team b{font-size:9px}
  .home-match-card .live-score-number{font-size:16px}
 }
+
+/* Admin verified identity mapping review queue */
+.mapping-review-panel{margin:22px 0}
+.mapping-review-panel .admin-panel-heading{align-items:center}
+.mapping-review-card{display:grid;gap:12px;margin-top:12px;padding:15px;border:1px solid #ffffff18;border-radius:13px;background:#0d1722}
+.mapping-review-source{display:grid;gap:5px;min-width:0}
+.mapping-review-source>b{color:#f1f5f7;font-size:14px}
+.mapping-review-source>small,.mapping-review-candidate small{color:#8fa0ad;font-size:10px;overflow-wrap:anywhere}
+.mapping-review-candidates{display:grid;gap:8px}
+.mapping-review-candidate{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px;border:1px solid #ffffff12;border-radius:9px;background:#ffffff04}
+.mapping-review-candidate>span{display:grid;gap:4px;min-width:0}
+.mapping-review-candidate b{color:#dce6ec;font-size:12px}
+.mapping-review-candidate button{flex:none;min-height:38px;padding:8px 11px;border:1px solid #c8f16945;border-radius:8px;background:#c8f16912;color:#d8f49b;font-size:10px;font-weight:800}
+.mapping-review-reject{justify-self:start;min-height:36px;padding:7px 10px;border:1px solid #ff8b7a35;border-radius:8px;background:#ff8b7a0a;color:#ffaaa0;font-size:10px;font-weight:700}
+.mapping-review-panel button:disabled{opacity:.55;cursor:wait}
+@media(max-width:600px){
+ .mapping-review-panel .admin-panel-heading{align-items:stretch;flex-direction:column}
+ .mapping-review-candidate{align-items:flex-start;flex-direction:column}
+ .mapping-review-candidate button{width:100%}
+}
