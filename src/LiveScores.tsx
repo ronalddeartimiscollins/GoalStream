@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { RefreshCw, CalendarDays, Activity, ChevronDown, Clock3, ArrowLeft } from 'lucide-react'
 import { supabase } from './supabase'
+import { MatchTimeline } from './MatchTimeline'
 
 type MatchRow = {
   id: string
@@ -82,21 +83,34 @@ export function LiveScores({ compact = false, selectedMatchId = null, onMatchSel
     activeEventLoad.current?.abort()
     setEvents([])
     if (!selectedMatchId || !supabase) return
-    const controller = new AbortController()
-    activeEventLoad.current = controller
-    void supabase.from('match_events')
-      .select('id,match_id,event_type,minute,added_time,team_id,player_name,related_player_name,detail')
-      .eq('match_id', selectedMatchId)
-      .abortSignal(controller.signal)
-      .then(({ data, error }) => {
-        if (controller.signal.aborted || activeEventLoad.current !== controller) return
-        setEvents(error ? [] : (data ?? []) as MatchEventRow[])
-      }, () => {
-        if (!controller.signal.aborted && activeEventLoad.current === controller) setEvents([])
-      })
+
+    let disposed = false
+    const fetchEvents = async () => {
+      activeEventLoad.current?.abort()
+      const controller = new AbortController()
+      activeEventLoad.current = controller
+      try {
+        const { data, error } = await supabase.from('match_events')
+          .select('id,match_id,event_type,minute,added_time,team_id,player_name,related_player_name,detail')
+          .eq('match_id', selectedMatchId)
+          .order('minute', { ascending: true })
+          .order('added_time', { ascending: true })
+          .abortSignal(controller.signal)
+        if (disposed || controller.signal.aborted || activeEventLoad.current !== controller) return
+        if (error) throw error
+        setEvents((data ?? []) as MatchEventRow[])
+      } catch {
+        // Keep the last successful event snapshot visible during transient network errors.
+      }
+    }
+
+    void fetchEvents()
+    const interval = window.setInterval(() => { void fetchEvents() }, 60000)
     return () => {
-      controller.abort()
-      if (activeEventLoad.current === controller) activeEventLoad.current = null
+      disposed = true
+      window.clearInterval(interval)
+      activeEventLoad.current?.abort()
+      activeEventLoad.current = null
     }
   }, [selectedMatchId])
 
@@ -166,6 +180,7 @@ export function LiveScores({ compact = false, selectedMatchId = null, onMatchSel
   }, [load])
 
   const teamById = useMemo(() => new Map(teams.map(team => [team.id, team])), [teams])
+  const teamNameById = useMemo(() => new Map(teams.map(team => [team.id, team.name])), [teams])
   const competitionById = useMemo(() => new Map(competitions.map(competition => [competition.id, competition])), [competitions])
   const eventsByMatch = useMemo(() => {
     const grouped = new Map<string, MatchEventRow[]>()
@@ -238,7 +253,7 @@ export function LiveScores({ compact = false, selectedMatchId = null, onMatchSel
                 <div><span>MATCH UPDATES</span><h3>Match timeline</h3><p>Goals, cards and substitutions from verified match data</p></div>
                 <span className="match-centre-event-count">{selectedEvents.length ? `${selectedEvents.length} ${selectedEvents.length === 1 ? 'EVENT' : 'EVENTS'}` : 'NO EVENTS'}</span>
               </div>
-              {selectedEvents.length > 0 ? <ol className="match-event-timeline">{selectedEvents.map(event => <li key={event.id}><time>{event.minute == null ? '—' : `${event.minute}${event.added_time ? `+${event.added_time}` : ''}'`}</time><span><b>{event.event_type}</b>{event.player_name ? ` · ${event.player_name}` : ''}{event.related_player_name ? ` (Assist: ${event.related_player_name})` : ''}{event.detail ? ` · ${event.detail}` : ''}{event.team_id ? ` · ${teamById.get(event.team_id)?.name ?? ''}` : ''}</span></li>)}</ol> : <div className="match-centre-empty match-centre-empty-compact"><Activity size={18}/><div><b>No match events recorded</b><span>Verified match updates will appear here when they become available.</span></div></div>}
+              <MatchTimeline events={selectedEvents} teamNameById={teamNameById}/>
             </section>
           </div>}
           {activePanel === 'lineup' && <div className="match-centre-tab-content"><div className="match-centre-empty"><Activity size={18}/><b>Lineups are not available yet</b><span>Starting XI, substitutes and formations will appear here when verified lineup data is connected.</span></div></div>}
