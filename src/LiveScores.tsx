@@ -281,7 +281,7 @@ export function LiveScores({ compact = false, selectedMatchId = null, onMatchSel
             <section className="match-centre-timeline-section" aria-label="Match timeline">
               <div className="match-centre-timeline-heading">
                 <div><span>MATCH UPDATES</span><h3>Match timeline</h3><p>Goals, cards and substitutions from verified match data</p></div>
-                <span className="match-centre-event-count">{selectedEvents.length ? `${selectedEvents.length} ${selectedEvents.length === 1 ? 'EVENT' : 'EVENTS'}` : 'NO EVENTS'}</span>
+                <span className="match-centre-event-count">{verifiedEvents.length ? `${verifiedEvents.length} ${verifiedEvents.length === 1 ? 'EVENT' : 'EVENTS'}` : 'NO EVENTS'}</span>
               </div>
               {eventLoading ? <div className="match-centre-empty match-centre-empty-compact"><Activity size={18}/><div><b>Loading verified match updates…</b><span>Checking the official event feed for this match.</span></div></div>
                 : eventError ? <div className="match-centre-empty match-centre-empty-compact"><Activity size={18}/><div><b>Match updates could not be loaded</b><span>{eventError}</span><button type="button" className="match-event-retry" onClick={() => setEventReloadKey(key => key + 1)}>Try again</button></div></div>
