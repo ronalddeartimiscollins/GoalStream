@@ -70,7 +70,7 @@ const extraTeams = Array.from({ length: 300 }, (_, index) => ({
 const extraMatches = Array.from({ length: 150 }, (_, index) => ({
   id: 'fixture-extra-' + index,
   kickoff_at: new Date(Date.now() + 5 * 86400000 + index * 1000).toISOString(),
-  status: 'scheduled',
+  status: 'postponed',
   home_score: null,
   away_score: null,
   elapsed_minute: null,
