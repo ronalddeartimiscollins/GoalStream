@@ -44,6 +44,11 @@ const events = [
     player_name: 'Alex Striker', related_player_name: 'Sam Assist', detail: 'Normal Goal',
     data_provider: 'API-Football', provider_event_id: 'fixture-live-1:67:team-river:Goal',
   },
+  {
+    id: 'event-unverified-1', match_id: 'fixture-live-1', event_type: 'red_card',
+    minute: 72, added_time: null, team_id: 'team-harbor', player_name: 'Unverified Player',
+    related_player_name: null, detail: 'Red Card', data_provider: null, provider_event_id: null,
+  },
 ]
 
 const extraTeams = Array.from({ length: 300 }, (_, index) => ({
@@ -186,6 +191,8 @@ try {
       await page.getByText('Alex Striker').waitFor()
       await page.locator('.match-event-title').getByText('Goal', { exact: true }).waitFor()
       await page.getByText('Verified · API-Football', { exact: true }).waitFor()
+      if (await page.getByText('Unverified Player', { exact: true }).count()) failures.push('[' + viewport.name + '] unverified provider event leaked into the timeline')
+      if (await page.locator('.match-centre-event-count').textContent() !== '1 EVENT') failures.push('[' + viewport.name + '] event count included an unverified provider event')
       const score = await page.locator('.match-centre-score').getAttribute('aria-label')
       if (!score?.includes('2 to 1')) failures.push('[' + viewport.name + '] live Match Centre showed wrong score: ' + score)
 
