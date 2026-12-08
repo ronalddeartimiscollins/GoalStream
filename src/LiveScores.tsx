@@ -20,6 +20,8 @@ type CompetitionRow = { id: string; name: string; country: string | null }
 type H2HMeeting = { id: string; kickoff_at: string; status: string; home_score: number; away_score: number; home_team_id: string; away_team_id: string; home_team_name: string; away_team_name: string; competition_name: string }
 type H2HResponse = { success: boolean; meetings: H2HMeeting[]; currentFixture?: { status: MatchRow['status']; elapsed_minute: number | null; home_score: number | null; away_score: number | null } | null; error?: string }
 const h2hCache = new Map<string, { expiresAt: number; data: H2HResponse }>()
+const h2hInFlight = new Map<string, Promise<H2HResponse>>()
+const H2H_CACHE_TTL = 24 * 60 * 60 * 1000
 
 type MatchEventRow = { id: string; match_id: string; event_type: string; minute: number | null; added_time: number | null; team_id: string | null; player_name: string | null; related_player_name: string | null; detail: string | null }
 
@@ -126,15 +128,26 @@ export function LiveScores({ compact = false, selectedMatchId = null, onMatchSel
   const h2hSelectedMatch = selectedMatchId ? matches.find(match => match.id === selectedMatchId) : null
   const h2hHomeTeamId = h2hSelectedMatch?.home_team_id
   const h2hAwayTeamId = h2hSelectedMatch?.away_team_id
-  const h2hProviderMatchId = h2hSelectedMatch?.provider_match_id ?? null
 
   useEffect(() => {
     const client = supabase
     if (activePanel !== 'h2h' || !selectedMatchId || !h2hHomeTeamId || !h2hAwayTeamId || !client) return
 
     let disposed = false
-    const cacheKey = [h2hHomeTeamId, h2hAwayTeamId].sort().join(':') + ':' + (h2hProviderMatchId ?? '')
-    const cached = h2hCache.get(cacheKey)
+    const cacheKey = [h2hHomeTeamId, h2hAwayTeamId].sort().join(':')
+    let cached = h2hCache.get(cacheKey)
+    if (!cached) {
+      try {
+        const stored = localStorage.getItem('goalstream:h2h:' + cacheKey)
+        if (stored) {
+          const parsed = JSON.parse(stored) as { expiresAt: number; data: H2HResponse }
+          if (parsed.expiresAt > Date.now() && parsed.data?.success && Array.isArray(parsed.data.meetings)) {
+            cached = parsed
+            h2hCache.set(cacheKey, parsed)
+          } else localStorage.removeItem('goalstream:h2h:' + cacheKey)
+        }
+      } catch { /* Local storage is optional; the server cache remains authoritative. */ }
+    }
     setH2hLoading(true)
     setH2hError('')
     if (cached && cached.expiresAt > Date.now()) {
@@ -151,31 +164,30 @@ export function LiveScores({ compact = false, selectedMatchId = null, onMatchSel
       return
     }
 
-    void client.functions.invoke('match-h2h', {
-      body: {
-        homeTeamId: h2hHomeTeamId,
-        awayTeamId: h2hAwayTeamId,
-        currentProviderMatchId: h2hProviderMatchId,
-      },
+    try {
+      const blockedUntil = Number(localStorage.getItem('goalstream:h2h:quota-blocked-until') ?? 0)
+      if (blockedUntil > Date.now()) {
+        setH2hError('GoalStream has reached its daily football data request limit. H2H requests will resume after the daily reset.')
+        setH2hLoading(false)
+        return
+      }
+    } catch { /* Storage is optional. */ }
+
+    const request = h2hInFlight.get(cacheKey) ?? client.functions.invoke('match-h2h', {
+      body: { homeTeamId: h2hHomeTeamId, awayTeamId: h2hAwayTeamId },
     }).then(({ data, error }) => {
-      if (disposed) return
       if (error) throw error
       const result = data as H2HResponse
       if (!result?.success) throw new Error(result?.error ?? 'Could not load verified head-to-head history.')
-      const safeResult: H2HResponse = { ...result, meetings: Array.isArray(result.meetings) ? result.meetings : [] }
+      return { ...result, meetings: Array.isArray(result.meetings) ? result.meetings : [] } as H2HResponse
+    })
+    h2hInFlight.set(cacheKey, request)
+    void request.then(safeResult => {
+      if (disposed) return
       setPreviousMeetings(safeResult.meetings)
-      h2hCache.set(cacheKey, {
-        expiresAt: Date.now() + (safeResult.currentFixture?.status === 'live' ? 5 * 60_000 : 6 * 60 * 60 * 1000),
-        data: safeResult,
-      })
-      if (safeResult.currentFixture) {
-        setMatches(current => {
-          const existing = current.find(match => match.id === selectedMatchId)
-          const update = safeResult.currentFixture!
-          if (!existing || (existing.status === update.status && existing.elapsed_minute === update.elapsed_minute && existing.home_score === update.home_score && existing.away_score === update.away_score)) return current
-          return current.map(match => match.id === selectedMatchId ? { ...match, ...update } : match)
-        })
-      }
+      const entry = { expiresAt: Date.now() + H2H_CACHE_TTL, data: safeResult }
+      h2hCache.set(cacheKey, entry)
+      try { localStorage.setItem('goalstream:h2h:' + cacheKey, JSON.stringify(entry)) } catch { /* Storage quota/private mode: memory + server cache still work. */ }
     }).catch(async cause => {
       if (!disposed) {
         let message = cause instanceof Error ? cause.message : 'Could not load previous meetings.'
@@ -188,13 +200,19 @@ export function LiveScores({ compact = false, selectedMatchId = null, onMatchSel
           if (detail) message = detail
         }
         setH2hError(message)
+        if (message.toLowerCase().includes('daily football data request limit')) {
+          const nextUtcReset = new Date()
+          nextUtcReset.setUTCHours(24, 0, 0, 0)
+          try { localStorage.setItem('goalstream:h2h:quota-blocked-until', String(nextUtcReset.getTime())) } catch { /* Storage is optional. */ }
+        }
       }
     }).finally(() => {
+      if (h2hInFlight.get(cacheKey) === request) h2hInFlight.delete(cacheKey)
       if (!disposed) setH2hLoading(false)
     })
 
     return () => { disposed = true }
-  }, [activePanel, selectedMatchId, h2hHomeTeamId, h2hAwayTeamId, h2hProviderMatchId])
+  }, [activePanel, selectedMatchId, h2hHomeTeamId, h2hAwayTeamId])
 
   const load = useCallback(async (manual = false) => {
     const client = supabase
