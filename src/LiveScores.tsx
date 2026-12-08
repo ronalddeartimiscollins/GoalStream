@@ -172,8 +172,19 @@ export function LiveScores({ compact = false, selectedMatchId = null, onMatchSel
           return current.map(match => match.id === selected.id ? { ...match, ...update } : match)
         })
       }
-    }).catch(cause => {
-      if (!disposed) setH2hError(cause instanceof Error ? cause.message : 'Could not load previous meetings.')
+    }).catch(async cause => {
+      if (!disposed) {
+        let message = cause instanceof Error ? cause.message : 'Could not load previous meetings.'
+        const context = cause && typeof cause === 'object' && 'context' in cause
+          ? (cause as { context?: unknown }).context
+          : null
+        if (context instanceof Response) {
+          const payload = await context.clone().json().catch(async () => ({ error: await context.clone().text().catch(() => '') }))
+          const detail = [payload?.error, payload?.details].filter(Boolean).join(' — ')
+          if (detail) message = detail
+        }
+        setH2hError(message)
+      }
     }).finally(() => {
       if (!disposed) setH2hLoading(false)
     })
