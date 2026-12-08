@@ -187,7 +187,9 @@ try {
       if (centreOverflow) failures.push('[' + viewport.name + '] horizontal overflow in live Match Centre')
 
       await page.getByRole('tab', { name: 'Stats' }).click()
-      await page.getByText('Event summary').waitFor()\n      await page.getByText('Goals', { exact: true }).waitFor()\n      if (await page.locator('.match-centre-stat-card').count() !== 4) failures.push('[' + viewport.name + '] verified event summary did not render all four metric cards')
+      await page.getByText('Event summary').waitFor()
+      await page.getByText('Goals', { exact: true }).waitFor()
+      if (await page.locator('.match-centre-stat-card').count() !== 4) failures.push('[' + viewport.name + '] verified event summary did not render all four metric cards')
       await page.getByRole('tab', { name: 'H2H' }).click()\n      await page.getByText('No previous meetings found').waitFor()\n      await page.getByRole('tab', { name: 'Line Up' }).click()
       await page.getByText('Lineups are not available yet').waitFor()
 
