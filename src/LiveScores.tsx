@@ -161,7 +161,7 @@ export function LiveScores({ compact = false, selectedMatchId = null, onMatchSel
       const safeResult: H2HResponse = { ...result, meetings: Array.isArray(result.meetings) ? result.meetings : [] }
       setPreviousMeetings(safeResult.meetings)
       h2hCache.set(cacheKey, {
-        expiresAt: Date.now() + (safeResult.currentFixture?.status === 'live' ? 60_000 : 6 * 60 * 60 * 1000),
+        expiresAt: Date.now() + (safeResult.currentFixture?.status === 'live' ? 5 * 60_000 : 6 * 60 * 60 * 1000),
         data: safeResult,
       })
       if (safeResult.currentFixture) {
@@ -190,7 +190,7 @@ export function LiveScores({ compact = false, selectedMatchId = null, onMatchSel
     })
 
     return () => { disposed = true }
-  }, [activePanel, selectedMatchId, matches])
+  }, [activePanel, selectedMatchId, matches.find(match => match.id === selectedMatchId)?.home_team_id, matches.find(match => match.id === selectedMatchId)?.away_team_id, matches.find(match => match.id === selectedMatchId)?.provider_match_id])
 
   const load = useCallback(async (manual = false) => {
     const client = supabase
