@@ -17,7 +17,7 @@ Deno.serve(async (req: Request) => {
     const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "";
     const apiKey = req.headers.get("apikey") ?? "";
     const authHeader = req.headers.get("Authorization") ?? "";
-    const token = authHeader.replace(/^Bearer\\s+/i, "").trim();
+    const token = authHeader.replace(/^Bearer\s+/i, "").trim();
     if (!url || !serviceKey || !apiKey || !token) return json({ error: "A signed-in administrator session is required." }, 401);
 
     const callerClient = createClient(url, apiKey, {
