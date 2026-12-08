@@ -164,6 +164,15 @@ export function LiveScores({ compact = false, selectedMatchId = null, onMatchSel
       return
     }
 
+    try {
+      const blockedUntil = Number(localStorage.getItem('goalstream:h2h:quota-blocked-until') ?? 0)
+      if (blockedUntil > Date.now()) {
+        setH2hError('GoalStream has reached its daily football data request limit. H2H requests will resume after the daily reset.')
+        setH2hLoading(false)
+        return
+      }
+    } catch { /* Storage is optional. */ }
+
     const request = h2hInFlight.get(cacheKey) ?? client.functions.invoke('match-h2h', {
       body: { homeTeamId: h2hHomeTeamId, awayTeamId: h2hAwayTeamId },
     }).then(({ data, error }) => {
@@ -191,6 +200,11 @@ export function LiveScores({ compact = false, selectedMatchId = null, onMatchSel
           if (detail) message = detail
         }
         setH2hError(message)
+        if (message.toLowerCase().includes('daily football data request limit')) {
+          const nextUtcReset = new Date()
+          nextUtcReset.setUTCHours(24, 0, 0, 0)
+          try { localStorage.setItem('goalstream:h2h:quota-blocked-until', String(nextUtcReset.getTime())) } catch { /* Storage is optional. */ }
+        }
       }
     }).finally(() => {
       if (h2hInFlight.get(cacheKey) === request) h2hInFlight.delete(cacheKey)
