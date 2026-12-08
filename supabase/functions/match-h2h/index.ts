@@ -27,7 +27,7 @@ const normalizeTeamName = (value: string) => value.normalize("NFKD")
   .replace(/[^a-z0-9]+/g, " ").trim().replace(/\s+/g, " ");
 const normalizeCountry = (value: string) => normalizeTeamName(value);
 
-async function claimProviderRequest(admin: ReturnType<typeof createClient>) {
+async function claimProviderRequest(admin: any) {
   const { data, error } = await admin.rpc("claim_api_football_request", { p_daily_limit: 25 });
   if (error) return { allowed: false as const, error: "Could not verify the daily football data request budget." };
   const row = Array.isArray(data) ? data[0] : data;
@@ -38,7 +38,7 @@ async function claimProviderRequest(admin: ReturnType<typeof createClient>) {
 
 async function resolveProviderTeamId(
   team: { id: string; name: string; country?: string | null; api_football_id?: number | null },
-  admin: ReturnType<typeof createClient>,
+  admin: any,
   apiKey: string,
 ): Promise<{ id?: number; cached?: boolean; error?: string; quota?: boolean }> {
   if (team.api_football_id) return { id: Number(team.api_football_id), cached: true };
@@ -67,7 +67,7 @@ async function resolveProviderTeamId(
     const countryMatches = !expectedCountry || providerCountry === expectedCountry;
     return hasId && nameMatches && countryMatches;
   });
-  const uniqueIds = [...new Set(candidates.map((item: any) => Number(item.team.id)))];
+  const uniqueIds: number[] = Array.from(new Set<number>(candidates.map((item: any) => Number(item.team.id))));
   if (uniqueIds.length !== 1) {
     return { error: uniqueIds.length > 1
       ? "More than one provider team matched this club. The mapping needs manual verification."
