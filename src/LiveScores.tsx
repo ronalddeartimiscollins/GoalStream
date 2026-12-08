@@ -123,13 +123,17 @@ export function LiveScores({ compact = false, selectedMatchId = null, onMatchSel
     }
   }, [selectedMatchId])
 
+  const h2hSelectedMatch = selectedMatchId ? matches.find(match => match.id === selectedMatchId) : null
+  const h2hHomeTeamId = h2hSelectedMatch?.home_team_id
+  const h2hAwayTeamId = h2hSelectedMatch?.away_team_id
+  const h2hProviderMatchId = h2hSelectedMatch?.provider_match_id ?? null
+
   useEffect(() => {
     const client = supabase
-    const selected = selectedMatchId ? matches.find(match => match.id === selectedMatchId) : null
-    if (activePanel !== 'h2h' || !selected || !client) return
+    if (activePanel !== 'h2h' || !selectedMatchId || !h2hHomeTeamId || !h2hAwayTeamId || !client) return
 
     let disposed = false
-    const cacheKey = [selected.home_team_id, selected.away_team_id].sort().join(':') + ':' + (selected.provider_match_id ?? '')
+    const cacheKey = [h2hHomeTeamId, h2hAwayTeamId].sort().join(':') + ':' + (h2hProviderMatchId ?? '')
     const cached = h2hCache.get(cacheKey)
     setH2hLoading(true)
     setH2hError('')
@@ -137,10 +141,10 @@ export function LiveScores({ compact = false, selectedMatchId = null, onMatchSel
       setPreviousMeetings(cached.data.meetings)
       if (cached.data.currentFixture) {
         setMatches(current => {
-          const existing = current.find(match => match.id === selected.id)
+          const existing = current.find(match => match.id === selectedMatchId)
           const update = cached.data.currentFixture!
           if (!existing || (existing.status === update.status && existing.elapsed_minute === update.elapsed_minute && existing.home_score === update.home_score && existing.away_score === update.away_score)) return current
-          return current.map(match => match.id === selected.id ? { ...match, ...update } : match)
+          return current.map(match => match.id === selectedMatchId ? { ...match, ...update } : match)
         })
       }
       setH2hLoading(false)
@@ -149,9 +153,9 @@ export function LiveScores({ compact = false, selectedMatchId = null, onMatchSel
 
     void client.functions.invoke('match-h2h', {
       body: {
-        homeTeamId: selected.home_team_id,
-        awayTeamId: selected.away_team_id,
-        currentProviderMatchId: selected.provider_match_id ?? null,
+        homeTeamId: h2hHomeTeamId,
+        awayTeamId: h2hAwayTeamId,
+        currentProviderMatchId: h2hProviderMatchId,
       },
     }).then(({ data, error }) => {
       if (disposed) return
@@ -161,15 +165,15 @@ export function LiveScores({ compact = false, selectedMatchId = null, onMatchSel
       const safeResult: H2HResponse = { ...result, meetings: Array.isArray(result.meetings) ? result.meetings : [] }
       setPreviousMeetings(safeResult.meetings)
       h2hCache.set(cacheKey, {
-        expiresAt: Date.now() + (safeResult.currentFixture?.status === 'live' ? 60_000 : 6 * 60 * 60 * 1000),
+        expiresAt: Date.now() + (safeResult.currentFixture?.status === 'live' ? 5 * 60_000 : 6 * 60 * 60 * 1000),
         data: safeResult,
       })
       if (safeResult.currentFixture) {
         setMatches(current => {
-          const existing = current.find(match => match.id === selected.id)
+          const existing = current.find(match => match.id === selectedMatchId)
           const update = safeResult.currentFixture!
           if (!existing || (existing.status === update.status && existing.elapsed_minute === update.elapsed_minute && existing.home_score === update.home_score && existing.away_score === update.away_score)) return current
-          return current.map(match => match.id === selected.id ? { ...match, ...update } : match)
+          return current.map(match => match.id === selectedMatchId ? { ...match, ...update } : match)
         })
       }
     }).catch(async cause => {
@@ -190,7 +194,7 @@ export function LiveScores({ compact = false, selectedMatchId = null, onMatchSel
     })
 
     return () => { disposed = true }
-  }, [activePanel, selectedMatchId, matches])
+  }, [activePanel, selectedMatchId, h2hHomeTeamId, h2hAwayTeamId, h2hProviderMatchId])
 
   const load = useCallback(async (manual = false) => {
     const client = supabase
