@@ -146,7 +146,7 @@ export function LiveScores({ compact = false, selectedMatchId = null, onMatchSel
       if (disposed || controller.signal.aborted) return
       const awayIds = new Set(awayHistory.map(match => match.id))
       const meetings = homeHistory
-        .filter(match => awayIds.has(match.id)
+        .filter(match => match.status === 'finished' && awayIds.has(match.id)
           && ((match.home_team_id === selected.home_team_id && match.away_team_id === selected.away_team_id)
             || (match.home_team_id === selected.away_team_id && match.away_team_id === selected.home_team_id)))
         .sort((a, b) => new Date(b.kickoff_at).getTime() - new Date(a.kickoff_at).getTime())
