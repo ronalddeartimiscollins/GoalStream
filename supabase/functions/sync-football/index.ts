@@ -1,5 +1,6 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "npm:@supabase/supabase-js@2";
+import { dedupeProviderLeagues, indexExistingCompetitions, resolveExistingCompetition } from "./catalogue.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -179,10 +180,24 @@ Deno.serve(async (req: Request) => {
         const providerLeagues = Array.isArray(catalogue.payload?.response) ? catalogue.payload.response : [];
         if (!providerLeagues.length) return json({ error: "API-Football returned an empty league catalogue; existing records were left unchanged." }, 502);
 
-        const byProviderId = new Map<string, any>();
+        // /leagues returns one record per league-season. Collapse repeated provider
+        // IDs first, and fail closed if production already contains duplicate IDs.
+        const uniqueProviderLeagues = dedupeProviderLeagues(providerLeagues);
+        let byProviderId: Map<string, any>;
+        try {
+          byProviderId = indexExistingCompetitions(competitions);
+        } catch (error) {
+          return json({
+            error: "Existing competition provider IDs need reconciliation before catalogue import.",
+            details: error instanceof Error ? error.message : "Duplicate provider IDs found.",
+            provider_catalogue_rows: providerLeagues.length,
+            unique_provider_competitions: uniqueProviderLeagues.length,
+            requests,
+          }, 409);
+        }
+        const byId = new Map(competitions.map((row: any) => [row.id, row]));
         const byNameCountry = new Map<string, any[]>();
         for (const row of competitions) {
-          if (row.api_football_id) byProviderId.set(String(row.api_football_id), row);
           const key = normalName(row.name) + "|" + normalise(row.country ?? "");
           const group = byNameCountry.get(key) ?? [];
           group.push(row);
@@ -190,7 +205,7 @@ Deno.serve(async (req: Request) => {
         }
         const usedExisting = new Set<string>();
         const catalogueRows: any[] = [];
-        for (const entry of providerLeagues) {
+        for (const entry of uniqueProviderLeagues) {
           const league = entry?.league;
           if (!Number.isInteger(Number(league?.id)) || !league?.name) continue;
           const country = String(entry?.country?.name ?? "World");
@@ -198,11 +213,9 @@ Deno.serve(async (req: Request) => {
           const providerId = String(league.id);
           const key = normalName(String(league.name)) + "|" + normalise(country);
           const seededId = seededCompetitionByProviderId[providerId];
-          let existing = seededId ? competitions.find((row: any) => row.id === seededId) : byProviderId.get(providerId);
-          if (!existing || usedExisting.has(existing.id)) existing = byProviderId.get(providerId);
-          if (!existing || usedExisting.has(existing.id)) {
-            existing = (byNameCountry.get(key) ?? []).find((row: any) => !usedExisting.has(row.id));
-          }
+          const existing = resolveExistingCompetition(
+            providerId, seededId, byProviderId, byId, byNameCountry, key, usedExisting,
+          );
           const id = existing?.id ?? "api-football-league-" + providerId;
           usedExisting.add(id);
           const season = seasonFor(entry);
