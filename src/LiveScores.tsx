@@ -10,6 +10,7 @@ type MatchRow = {
   home_score: number | null
   away_score: number | null
   elapsed_minute: number | null
+  last_synced_at: string | null
   competition_id: string
   home_team_id: string
   away_team_id: string
@@ -50,7 +51,17 @@ const kickoffLabel = (value: string) => {
     timeZone: 'Asia/Yangon', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', hour12: true
   }).format(date)
 }
+const isFreshLive = (match: MatchRow, now = Date.now()) => {
+  if (match.status !== 'live' || !match.last_synced_at) return false
+  const syncedAt = new Date(match.last_synced_at).getTime()
+  const kickoffAt = new Date(match.kickoff_at).getTime()
+  return Number.isFinite(syncedAt) && Number.isFinite(kickoffAt)
+    && now - syncedAt <= 3 * 60 * 60_000
+    && syncedAt <= now + 5 * 60_000
+    && kickoffAt <= now + 3 * 60 * 60_000
+}
 const statusLabel = (match: MatchRow) => {
+  if (match.status === 'live' && !isFreshLive(match)) return 'STATUS DELAYED'
   if (match.status === 'live') return match.elapsed_minute == null ? 'LIVE NOW' : `LIVE · ${match.elapsed_minute}'`
   if (match.status === 'finished') return 'FULL TIME'
   if (match.status === 'postponed') return 'POSTPONED'
@@ -159,7 +170,7 @@ export function LiveScores({ compact = false, selectedMatchId = null, onMatchSel
       const pageSize = 1000
       for (let page = 0; ; page++) {
         const { data: matchData, error: matchError } = await client.from('matches')
-          .select('id,kickoff_at,status,home_score,away_score,elapsed_minute,competition_id,home_team_id,away_team_id')
+          .select('id,kickoff_at,status,home_score,away_score,elapsed_minute,last_synced_at,competition_id,home_team_id,away_team_id')
           .gte('kickoff_at', from).lte('kickoff_at', to).order('kickoff_at', { ascending: true })
           .range(page * pageSize, (page + 1) * pageSize - 1).abortSignal(controller.signal)
         if (matchError) throw matchError
@@ -225,13 +236,13 @@ export function LiveScores({ compact = false, selectedMatchId = null, onMatchSel
   const filtered = useMemo(() => {
     return matches.filter(match => {
       if (selectedDate && dateKey(match.kickoff_at) !== selectedDate) return false
-      if (filter === 'live') return match.status === 'live'
+      if (filter === 'live') return isFreshLive(match)
       if (filter === 'upcoming') return match.status === 'scheduled'
       if (filter === 'results') return match.status === 'finished'
       return true
     }).sort((a, b) => {
-      const priority = (status: MatchRow['status']) => status === 'live' ? 0 : status === 'scheduled' ? 1 : status === 'finished' ? 2 : 3
-      const difference = priority(a.status) - priority(b.status)
+      const priority = (match: MatchRow) => isFreshLive(match) ? 0 : match.status === 'scheduled' ? 1 : match.status === 'finished' ? 2 : 3
+      const difference = priority(a) - priority(b)
       if (difference) return difference
       return a.status === 'finished' ? new Date(b.kickoff_at).getTime() - new Date(a.kickoff_at).getTime() : new Date(a.kickoff_at).getTime() - new Date(b.kickoff_at).getTime()
     })
@@ -246,7 +257,7 @@ export function LiveScores({ compact = false, selectedMatchId = null, onMatchSel
     return [...grouped.entries()]
   }, [filtered, competitionById])
   const visibleGroups = compact ? groups.map(([name, rows]) => [name, rows.slice(0, 5)] as [string, MatchRow[]]).filter(([, rows]) => rows.length) : groups
-  const liveCount = matches.filter(match => match.status === 'live').length
+  const liveCount = matches.filter(match => isFreshLive(match)).length
   const dateOptions = [-2, -1, 0, 1, 2, 3, 4, 5, 6, 7].map(offset => ({ key: dateOffsetKey(offset), label: dateLabel(offset) }))
 
   const selectedMatch = selectedMatchId ? matches.find(match => match.id === selectedMatchId) : null
@@ -267,7 +278,7 @@ export function LiveScores({ compact = false, selectedMatchId = null, onMatchSel
             <div className="match-centre-side"><TeamCrest key={selectedHome?.id ?? 'home'} team={selectedHome}/><b>{selectedHome?.name ?? 'Home team'}</b></div>
             <div className="match-centre-score-wrap">
               <div className="match-centre-score" role="status" aria-live="polite" aria-atomic="true" aria-label={selectedHasScore ? (selectedHome?.name ?? 'Home team') + ' ' + selectedMatch.home_score + ' to ' + selectedMatch.away_score + ' ' + (selectedAway?.name ?? 'Away team') : 'Score not available'}><strong>{selectedHasScore ? selectedMatch.home_score : '—'}</strong><span aria-hidden="true">:</span><strong>{selectedHasScore ? selectedMatch.away_score : '—'}</strong></div>
-              <small className={`match-centre-status status-${selectedMatch.status}`}>{statusLabel(selectedMatch)}</small>
+              <small className={`match-centre-status ${selectedMatch.status === 'live' && !isFreshLive(selectedMatch) ? 'status-delayed' : `status-${selectedMatch.status}`}`}>{statusLabel(selectedMatch)}</small>
               <span className="match-broadcast-state"><span className="broadcast-state-dot"/>{selectedMatch.status === 'finished' ? 'Match ended' : 'Official broadcast unavailable'}</span>
             </div>
             <div className="match-centre-side"><TeamCrest key={selectedAway?.id ?? 'away'} team={selectedAway}/><b>{selectedAway?.name ?? 'Away team'}</b></div>
@@ -342,15 +353,16 @@ export function LiveScores({ compact = false, selectedMatchId = null, onMatchSel
           const home = teamById.get(match.home_team_id)
           const away = teamById.get(match.away_team_id)
           const hasScore = match.home_score !== null && match.away_score !== null
-          return <article className={`live-score-card ${match.status === 'live' ? 'is-live' : ''}`} key={match.id}>
+          const confirmedLive = isFreshLive(match)
+          return <article className={`live-score-card ${confirmedLive ? 'is-live' : ''}`} key={match.id}>
             <button type="button" className="live-score-card-trigger" aria-label={'Open match centre: ' + (home?.name ?? 'Home team') + ' versus ' + (away?.name ?? 'Away team') + ', ' + statusLabel(match)} onClick={() => onMatchSelect?.(match.id)}>
-              <div className="live-score-card-top"><span className={match.status === 'live' ? 'live-score-status live' : 'live-score-status'}>{match.status === 'live' && <i/>}{statusLabel(match)}</span><span className="live-score-date">{new Intl.DateTimeFormat('en-GB', { timeZone:'Asia/Yangon', day:'numeric', month:'short' }).format(new Date(match.kickoff_at))}</span></div>
+              <div className="live-score-card-top"><span className={confirmedLive ? 'live-score-status live' : `live-score-status ${match.status === 'live' ? 'delayed' : ''}`}>{confirmedLive && <i/>}{statusLabel(match)}</span><span className="live-score-date">{new Intl.DateTimeFormat('en-GB', { timeZone:'Asia/Yangon', day:'numeric', month:'short' }).format(new Date(match.kickoff_at))}</span></div>
               <div className="live-score-teams">
                 <div className="live-score-team"><TeamCrest key={home?.id ?? 'home'} team={home}/><b>{home?.name ?? 'Home team'}</b></div>
-                <div className={match.status === 'live' ? 'live-score-number live' : 'live-score-number'}>{hasScore ? <><strong>{match.home_score}</strong><em>:</em><strong>{match.away_score}</strong></> : <span className="live-score-vs">VS</span>}</div>
+                <div className={confirmedLive ? 'live-score-number live' : 'live-score-number'}>{hasScore ? <><strong>{match.home_score}</strong><em>:</em><strong>{match.away_score}</strong></> : <span className="live-score-vs">VS</span>}</div>
                 <div className="live-score-team away"><TeamCrest key={away?.id ?? 'away'} team={away}/><b>{away?.name ?? 'Away team'}</b></div>
               </div>
-              <div className="live-score-card-bottom"><span><Clock3 size={12}/>{match.status === 'scheduled' ? kickoffLabel(match.kickoff_at) : match.status === 'live' ? 'In progress' : match.status === 'finished' ? 'Match finished' : statusLabel(match)}</span><span className="match-centre-prompt">View match <ChevronDown size={13}/></span></div>
+              <div className="live-score-card-bottom"><span><Clock3 size={12}/>{match.status === 'scheduled' ? kickoffLabel(match.kickoff_at) : confirmedLive ? 'In progress' : match.status === 'live' ? 'Awaiting provider refresh' : match.status === 'finished' ? 'Match finished' : statusLabel(match)}</span><span className="match-centre-prompt">View match <ChevronDown size={13}/></span></div>
             </button>
           </article>
         })}</div>
