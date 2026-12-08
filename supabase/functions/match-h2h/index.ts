@@ -21,10 +21,12 @@ const statusFor = (short: string) => {
 };
 
 Deno.serve(async (req: Request) => {
+  console.info("match-h2h request received", { method: req.method });
   if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
   if (req.method !== "POST") return json({ success: false, error: "Method not allowed." }, 405);
 
   try {
+  console.info("match-h2h POST handler started");
   const supabaseUrl = Deno.env.get("SUPABASE_URL");
   const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
   const apiKey = Deno.env.get("API_FOOTBALL_KEY");
@@ -45,7 +47,9 @@ Deno.serve(async (req: Request) => {
     return json({ success: false, error: "The selected match has an invalid provider ID." }, 400);
   }
 
+  console.info("match-h2h configuration validated");
   const admin = createClient(supabaseUrl, serviceKey, { auth: { persistSession: false, autoRefreshToken: false } });
+  console.info("match-h2h resolving team mappings", { homeTeamId, awayTeamId });
   const { data: teams, error: teamError } = await admin.from("teams")
     .select("id,name,api_football_id").in("id", [homeTeamId, awayTeamId]);
   if (teamError) return json({ success: false, error: "Could not resolve the selected teams." }, 500);
@@ -56,6 +60,7 @@ Deno.serve(async (req: Request) => {
     return json({ success: false, error: "Verified API-Football team mappings are not available for both clubs yet." }, 200);
   }
 
+  console.info("match-h2h team mappings resolved", { homeProviderId: homeTeam.api_football_id, awayProviderId: awayTeam.api_football_id });
   const { data: budget, error: budgetError } = await admin.rpc("claim_api_football_request", { p_daily_limit: 25 });
   if (budgetError) return json({ success: false, error: "Could not verify the daily football data request budget." }, 503);
   const budgetRow = Array.isArray(budget) ? budget[0] : budget;
@@ -63,6 +68,7 @@ Deno.serve(async (req: Request) => {
     return json({ success: false, error: "GoalStream has reached its daily football data request limit. Please try again tomorrow." }, 429);
   }
 
+  console.info("match-h2h daily budget claimed", { allowed: Boolean(budgetRow?.allowed), used: budgetRow?.used });
   const h2h = [homeTeam.api_football_id, awayTeam.api_football_id].join("-");
   const endpoint = new URL("https://v3.football.api-sports.io/fixtures/headtohead");
   endpoint.searchParams.set("h2h", h2h);
@@ -70,7 +76,9 @@ Deno.serve(async (req: Request) => {
   endpoint.searchParams.set("timezone", "Asia/Yangon");
 
   try {
+    console.info("match-h2h calling API-Football", { endpoint: endpoint.toString() });
     const response = await fetch(endpoint, { headers: { "x-apisports-key": apiKey } });
+    console.info("match-h2h provider responded", { status: response.status, ok: response.ok });
     const payload = await response.json().catch(() => ({}));
     if (!response.ok || (payload?.errors && Object.keys(payload.errors).length > 0)) {
       return json({ success: false, error: "API-Football could not return head-to-head history.", details: payload?.errors ?? payload?.message ?? response.statusText }, 502);
@@ -129,11 +137,11 @@ Deno.serve(async (req: Request) => {
       },
     });
   } catch (error) {
-    console.error("match-h2h provider request failed", error);
+    console.error("match-h2h provider request failed", error instanceof Error ? { name: error.name, message: error.message, stack: error.stack } : error);
     return json({ success: false, error: "Could not reach API-Football.", details: error instanceof Error ? error.message : "Unknown provider error." }, 502);
   }
   } catch (error) {
-    console.error("match-h2h unhandled error", error);
+    console.error("match-h2h unhandled error", error instanceof Error ? { name: error.name, message: error.message, stack: error.stack } : error);
     return json({ success: false, error: "The H2H service encountered an internal error.", details: error instanceof Error ? error.message : "Unknown internal error." }, 500);
   }
 });
