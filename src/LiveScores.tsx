@@ -13,9 +13,14 @@ type MatchRow = {
   competition_id: string
   home_team_id: string
   away_team_id: string
+  provider_match_id?: string | null
 }
 type TeamRow = { id: string; name: string; crest_url: string | null; country: string | null }
 type CompetitionRow = { id: string; name: string; country: string | null }
+type H2HMeeting = { id: string; kickoff_at: string; status: string; home_score: number; away_score: number; home_team_id: string; away_team_id: string; home_team_name: string; away_team_name: string; competition_name: string }
+type H2HResponse = { success: boolean; meetings: H2HMeeting[]; currentFixture?: { status: MatchRow['status']; elapsed_minute: number | null; home_score: number | null; away_score: number | null } | null; error?: string }
+const h2hCache = new Map<string, { expiresAt: number; data: H2HResponse }>()
+
 type MatchEventRow = { id: string; match_id: string; event_type: string; minute: number | null; added_time: number | null; team_id: string | null; player_name: string | null; related_player_name: string | null; detail: string | null }
 
 type MatchFilter = 'all' | 'live' | 'upcoming' | 'results'
@@ -69,7 +74,7 @@ export function LiveScores({ compact = false, selectedMatchId = null, onMatchSel
   const [teams, setTeams] = useState<TeamRow[]>([])
   const [competitions, setCompetitions] = useState<CompetitionRow[]>([])
   const [events, setEvents] = useState<MatchEventRow[]>([])
-  const [previousMeetings, setPreviousMeetings] = useState<MatchRow[]>([])
+  const [previousMeetings, setPreviousMeetings] = useState<H2HMeeting[]>([])
   const [h2hLoading, setH2hLoading] = useState(false)
   const [h2hError, setH2hError] = useState('')
   const [loading, setLoading] = useState(true)
@@ -123,46 +128,57 @@ export function LiveScores({ compact = false, selectedMatchId = null, onMatchSel
     const selected = selectedMatchId ? matches.find(match => match.id === selectedMatchId) : null
     if (activePanel !== 'h2h' || !selected || !client) return
 
-    const controller = new AbortController()
     let disposed = false
+    const cacheKey = [selected.home_team_id, selected.away_team_id].sort().join(':') + ':' + (selected.provider_match_id ?? '')
+    const cached = h2hCache.get(cacheKey)
     setH2hLoading(true)
     setH2hError('')
-    const fetchTeamHistory = async (teamId: string) => {
-      const { data, error } = await client.from('matches')
-        .select('id,kickoff_at,status,home_score,away_score,elapsed_minute,competition_id,home_team_id,away_team_id')
-        .or(`home_team_id.eq.${teamId},away_team_id.eq.${teamId}`)
-        .eq('status', 'finished')
-        .order('kickoff_at', { ascending: false })
-        .limit(100)
-        .abortSignal(controller.signal)
-      if (error) throw error
-      return (data ?? []) as MatchRow[]
+    if (cached && cached.expiresAt > Date.now()) {
+      setPreviousMeetings(cached.data.meetings)
+      if (cached.data.currentFixture) {
+        setMatches(current => {
+          const existing = current.find(match => match.id === selected.id)
+          const update = cached.data.currentFixture!
+          if (!existing || (existing.status === update.status && existing.elapsed_minute === update.elapsed_minute && existing.home_score === update.home_score && existing.away_score === update.away_score)) return current
+          return current.map(match => match.id === selected.id ? { ...match, ...update } : match)
+        })
+      }
+      setH2hLoading(false)
+      return
     }
 
-    void Promise.all([
-      fetchTeamHistory(selected.home_team_id),
-      fetchTeamHistory(selected.away_team_id)
-    ]).then(([homeHistory, awayHistory]) => {
-      if (disposed || controller.signal.aborted) return
-      const awayIds = new Set(awayHistory.map(match => match.id))
-      const meetings = homeHistory
-        .filter(match => match.status === 'finished' && awayIds.has(match.id)
-          && ((match.home_team_id === selected.home_team_id && match.away_team_id === selected.away_team_id)
-            || (match.home_team_id === selected.away_team_id && match.away_team_id === selected.home_team_id)))
-        .sort((a, b) => new Date(b.kickoff_at).getTime() - new Date(a.kickoff_at).getTime())
-      setPreviousMeetings(meetings)
-    }).catch(cause => {
-      if (!disposed && !controller.signal.aborted) {
-        setH2hError(cause instanceof Error ? cause.message : 'Could not load previous meetings.')
+    void client.functions.invoke('match-h2h', {
+      body: {
+        homeTeamId: selected.home_team_id,
+        awayTeamId: selected.away_team_id,
+        currentProviderMatchId: selected.provider_match_id ?? null,
+      },
+    }).then(({ data, error }) => {
+      if (disposed) return
+      if (error) throw error
+      const result = data as H2HResponse
+      if (!result?.success) throw new Error(result?.error ?? 'Could not load verified head-to-head history.')
+      const safeResult: H2HResponse = { ...result, meetings: Array.isArray(result.meetings) ? result.meetings : [] }
+      setPreviousMeetings(safeResult.meetings)
+      h2hCache.set(cacheKey, {
+        expiresAt: Date.now() + (safeResult.currentFixture?.status === 'live' ? 60_000 : 6 * 60 * 60 * 1000),
+        data: safeResult,
+      })
+      if (safeResult.currentFixture) {
+        setMatches(current => {
+          const existing = current.find(match => match.id === selected.id)
+          const update = safeResult.currentFixture!
+          if (!existing || (existing.status === update.status && existing.elapsed_minute === update.elapsed_minute && existing.home_score === update.home_score && existing.away_score === update.away_score)) return current
+          return current.map(match => match.id === selected.id ? { ...match, ...update } : match)
+        })
       }
+    }).catch(cause => {
+      if (!disposed) setH2hError(cause instanceof Error ? cause.message : 'Could not load previous meetings.')
     }).finally(() => {
-      if (!disposed && !controller.signal.aborted) setH2hLoading(false)
+      if (!disposed) setH2hLoading(false)
     })
 
-    return () => {
-      disposed = true
-      controller.abort()
-    }
+    return () => { disposed = true }
   }, [activePanel, selectedMatchId, matches])
 
   const load = useCallback(async (manual = false) => {
@@ -180,7 +196,7 @@ export function LiveScores({ compact = false, selectedMatchId = null, onMatchSel
       const pageSize = 1000
       for (let page = 0; ; page++) {
         const { data: matchData, error: matchError } = await client.from('matches')
-          .select('id,kickoff_at,status,home_score,away_score,elapsed_minute,competition_id,home_team_id,away_team_id')
+          .select('id,kickoff_at,status,home_score,away_score,elapsed_minute,competition_id,home_team_id,away_team_id,provider_match_id')
           .gte('kickoff_at', from).lte('kickoff_at', to).order('kickoff_at', { ascending: true })
           .range(page * pageSize, (page + 1) * pageSize - 1).abortSignal(controller.signal)
         if (matchError) throw matchError
@@ -322,12 +338,12 @@ export function LiveScores({ compact = false, selectedMatchId = null, onMatchSel
           {activePanel === 'h2h' && <div className="match-centre-tab-content">
             {h2hLoading ? <div className="match-centre-empty" role="status"><Activity size={18}/><b>Loading previous meetings…</b></div>
               : h2hError ? <div className="match-centre-empty"><Activity size={18}/><b>Head-to-head history unavailable</b><span>{h2hError}</span></div>
-              : previousMeetings.length === 0 ? <div className="match-centre-empty"><Activity size={18}/><b>No previous meetings found</b><span>There are no verified finished matches between these teams in the available GoalStream history yet.</span></div>
+              : previousMeetings.length === 0 ? <div className="match-centre-empty"><Activity size={18}/><b>No previous meetings found</b><span>API-Football returned no verified finished head-to-head results for these teams.</span></div>
               : <section className="match-centre-history" aria-label="Previous meetings">
-                  <div className="match-centre-timeline-heading"><div><span>VERIFIED MATCH HISTORY</span><h3>Previous meetings</h3><p>{previousMeetings.length} recorded {previousMeetings.length === 1 ? 'meeting' : 'meetings'}</p></div></div>
+                  <div className="match-centre-timeline-heading"><div><span>API-FOOTBALL VERIFIED HISTORY</span><h3>Previous meetings</h3><p>{previousMeetings.length} recorded {previousMeetings.length === 1 ? 'meeting' : 'meetings'} · all competitions</p></div></div>
                   <ol>{previousMeetings.map(meeting => <li key={meeting.id}>
-                    <time>{new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Yangon', day: 'numeric', month: 'short', year: 'numeric' }).format(new Date(meeting.kickoff_at))}</time>
-                    <b>{teamNameById.get(meeting.home_team_id) ?? (meeting.home_team_id === selectedMatch.home_team_id ? selectedHome?.name : selectedAway?.name) ?? 'Home'} <span>{meeting.home_score ?? '—'} : {meeting.away_score ?? '—'}</span> {teamNameById.get(meeting.away_team_id) ?? (meeting.away_team_id === selectedMatch.away_team_id ? selectedAway?.name : selectedHome?.name) ?? 'Away'}</b>
+                    <time>{new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Yangon', day: 'numeric', month: 'short', year: 'numeric' }).format(new Date(meeting.kickoff_at))} · {meeting.competition_name}</time>
+                    <b>{meeting.home_team_name} <span>{meeting.home_score} : {meeting.away_score}</span> {meeting.away_team_name}</b>
                   </li>)}</ol>
                 </section>}
           </div>}
