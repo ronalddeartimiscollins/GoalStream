@@ -68,7 +68,7 @@ Deno.serve(async (req: Request) => {
   }
 
   if (isCron) {
-    if (!["live", "logos", "events"].includes(mode)) return json({ error: "The scheduled credential cannot run this sync mode." }, 403);
+    if (!["live", "logos", "events", "upcoming"].includes(mode)) return json({ error: "The scheduled credential cannot run this sync mode." }, 403);
   } else {
     if (!token) return json({ error: "Sign in as an authorised GoalStream admin first." }, 401);
     const { data: authData, error: authError } = await admin.auth.getUser(token);
@@ -445,6 +445,16 @@ Deno.serve(async (req: Request) => {
   let endpoint: string;
   if (mode === "live") {
     endpoint = "https://v3.football.api-sports.io/fixtures?live=all&timezone=Asia%2FYangon";
+  } else if (mode === "upcoming") {
+    // One quota-aware global request retrieves every provider fixture in the next 30 calendar days.
+    // This avoids one API request per league or per date while keeping the full provider response.
+    const fromDate = new Intl.DateTimeFormat("en-CA", {
+      timeZone: "Asia/Yangon", year: "numeric", month: "2-digit", day: "2-digit",
+    }).format(new Date());
+    const toDate = new Date(`${fromDate}T00:00:00.000Z`);
+    toDate.setUTCDate(toDate.getUTCDate() + 30);
+    const throughDate = toDate.toISOString().slice(0, 10);
+    endpoint = `https://v3.football.api-sports.io/fixtures?from=${fromDate}&to=${throughDate}&timezone=Asia%2FYangon`;
   } else if (mode === "date") {
     if (!body.date || !/^\d{4}-\d{2}-\d{2}$/.test(body.date)) return json({ error: "Provide a date in YYYY-MM-DD format." }, 400);
     endpoint = `https://v3.football.api-sports.io/fixtures?date=${body.date}&timezone=Asia%2FYangon`;
