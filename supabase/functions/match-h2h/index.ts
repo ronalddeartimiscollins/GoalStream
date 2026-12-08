@@ -143,10 +143,6 @@ Deno.serve(async (req: Request) => {
     return json({ success: false, error: homeMapping.error ?? awayMapping.error ?? "Verified provider team mappings are unavailable." }, quotaExceeded ? 429 : 200);
   }
 
-  await Promise.all([
-    persistVerifiedTeamMapping(homeTeam, homeMapping.id, admin),
-    persistVerifiedTeamMapping(awayTeam, awayMapping.id, admin),
-  ]);
   console.info("match-h2h team mappings resolved", {
     homeProviderId: homeMapping.id, awayProviderId: awayMapping.id,
     homeMappingCached: homeMapping.cached, awayMappingCached: awayMapping.cached,
@@ -157,7 +153,7 @@ Deno.serve(async (req: Request) => {
   const h2h = [homeMapping.id, awayMapping.id].join("-");
   const endpoint = new URL("https://v3.football.api-sports.io/fixtures/headtohead");
   endpoint.searchParams.set("h2h", h2h);
-    endpoint.searchParams.set("timezone", "Asia/Yangon");
+  endpoint.searchParams.set("timezone", "Asia/Yangon");
 
   try {
     console.info("match-h2h calling API-Football", { endpoint: endpoint.toString() });
@@ -168,6 +164,11 @@ Deno.serve(async (req: Request) => {
       return json({ success: false, error: "API-Football could not return head-to-head history.", details: payload?.errors ?? payload?.message ?? response.statusText }, 502);
     }
 
+    await Promise.all([
+      persistVerifiedTeamMapping(homeTeam, homeMapping.id, admin),
+      persistVerifiedTeamMapping(awayTeam, awayMapping.id, admin),
+    ]);
+
     const fixtures = Array.isArray(payload?.response) ? payload.response : [];
     const current = currentProviderMatchId
       ? fixtures.find((item: any) => String(item?.fixture?.id ?? "") === currentProviderMatchId)
@@ -175,12 +176,15 @@ Deno.serve(async (req: Request) => {
     const finished = fixtures.filter((item: any) => {
       const id = String(item?.fixture?.id ?? "");
       const short = String(item?.fixture?.status?.short ?? "");
+      const homeProviderId = Number(item?.teams?.home?.id);
+      const awayProviderId = Number(item?.teams?.away?.id);
+      const isSelectedPair = (homeProviderId === homeMapping.id && awayProviderId === awayMapping.id)
+        || (homeProviderId === awayMapping.id && awayProviderId === homeMapping.id);
       return id !== currentProviderMatchId
+        && isSelectedPair
         && ["FT", "AET", "PEN"].includes(short)
         && Number.isInteger(item?.goals?.home)
-        && Number.isInteger(item?.goals?.away)
-        && item?.teams?.home?.id
-        && item?.teams?.away?.id;
+        && Number.isInteger(item?.goals?.away);
     }).sort((a: any, b: any) => new Date(b.fixture.date).getTime() - new Date(a.fixture.date).getTime());
 
     const meetings = finished.map((item: any) => {
