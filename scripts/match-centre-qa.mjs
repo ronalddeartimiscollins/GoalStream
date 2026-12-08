@@ -186,6 +186,7 @@ try {
       if (viewport.width <= 640 && visualMetrics.scoreFont < 40) failures.push('[' + viewport.name + '] mobile score is too small: ' + visualMetrics.scoreFont + 'px')
       if (viewport.width <= 640 && visualMetrics.crestWidth < 50) failures.push('[' + viewport.name + '] mobile team crest is too small: ' + visualMetrics.crestWidth + 'px')
       if (visualMetrics.tabHeight < 44) failures.push('[' + viewport.name + '] Match Centre tab touch target is too short: ' + visualMetrics.tabHeight + 'px')
+      await page.waitForFunction(() => document.querySelectorAll('.match-centre-side .live-score-crest').length >= 2, null, { timeout: 5000 })
       if (await page.locator('.match-centre-side .live-score-crest').count() < 2) failures.push('[' + viewport.name + '] Team crest fallback initials did not render for failed/missing images')
       await page.getByText('Alex Striker').waitFor()
       const score = await page.locator('.match-centre-score').getAttribute('aria-label')
