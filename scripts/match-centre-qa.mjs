@@ -88,6 +88,11 @@ try {
     page.on('pageerror', error => failures.push('[' + viewport.name + '] JavaScript error: ' + error.message))
 
     await page.route('https://example.invalid/**', route => route.abort())
+    await page.route('https://site.api.espn.com/**', route => route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({ articles: [] }),
+    }))
     await page.route('http://127.0.0.1:54321/**', async route => {
       const request = route.request()
       if (request.method() === 'OPTIONS') {
@@ -143,6 +148,15 @@ try {
       if (longestTeamRequest > 12000) failures.push('[' + viewport.name + '] team lookup URL exceeded safe size: ' + longestTeamRequest)
       const homeOverflow = await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth)
       if (homeOverflow) failures.push('[' + viewport.name + '] horizontal overflow on Home')
+      const navigationMetrics = await page.locator('.bottom-nav button').evaluateAll(buttons => buttons.map(button => ({
+        label: button.textContent?.trim() ?? '',
+        width: button.getBoundingClientRect().width,
+        height: button.getBoundingClientRect().height,
+      })))
+      if (navigationMetrics.length !== 5) failures.push('[' + viewport.name + '] expected five primary navigation items; saw ' + navigationMetrics.length)
+      for (const item of navigationMetrics) {
+        if (item.width < 44 || item.height < 44) failures.push('[' + viewport.name + '] navigation touch target is below 44x44px for ' + item.label + ': ' + item.width + 'x' + item.height)
+      }
 
       await liveCard.click()
       const liveCentre = page.locator('[aria-label="Match centre: River City FC vs Harbor United"]')
@@ -211,7 +225,26 @@ try {
       }
       const leagueOverflow = await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth)
       if (leagueOverflow) failures.push('[' + viewport.name + '] horizontal overflow in Leagues directory')
-      console.log('PASS ' + viewport.name + ': ' + viewport.width + 'x' + viewport.height + ' — Match Centre and global Leagues directory')
+
+      await page.getByRole('button', { name: 'GoalStream home' }).click()
+      await page.getByRole('button', { name: /Latest football news/ }).click()
+      await page.locator('h1').filter({ hasText: 'Football news' }).first().waitFor({ timeout: 10000 })
+      const newsOverflow = await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth)
+      if (newsOverflow) failures.push('[' + viewport.name + '] horizontal overflow on News')
+
+      const navigationChecks = [
+        { label: 'Watch', heading: 'Watch football' },
+        { label: 'Schedule', heading: 'Match schedule' },
+        { label: 'Profile', heading: 'Settings' },
+        { label: 'Home', heading: 'Every match.' },
+      ]
+      for (const item of navigationChecks) {
+        await page.getByRole('button', { name: item.label, exact: true }).click()
+        await page.locator('h1').filter({ hasText: item.heading }).first().waitFor({ timeout: 10000 })
+        const pageOverflow = await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth)
+        if (pageOverflow) failures.push('[' + viewport.name + '] horizontal overflow on ' + item.label)
+      }
+      console.log('PASS ' + viewport.name + ': ' + viewport.width + 'x' + viewport.height + ' — primary navigation, touch targets, Match Centre and Leagues')
     } catch (error) {
       failures.push('[' + viewport.name + '] ' + (error instanceof Error ? error.message : String(error)))
     } finally {
