@@ -174,7 +174,12 @@ try {
       const delayedCard = page.getByRole('button', { name: /Open match centre: Old Town FC versus Valley Athletic/ })
       await delayedCard.waitFor({ state: 'visible', timeout: 10000 })
       if (!(await delayedCard.locator('.live-score-status').textContent())?.includes('STATUS DELAYED')) failures.push('[' + viewport.name + '] stale provider status was presented as live')
-      if (await page.locator('.match-filter-rail').getByRole('button', { name: /^Live/ }).textContent() !== 'Live1') failures.push('[' + viewport.name + '] delayed match was included in the confirmed live count')
+      const liveFilter = page.locator('.match-filter-rail').getByRole('button', { name: /^Live/ });
+      if (await liveFilter.count()) {
+        if (await liveFilter.textContent() !== 'Live1') failures.push('[' + viewport.name + '] delayed match was included in the confirmed live count');
+      } else if (await page.locator('.live-score-card.is-live').count() !== 1) {
+        failures.push('[' + viewport.name + '] compact view did not show exactly one verified live match');
+      }
       if (await page.locator('.live-score-card.is-live').filter({ has: delayedCard }).count()) failures.push('[' + viewport.name + '] delayed match retained live card styling')
 
       if (teamRequestCount < 4) failures.push('[' + viewport.name + '] expected chunked team lookups; saw ' + teamRequestCount + ' requests')
