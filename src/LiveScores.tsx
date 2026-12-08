@@ -167,23 +167,18 @@ export function LiveScores({ compact = false, selectedMatchId = null, onMatchSel
     const request = h2hInFlight.get(cacheKey) ?? client.functions.invoke('match-h2h', {
       body: { homeTeamId: h2hHomeTeamId, awayTeamId: h2hAwayTeamId },
     }).then(({ data, error }) => {
-      if (disposed) return
       if (error) throw error
       const result = data as H2HResponse
       if (!result?.success) throw new Error(result?.error ?? 'Could not load verified head-to-head history.')
-      const safeResult: H2HResponse = { ...result, meetings: Array.isArray(result.meetings) ? result.meetings : [] }
+      return { ...result, meetings: Array.isArray(result.meetings) ? result.meetings : [] } as H2HResponse
+    })
+    h2hInFlight.set(cacheKey, request)
+    void request.then(safeResult => {
+      if (disposed) return
       setPreviousMeetings(safeResult.meetings)
       const entry = { expiresAt: Date.now() + H2H_CACHE_TTL, data: safeResult }
       h2hCache.set(cacheKey, entry)
       try { localStorage.setItem('goalstream:h2h:' + cacheKey, JSON.stringify(entry)) } catch { /* Storage quota/private mode: memory + server cache still work. */ }
-      if (safeResult.currentFixture) {
-        setMatches(current => {
-          const existing = current.find(match => match.id === selectedMatchId)
-          const update = safeResult.currentFixture!
-          if (!existing || (existing.status === update.status && existing.elapsed_minute === update.elapsed_minute && existing.home_score === update.home_score && existing.away_score === update.away_score)) return current
-          return current.map(match => match.id === selectedMatchId ? { ...match, ...update } : match)
-        })
-      }
     }).catch(async cause => {
       if (!disposed) {
         let message = cause instanceof Error ? cause.message : 'Could not load previous meetings.'
@@ -201,8 +196,6 @@ export function LiveScores({ compact = false, selectedMatchId = null, onMatchSel
       if (h2hInFlight.get(cacheKey) === request) h2hInFlight.delete(cacheKey)
       if (!disposed) setH2hLoading(false)
     })
-    h2hInFlight.set(cacheKey, request)
-    void request
 
     return () => { disposed = true }
   }, [activePanel, selectedMatchId, h2hHomeTeamId, h2hAwayTeamId])
