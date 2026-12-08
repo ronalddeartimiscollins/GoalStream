@@ -10,7 +10,7 @@
 - The quota-aware `sync-football` upcoming-fixture job remains the only source of new provider identities in this workflow. No per-team API-Football searches are added.
 - A unique exact name + country candidate is mapped automatically and recorded as `auto_mapped`.
 - Multiple exact candidates are not mapped; the fixture is skipped and the candidates are queued for administrator review.
-- Same-name candidates with a country mismatch are queued for review, while a distinct provider-ID record is retained so the provider fixture can still be represented without corrupting the existing GoalStream identity.
+- Same-name candidates with a country mismatch are queued for review and that fixture is skipped until the identity is reviewed; this avoids creating a duplicate provider-ID record that would block a later approval.
 - No candidate means the provider entity is stored as a new provider-identified record; no existing record is guessed.
 - Approved and rejected decisions are terminal and are not overwritten by later syncs.
 
