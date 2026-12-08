@@ -24,7 +24,7 @@ begin
           'apikey', (select decrypted_secret from vault.decrypted_secrets where name = 'goalstream_publishable_key'),
           'x-goalstream-cron-secret', (select decrypted_secret from vault.decrypted_secrets where name = 'goalstream_cron_secret')
         ),
-        timeout_milliseconds := 20000
+        timeout_milliseconds := 120000
       );
     $cron$
   );
