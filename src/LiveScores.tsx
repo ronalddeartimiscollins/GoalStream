@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { RefreshCw, CalendarDays, Activity, ChevronDown, Clock3, ArrowLeft } from 'lucide-react'
+import { RefreshCw, CalendarDays, Activity, ChevronDown, ChevronRight, Clock3, ArrowLeft } from 'lucide-react'
 import { supabase } from './supabase'
 import { MatchTimeline } from './MatchTimeline'
 
