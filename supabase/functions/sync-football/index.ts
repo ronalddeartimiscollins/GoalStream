@@ -571,12 +571,15 @@ Deno.serve(async (req: Request) => {
         } else {
           const sameName = competitionCache.filter((row: any) =>
             !row.api_football_id && normalName(row.name) === normalName(league.name));
-          if (sameName.length) recordMappingReview({
-            entity_type: "competition", provider_entity_id: Number(league.id),
-            provider_name: String(league.name), provider_country: String(league.country ?? ""),
-            candidate_goalstream_ids: sameName.map((row: any) => row.id),
-            status: "pending", source_fixture_ids: [String(fixture.id)], updated_at: now,
-          });
+          if (sameName.length) {
+            recordMappingReview({
+              entity_type: "competition", provider_entity_id: Number(league.id),
+              provider_name: String(league.name), provider_country: String(league.country ?? ""),
+              candidate_goalstream_ids: sameName.map((row: any) => row.id),
+              status: "pending", source_fixture_ids: [String(fixture.id)], updated_at: now,
+            });
+            throw new Error(`Competition identity needs country verification; queued for admin review: ${league.name}`);
+          }
         }
       }
       if (!competition) {
@@ -627,12 +630,15 @@ Deno.serve(async (req: Request) => {
           } else {
             const sameName = teamCache.filter((row: any) =>
               !row.api_football_id && normalName(row.name) === normalName(providerTeam.name));
-            if (sameName.length) recordMappingReview({
-              entity_type: "team", provider_entity_id: Number(providerTeam.id),
-              provider_name: String(providerTeam.name), provider_country: String(providerCountry),
-              candidate_goalstream_ids: sameName.map((row: any) => row.id),
-              status: "pending", source_fixture_ids: [String(fixture.id)], updated_at: now,
-            });
+            if (sameName.length) {
+              recordMappingReview({
+                entity_type: "team", provider_entity_id: Number(providerTeam.id),
+                provider_name: String(providerTeam.name), provider_country: String(providerCountry),
+                candidate_goalstream_ids: sameName.map((row: any) => row.id),
+                status: "pending", source_fixture_ids: [String(fixture.id)], updated_at: now,
+              });
+              throw new Error(`Team identity needs country verification; queued for admin review: ${providerTeam.name}`);
+            }
           }
         }
         if (!team) {
