@@ -1,0 +1,50 @@
+.match-event-timeline {
+  display: grid;
+  gap: 0;
+  list-style: none;
+  margin: 0;
+  padding: 2px 0 2px 2px;
+}
+.match-event-item {
+  display: grid;
+  grid-template-columns: 42px 30px minmax(0, 1fr);
+  align-items: start;
+  gap: 10px;
+  min-width: 0;
+  padding: 11px 0;
+  border-bottom: 1px solid rgba(148, 163, 184, .12);
+}
+.match-event-item:last-child { border-bottom: 0; }
+.match-event-item > time {
+  padding-top: 2px;
+  color: var(--muted, #94a3b8);
+  font-size: 12px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  white-space: nowrap;
+}
+.match-event-icon {
+  display: grid;
+  width: 28px;
+  height: 28px;
+  place-items: center;
+  border: 1px solid rgba(148, 163, 184, .2);
+  border-radius: 9px;
+  color: var(--text, #e5e7eb);
+  background: rgba(148, 163, 184, .08);
+}
+.event-goal .match-event-icon,
+.event-penalty_goal .match-event-icon,
+.event-own_goal .match-event-icon { color: #22c55e; }
+.event-yellow_card .match-event-icon,
+.event-second_yellow .match-event-icon { color: #eab308; }
+.event-red_card .match-event-icon { color: #ef4444; }
+.match-event-copy { display: grid; gap: 3px; min-width: 0; }
+.match-event-copy b { color: var(--text, #f8fafc); font-size: 13px; font-weight: 700; text-transform: capitalize; }
+.match-event-copy > span { color: var(--muted, #94a3b8); font-size: 12px; line-height: 1.45; overflow-wrap: anywhere; }
+.match-event-copy .match-event-team { color: var(--text, #cbd5e1); font-weight: 600; }
+@media (max-width: 480px) {
+  .match-event-item { grid-template-columns: 36px 28px minmax(0, 1fr); gap: 8px; padding: 10px 0; }
+  .match-event-copy b { font-size: 12px; }
+}
