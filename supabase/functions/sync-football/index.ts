@@ -176,8 +176,34 @@ Deno.serve(async (req: Request) => {
           const status = catalogue.limited ? 429 : 502;
           return json({ error: catalogue.limited ? "Daily API-Football safety budget reached before the global catalogue could be imported." : "API-Football global league catalogue request failed.", requests, quota: { remaining: catalogue.remaining, limit: catalogue.limit } }, status);
         }
-        const providerLeagues = Array.isArray(catalogue.payload?.response) ? catalogue.payload.response : [];
-        if (!providerLeagues.length) return json({ error: "API-Football returned an empty league catalogue; existing records were left unchanged." }, 502);
+        const rawProviderLeagues = Array.isArray(catalogue.payload?.response) ? catalogue.payload.response : [];
+        if (!rawProviderLeagues.length) return json({ error: "API-Football returned an empty league catalogue; existing records were left unchanged." }, 502);
+
+        // API-Football can return repeated league IDs in a catalogue response. Collapse
+        // those entries before building upserts because competitions.api_football_id is
+        // unique even when the local competition IDs differ.
+        const providerLeagueById = new Map<string, any>();
+        for (const entry of rawProviderLeagues) {
+          const providerId = Number(entry?.league?.id);
+          if (!Number.isInteger(providerId) || providerId <= 0 || !entry?.league?.name) continue;
+          const key = String(providerId);
+          const previous = providerLeagueById.get(key);
+          if (!previous) {
+            providerLeagueById.set(key, entry);
+            continue;
+          }
+          const seasons = new Map<number, any>();
+          for (const season of [...(Array.isArray(previous.seasons) ? previous.seasons : []), ...(Array.isArray(entry.seasons) ? entry.seasons : [])]) {
+            const year = Number(season?.year);
+            if (!Number.isInteger(year) || year < 1900 || year > 2200) continue;
+            const current = seasons.get(year);
+            seasons.set(year, { ...current, ...season, year, current: Boolean(current?.current || season?.current) });
+          }
+          providerLeagueById.set(key, { ...previous, seasons: [...seasons.values()] });
+        }
+        const providerLeagues = [...providerLeagueById.values()];
+        const duplicateProviderIdsRemoved = rawProviderLeagues.length - providerLeagues.length;
+        if (!providerLeagues.length) return json({ error: "The provider catalogue contained no valid competitions; existing records were left unchanged." }, 502);
 
         const byProviderId = new Map<string, any>();
         const byNameCountry = new Map<string, any[]>();
@@ -198,7 +224,13 @@ Deno.serve(async (req: Request) => {
           const providerId = String(league.id);
           const key = normalName(String(league.name)) + "|" + normalise(country);
           const seededId = seededCompetitionByProviderId[providerId];
-          let existing = seededId ? competitions.find((row: any) => row.id === seededId) : byProviderId.get(providerId);
+          const seededCandidate = seededId ? competitions.find((row: any) => row.id === seededId) : null;
+          // Never move a seeded row onto a provider ID already owned by another row.
+          // This avoids violating competitions_api_football_id_unique during catalogue upsert.
+          let existing = seededCandidate
+            && (!seededCandidate.api_football_id || String(seededCandidate.api_football_id) === providerId)
+            ? seededCandidate
+            : byProviderId.get(providerId);
           if (!existing || usedExisting.has(existing.id)) existing = byProviderId.get(providerId);
           if (!existing || usedExisting.has(existing.id)) {
             existing = (byNameCountry.get(key) ?? []).find((row: any) => !usedExisting.has(row.id));
@@ -232,6 +264,16 @@ Deno.serve(async (req: Request) => {
         }
         if (!catalogueRows.length) return json({ error: "No valid competitions were found in the provider catalogue." }, 502);
         catalogueCount = catalogueRows.length;
+        // A final guard protects the database unique constraint if future mapping
+        // changes accidentally produce two local rows for the same provider league.
+        const catalogueProviderIds = new Set<string>();
+        for (const row of catalogueRows) {
+          const key = String(row.api_football_id);
+          if (catalogueProviderIds.has(key)) {
+            return json({ error: "Catalogue mapping produced a duplicate API-Football competition ID; no catalogue rows were written.", duplicate_provider_id: key }, 500);
+          }
+          catalogueProviderIds.add(key);
+        }
         for (let offset = 0; offset < catalogueRows.length; offset += 100) {
           const { error } = await admin.from("competitions").upsert(catalogueRows.slice(offset, offset + 100), { onConflict: "id" });
           if (error) return json({ error: "Could not save the global competition catalogue.", details: error.message, saved_before_error: offset, expected: catalogueRows.length }, 500);
@@ -366,6 +408,7 @@ Deno.serve(async (req: Request) => {
         mode,
         catalogue_imported: catalogueImported,
         catalogue_competitions: catalogueCount,
+        duplicate_provider_ids_removed: catalogueImported ? duplicateProviderIdsRemoved : 0,
         team_leagues_synced: leaguesSynced,
         teams_added: teamsAdded,
         teams_updated: teamsUpdated,
