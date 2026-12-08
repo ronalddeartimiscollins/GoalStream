@@ -24,6 +24,7 @@ Deno.serve(async (req: Request) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
   if (req.method !== "POST") return json({ success: false, error: "Method not allowed." }, 405);
 
+  try {
   const supabaseUrl = Deno.env.get("SUPABASE_URL");
   const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
   const apiKey = Deno.env.get("API_FOOTBALL_KEY");
@@ -128,6 +129,11 @@ Deno.serve(async (req: Request) => {
       },
     });
   } catch (error) {
+    console.error("match-h2h provider request failed", error);
     return json({ success: false, error: "Could not reach API-Football.", details: error instanceof Error ? error.message : "Unknown provider error." }, 502);
+  }
+  } catch (error) {
+    console.error("match-h2h unhandled error", error);
+    return json({ success: false, error: "The H2H service encountered an internal error.", details: error instanceof Error ? error.message : "Unknown internal error." }, 500);
   }
 });
