@@ -67,7 +67,6 @@ const statusLabel = (match: MatchRow) => {
 const dateLabel = (offset: number) => {
   if (offset === 0) return 'Today'
   if (offset === 1) return 'Tomorrow'
-  if (offset === -1) return 'Yesterday'
   return new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Yangon', weekday: 'short', day: 'numeric', month: 'short' }).format(new Date(`${dateOffsetKey(offset)}T12:00:00+06:30`))
 }
 
@@ -323,7 +322,7 @@ export function LiveScores({ compact = false, selectedMatchId = null, onMatchSel
   const homeUpcomingMatches = useMemo(() => matches
     .filter(match => match.status === 'scheduled' && new Date(match.kickoff_at).getTime() >= Date.now())
     .sort((a, b) => new Date(a.kickoff_at).getTime() - new Date(b.kickoff_at).getTime()).slice(0, 3), [matches])
-  const dateOptions = [-2, -1, 0, 1, 2, 3, 4, 5, 6, 7].map(offset => ({ key: dateOffsetKey(offset), label: dateLabel(offset) }))
+  const dateOptions = [0, 1, 2, 3, 4, 5, 6, 7].map(offset => ({ key: dateOffsetKey(offset), label: dateLabel(offset) }))
 
   const selectedMatch = selectedMatchId ? matches.find(match => match.id === selectedMatchId) : null
   const selectedHome = selectedMatch ? teamById.get(selectedMatch.home_team_id) : undefined
@@ -451,7 +450,7 @@ export function LiveScores({ compact = false, selectedMatchId = null, onMatchSel
     </div>}
     {!compact && !loading && !error && matches.length > 0 && <>
       <div className="match-date-rail" aria-label="Filter matches by date">
-        <button type="button" className={selectedDate === null ? 'selected' : ''} onClick={() => setSelectedDate(null)}>All dates</button>
+        <button type="button" className={selectedDate === null ? 'selected' : ''} onClick={() => setSelectedDate(null)}>All</button>
         {dateOptions.map(option => <button type="button" key={option.key} className={selectedDate === option.key ? 'selected' : ''} onClick={() => setSelectedDate(option.key)}>{option.label}</button>)}
       </div>
       <div className="match-filter-rail" aria-label="Filter match status">
