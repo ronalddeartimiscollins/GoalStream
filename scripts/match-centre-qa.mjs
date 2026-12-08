@@ -14,18 +14,25 @@ const viewports = [
 
 const liveKickoff = new Date(Date.now() - 45 * 60_000).toISOString()
 const nextKickoff = new Date(Date.now() + 3 * 60 * 60_000).toISOString()
+const freshSync = new Date(Date.now() - 10 * 60_000).toISOString()
+const staleSync = new Date(Date.now() - 5 * 60 * 60_000).toISOString()
 const matches = [
   {
     id: 'fixture-live-1', kickoff_at: liveKickoff, status: 'live',
-    home_score: 2, away_score: 1, elapsed_minute: 67,
+    home_score: 2, away_score: 1, elapsed_minute: 67, last_synced_at: freshSync,
     competition_id: 'competition-premier', home_team_id: 'team-river',
     away_team_id: 'team-harbor',
   },
   {
     id: 'fixture-upcoming-2', kickoff_at: nextKickoff, status: 'scheduled',
-    home_score: null, away_score: null, elapsed_minute: null,
+    home_score: null, away_score: null, elapsed_minute: null, last_synced_at: freshSync,
     competition_id: 'competition-premier', home_team_id: 'team-mountain',
     away_team_id: 'team-lakeside',
+  },
+  {
+    id: 'fixture-stale-3', kickoff_at: new Date(Date.now() - 5 * 60 * 60_000).toISOString(), status: 'live',
+    home_score: 0, away_score: 0, elapsed_minute: 90, last_synced_at: staleSync,
+    competition_id: 'competition-premier', home_team_id: 'team-stale-home', away_team_id: 'team-stale-away',
   },
 ]
 const teams = [
@@ -33,6 +40,8 @@ const teams = [
   { id: 'team-harbor', name: 'Harbor United', crest_url: null, country: 'Testland', competition_ids: ['competition-premier'] },
   { id: 'team-mountain', name: 'Mountain Athletic', crest_url: null, country: 'Testland', competition_ids: ['competition-premier'] },
   { id: 'team-lakeside', name: 'Lakeside Rovers', crest_url: null, country: 'Testland', competition_ids: ['competition-premier'] },
+  { id: 'team-stale-home', name: 'Old Town FC', crest_url: null, country: 'Testland', competition_ids: ['competition-premier'] },
+  { id: 'team-stale-away', name: 'Valley Athletic', crest_url: null, country: 'Testland', competition_ids: ['competition-premier'] },
 ]
 const competitions = [
   { id: 'competition-premier', name: 'GoalStream Test Premier League', country: 'Testland', region: 'Europe', tier: 'Top division', flag: '🏆', kind: 'domestic', logo_url: null, api_football_id: 39, data_status: 'api-football-directory:complete:2026' },
@@ -161,6 +170,12 @@ try {
         name: /Open match centre: River City FC versus Harbor United/,
       })
       await liveCard.waitFor({ state: 'visible', timeout: 15000 })
+
+      const delayedCard = page.getByRole('button', { name: /Open match centre: Old Town FC versus Valley Athletic/ })
+      await delayedCard.waitFor({ state: 'visible', timeout: 10000 })
+      if (!(await delayedCard.locator('.live-score-status').textContent())?.includes('STATUS DELAYED')) failures.push('[' + viewport.name + '] stale provider status was presented as live')
+      if (await page.locator('.match-filter-rail').getByRole('button', { name: /^Live/ }).textContent() !== 'Live1') failures.push('[' + viewport.name + '] delayed match was included in the confirmed live count')
+      if (await delayedCard.locator('article.is-live').count()) failures.push('[' + viewport.name + '] delayed match retained live card styling')
 
       if (teamRequestCount < 4) failures.push('[' + viewport.name + '] expected chunked team lookups; saw ' + teamRequestCount + ' requests')
       if (longestTeamRequest > 12000) failures.push('[' + viewport.name + '] team lookup URL exceeded safe size: ' + longestTeamRequest)
