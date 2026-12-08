@@ -235,10 +235,7 @@ try {
       ]
       for (const item of navigationChecks) {
         await page.getByRole('button', { name: item.label, exact: true }).click()
-        await page.getByRole('heading', { name: new RegExp(item.heading.replace(/[.*+?^${}()|[\\]\\\\]/g, '\\\\      const leagueOverflow = await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth)
-      if (leagueOverflow) failures.push('[' + viewport.name + '] horizontal overflow in Leagues directory')
-      console.log('PASS ' + viewport.name + ': ' + viewport.width + 'x' + viewport.height + ' — Match Centre and global Leagues directory')
-')) }).waitFor({ timeout: 10000 })
+        await page.locator('h1').filter({ hasText: item.heading }).first().waitFor({ timeout: 10000 })
         const pageOverflow = await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth)
         if (pageOverflow) failures.push('[' + viewport.name + '] horizontal overflow on ' + item.label)
       }
