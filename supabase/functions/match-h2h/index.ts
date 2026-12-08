@@ -20,6 +20,64 @@ const statusFor = (short: string) => {
   return "scheduled";
 };
 
+
+const providerTeamCache = new Map<string, { id: number; expiresAt: number }>();
+const normalizeTeamName = (value: string) => value.normalize("NFKD")
+  .replace(/[\\u0300-\\u036f]/g, "").toLowerCase().replace(/&/g, "and")
+  .replace(/[^a-z0-9]+/g, " ").trim().replace(/\\s+/g, " ");
+const normalizeCountry = (value: string) => normalizeTeamName(value);
+
+async function claimProviderRequest(admin: ReturnType<typeof createClient>) {
+  const { data, error } = await admin.rpc("claim_api_football_request", { p_daily_limit: 25 });
+  if (error) return { allowed: false as const, error: "Could not verify the daily football data request budget." };
+  const row = Array.isArray(data) ? data[0] : data;
+  return row?.allowed
+    ? { allowed: true as const, used: Number(row.used ?? 0), dailyLimit: Number(row.daily_limit ?? 25) }
+    : { allowed: false as const, error: "GoalStream has reached its daily football data request limit. Please try again after the daily reset." };
+}
+
+async function resolveProviderTeamId(
+  team: { id: string; name: string; country?: string | null; api_football_id?: number | null },
+  admin: ReturnType<typeof createClient>,
+  apiKey: string,
+) {
+  if (team.api_football_id) return { id: Number(team.api_football_id), cached: true };
+  const cacheKey = normalizeTeamName(team.name) + "|" + normalizeCountry(team.country ?? "");
+  const cached = providerTeamCache.get(cacheKey);
+  if (cached && cached.expiresAt > Date.now()) return { id: cached.id, cached: true };
+
+  const budget = await claimProviderRequest(admin);
+  if (!budget.allowed) return { error: budget.error, quota: true };
+  const endpoint = new URL("https://v3.football.api-sports.io/teams");
+  endpoint.searchParams.set("search", team.name);
+  const response = await fetch(endpoint, { headers: { "x-apisports-key": apiKey } });
+  const payload = await response.json().catch(() => ({}));
+  if (!response.ok || (payload?.errors && Object.keys(payload.errors).length > 0)) {
+    console.error("match-h2h team search failed", { status: response.status, errors: payload?.errors });
+    return { error: "The football provider could not verify this team mapping." };
+  }
+
+  const expectedName = normalizeTeamName(team.name);
+  const expectedCountry = normalizeCountry(team.country ?? "");
+  const candidates = (Array.isArray(payload?.response) ? payload.response : []).filter((item: any) => {
+    const providerName = normalizeTeamName(String(item?.team?.name ?? ""));
+    const providerCountry = normalizeCountry(String(item?.team?.country ?? ""));
+    const hasId = Number.isInteger(Number(item?.team?.id)) && Number(item.team.id) > 0;
+    const nameMatches = providerName === expectedName;
+    const countryMatches = !expectedCountry || !providerCountry || providerCountry === expectedCountry;
+    return hasId && nameMatches && countryMatches;
+  });
+  const uniqueIds = [...new Set(candidates.map((item: any) => Number(item.team.id)))];
+  if (uniqueIds.length !== 1) {
+    return { error: uniqueIds.length > 1
+      ? "More than one provider team matched this club. The mapping needs manual verification."
+      : "A verified API-Football team mapping was not found for this club." };
+  }
+  const id = uniqueIds[0];
+  providerTeamCache.set(cacheKey, { id, expiresAt: Date.now() + 24 * 60 * 60 * 1000 });
+  return { id, cached: false };
+}
+
 Deno.serve(async (req: Request) => {
   console.info("match-h2h request received", { method: req.method });
   if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
@@ -51,25 +109,28 @@ Deno.serve(async (req: Request) => {
   const admin = createClient(supabaseUrl, serviceKey, { auth: { persistSession: false, autoRefreshToken: false } });
   console.info("match-h2h resolving team mappings", { homeTeamId, awayTeamId });
   const { data: teams, error: teamError } = await admin.from("teams")
-    .select("id,name,api_football_id").in("id", [homeTeamId, awayTeamId]);
+    .select("id,name,country,api_football_id").in("id", [homeTeamId, awayTeamId]);
   if (teamError) return json({ success: false, error: "Could not resolve the selected teams." }, 500);
   const homeTeam = (teams ?? []).find((team: any) => team.id === homeTeamId);
   const awayTeam = (teams ?? []).find((team: any) => team.id === awayTeamId);
   if (!homeTeam || !awayTeam) return json({ success: false, error: "One or both teams are not in the verified GoalStream team catalogue." }, 404);
-  if (!homeTeam.api_football_id || !awayTeam.api_football_id) {
-    return json({ success: false, error: "Verified API-Football team mappings are not available for both clubs yet." }, 200);
+  const [homeMapping, awayMapping] = await Promise.all([
+    resolveProviderTeamId(homeTeam, admin, apiKey),
+    resolveProviderTeamId(awayTeam, admin, apiKey),
+  ]);
+  if (!homeMapping.id || !awayMapping.id) {
+    const quotaExceeded = Boolean(homeMapping.quota || awayMapping.quota);
+    return json({ success: false, error: homeMapping.error ?? awayMapping.error ?? "Verified provider team mappings are unavailable." }, quotaExceeded ? 429 : 200);
   }
 
-  console.info("match-h2h team mappings resolved", { homeProviderId: homeTeam.api_football_id, awayProviderId: awayTeam.api_football_id });
-  const { data: budget, error: budgetError } = await admin.rpc("claim_api_football_request", { p_daily_limit: 25 });
-  if (budgetError) return json({ success: false, error: "Could not verify the daily football data request budget." }, 503);
-  const budgetRow = Array.isArray(budget) ? budget[0] : budget;
-  if (!budgetRow?.allowed) {
-    return json({ success: false, error: "GoalStream has reached its daily football data request limit. Please try again tomorrow." }, 429);
-  }
-
-  console.info("match-h2h daily budget claimed", { allowed: Boolean(budgetRow?.allowed), used: budgetRow?.used });
-  const h2h = [homeTeam.api_football_id, awayTeam.api_football_id].join("-");
+  console.info("match-h2h team mappings resolved", {
+    homeProviderId: homeMapping.id, awayProviderId: awayMapping.id,
+    homeMappingCached: homeMapping.cached, awayMappingCached: awayMapping.cached,
+  });
+  const budget = await claimProviderRequest(admin);
+  if (!budget.allowed) return json({ success: false, error: budget.error }, 429);
+  console.info("match-h2h daily budget claimed", { used: budget.used, dailyLimit: budget.dailyLimit });
+  const h2h = [homeMapping.id, awayMapping.id].join("-");
   const endpoint = new URL("https://v3.football.api-sports.io/fixtures/headtohead");
   endpoint.searchParams.set("h2h", h2h);
   endpoint.searchParams.set("last", "20");
@@ -97,12 +158,12 @@ Deno.serve(async (req: Request) => {
         && Number.isInteger(item?.goals?.away)
         && item?.teams?.home?.id
         && item?.teams?.away?.id;
-    }).sort((a: any, b: any) => new Date(b.fixture.date).getTime() - new Date(a.fixture.date).getTime()).slice(0, 10);
+    }).sort((a: any, b: any) => new Date(b.fixture.date).getTime() - new Date(a.fixture.date).getTime()).slice(0, 20);
 
     const meetings = finished.map((item: any) => {
       const homeProviderId = Number(item.teams.home.id);
-      const homeTeamIdForMatch = homeProviderId === Number(homeTeam.api_football_id) ? homeTeam.id : awayTeam.id;
-      const awayTeamIdForMatch = homeProviderId === Number(homeTeam.api_football_id) ? awayTeam.id : homeTeam.id;
+      const homeTeamIdForMatch = homeProviderId === homeMapping.id ? homeTeam.id : awayTeam.id;
+      const awayTeamIdForMatch = homeProviderId === homeMapping.id ? awayTeam.id : homeTeam.id;
       return {
         id: String(item.fixture.id),
         kickoff_at: item.fixture.date,
@@ -132,8 +193,8 @@ Deno.serve(async (req: Request) => {
       meetings,
       currentFixture,
       quota: {
-        used: Number(budgetRow.used ?? 0),
-        daily_limit: Number(budgetRow.daily_limit ?? 25),
+        used: budget.used,
+        daily_limit: budget.dailyLimit,
       },
     });
   } catch (error) {
