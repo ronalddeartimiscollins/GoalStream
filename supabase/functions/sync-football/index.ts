@@ -716,8 +716,22 @@ Deno.serve(async (req: Request) => {
     await upsertInBatches("teams", [...teamUpserts.values()]);
     await upsertInBatches("matches", [...matchUpserts.values()]);
     const mappingReviews = [...mappingReviewUpserts.values()];
-    for (let offset = 0; offset < mappingReviews.length; offset += 100) {
-      const { error } = await admin.from("team_mapping_reviews").upsert(mappingReviews.slice(offset, offset + 100), {
+    const terminalMappingKeys = new Set<string>();
+    for (const entityType of ["team", "competition"]) {
+      const ids = mappingReviews.filter((row: any) => row.entity_type === entityType).map((row: any) => row.provider_entity_id);
+      if (!ids.length) continue;
+      const { data: existingReviews, error: reviewReadError } = await admin.from("team_mapping_reviews")
+        .select("entity_type,provider_entity_id,status")
+        .eq("entity_type", entityType).in("provider_entity_id", ids);
+      if (reviewReadError) throw new Error(`Could not inspect existing mapping decisions: ${reviewReadError.message}`);
+      for (const row of existingReviews ?? []) {
+        if (["approved", "rejected"].includes(row.status)) terminalMappingKeys.add(row.entity_type + ":" + row.provider_entity_id);
+      }
+    }
+    const writableReviews = mappingReviews.filter((row: any) =>
+      !terminalMappingKeys.has(row.entity_type + ":" + row.provider_entity_id));
+    for (let offset = 0; offset < writableReviews.length; offset += 100) {
+      const { error } = await admin.from("team_mapping_reviews").upsert(writableReviews.slice(offset, offset + 100), {
         onConflict: "entity_type,provider_entity_id",
       });
       if (error) throw new Error(`Could not save mapping review queue: ${error.message}`);
