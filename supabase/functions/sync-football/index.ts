@@ -85,6 +85,7 @@ Deno.serve(async (req: Request) => {
     let requests = 0;
     let catalogueImported = false;
     let catalogueCount = 0;
+    let duplicateProviderIdsRemoved = 0;
     let leaguesSynced = 0;
     let teamsAdded = 0;
     let teamsUpdated = 0;
@@ -202,7 +203,7 @@ Deno.serve(async (req: Request) => {
           providerLeagueById.set(key, { ...previous, seasons: [...seasons.values()] });
         }
         const providerLeagues = [...providerLeagueById.values()];
-        const duplicateProviderIdsRemoved = rawProviderLeagues.length - providerLeagues.length;
+        duplicateProviderIdsRemoved = rawProviderLeagues.length - providerLeagues.length;
         if (!providerLeagues.length) return json({ error: "The provider catalogue contained no valid competitions; existing records were left unchanged." }, 502);
 
         const byProviderId = new Map<string, any>();
