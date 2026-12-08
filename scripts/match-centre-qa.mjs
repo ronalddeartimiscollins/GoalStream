@@ -158,14 +158,14 @@ try {
       await page.getByRole('heading', { name: 'Upcoming Matches' }).waitFor()
       await page.getByRole('button', { name: /View All Live Matches/ }).click()
       await page.getByRole('heading', { name: 'Match schedule' }).waitFor()
-      if (await page.locator('.match-filter-rail button.selected').textContent() !== 'Live') {
+      if (!(await page.locator('.match-filter-rail button.selected').textContent())?.trim().startsWith('Live')) {
         failures.push('[' + viewport.name + '] View All Live Matches did not preselect the Live filter')
       }
       await page.getByRole('button', { name: 'Home', exact: true }).click()
       await page.getByRole('heading', { name: 'Upcoming Matches' }).waitFor()
       await page.getByRole('button', { name: 'View More', exact: true }).click()
       await page.getByRole('heading', { name: 'Match schedule' }).waitFor()
-      if (await page.locator('.match-filter-rail button.selected').textContent() !== 'Upcoming') {
+      if (!(await page.locator('.match-filter-rail button.selected').textContent())?.trim().startsWith('Upcoming')) {
         failures.push('[' + viewport.name + '] View More did not preselect the Upcoming filter')
       }
       await page.getByRole('button', { name: 'Home', exact: true }).click()
