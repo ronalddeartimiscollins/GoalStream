@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { RefreshCw, CalendarDays, Activity, ChevronDown, Clock3, ArrowLeft } from 'lucide-react'
+import { RefreshCw, CalendarDays, Activity, ChevronDown, Clock3, ArrowLeft, Goal, ShieldAlert, ArrowLeftRight, CircleDot, Flag } from 'lucide-react'
 import { supabase } from './supabase'
 import { footballImageSrc } from './footballImages'
 
@@ -16,7 +16,7 @@ type MatchRow = {
 }
 type TeamRow = { id: string; name: string; crest_url: string | null; country: string | null }
 type CompetitionRow = { id: string; name: string; country: string | null }
-type MatchEventRow = { id: string; match_id: string; event_type: string; minute: number | null; added_time: number | null; team_id: string | null; player_name: string | null; related_player_name: string | null; detail: string | null }
+type MatchEventRow = { id: string; match_id: string; event_type: string; minute: number | null; added_time: number | null; team_id: string | null; player_name: string | null; related_player_name: string | null; detail: string | null; data_provider: string | null; provider_event_id: string | null }
 
 type MatchFilter = 'all' | 'live' | 'upcoming' | 'results'
 type MatchPanel = 'overview' | 'lineup' | 'h2h' | 'prediction' | 'stats'
@@ -57,6 +57,24 @@ const statusLabel = (match: MatchRow) => {
   if (match.status === 'cancelled') return 'CANCELLED'
   return kickoffLabel(match.kickoff_at)
 }
+function eventMeta(eventType: string) {
+  switch (eventType) {
+    case 'goal': return { label: 'Goal', icon: Goal, tone: 'goal' }
+    case 'own_goal': return { label: 'Own goal', icon: Goal, tone: 'goal' }
+    case 'penalty_goal': return { label: 'Penalty scored', icon: Goal, tone: 'goal' }
+    case 'penalty_missed': return { label: 'Penalty missed', icon: ShieldAlert, tone: 'warning' }
+    case 'yellow_card': return { label: 'Yellow card', icon: ShieldAlert, tone: 'yellow' }
+    case 'second_yellow': return { label: 'Second yellow card', icon: ShieldAlert, tone: 'yellow' }
+    case 'red_card': return { label: 'Red card', icon: ShieldAlert, tone: 'red' }
+    case 'substitution': return { label: 'Substitution', icon: ArrowLeftRight, tone: 'neutral' }
+    case 'var': return { label: 'VAR review', icon: CircleDot, tone: 'neutral' }
+    case 'kickoff': return { label: 'Kick-off', icon: Flag, tone: 'neutral' }
+    case 'half_time': return { label: 'Half-time', icon: Flag, tone: 'neutral' }
+    case 'full_time': return { label: 'Full-time', icon: Flag, tone: 'neutral' }
+    default: return { label: eventType.replace(/_/g, ' '), icon: Activity, tone: 'neutral' }
+  }
+}
+
 const dateLabel = (offset: number) => {
   if (offset === 0) return 'Today'
   if (offset === 1) return 'Tomorrow'
@@ -69,6 +87,9 @@ export function LiveScores({ compact = false, selectedMatchId = null, onMatchSel
   const [teams, setTeams] = useState<TeamRow[]>([])
   const [competitions, setCompetitions] = useState<CompetitionRow[]>([])
   const [events, setEvents] = useState<MatchEventRow[]>([])
+  const [eventLoading, setEventLoading] = useState(false)
+  const [eventError, setEventError] = useState('')
+  const [eventReloadKey, setEventReloadKey] = useState(0)
   const [loading, setLoading] = useState(true)
   const [refreshing, setRefreshing] = useState(false)
   const [error, setError] = useState('')
@@ -82,24 +103,46 @@ export function LiveScores({ compact = false, selectedMatchId = null, onMatchSel
     setActivePanel('overview')
     activeEventLoad.current?.abort()
     setEvents([])
-    if (!selectedMatchId || !supabase) return
+    setEventError('')
+    if (!selectedMatchId) {
+      setEventLoading(false)
+      return
+    }
+    if (!supabase) {
+      setEventLoading(false)
+      setEventError('The match event feed is not connected.')
+      return
+    }
     const controller = new AbortController()
     activeEventLoad.current = controller
+    setEventLoading(true)
     void supabase.from('match_events')
-      .select('id,match_id,event_type,minute,added_time,team_id,player_name,related_player_name,detail')
+      .select('id,match_id,event_type,minute,added_time,team_id,player_name,related_player_name,detail,data_provider,provider_event_id')
       .eq('match_id', selectedMatchId)
+      .order('minute', { ascending: true, nullsFirst: false })
+      .order('added_time', { ascending: true, nullsFirst: false })
       .abortSignal(controller.signal)
       .then(({ data, error }) => {
         if (controller.signal.aborted || activeEventLoad.current !== controller) return
-        setEvents(error ? [] : (data ?? []) as MatchEventRow[])
+        if (error) {
+          setEvents([])
+          setEventError('We could not load the verified event feed. Please try again.')
+        } else {
+          setEvents((data ?? []) as MatchEventRow[])
+        }
+        setEventLoading(false)
       }, () => {
-        if (!controller.signal.aborted && activeEventLoad.current === controller) setEvents([])
+        if (!controller.signal.aborted && activeEventLoad.current === controller) {
+          setEvents([])
+          setEventError('We could not load the verified event feed. Please try again.')
+          setEventLoading(false)
+        }
       })
     return () => {
       controller.abort()
       if (activeEventLoad.current === controller) activeEventLoad.current = null
     }
-  }, [selectedMatchId])
+  }, [selectedMatchId, eventReloadKey])
 
   const load = useCallback(async (manual = false) => {
     const client = supabase
@@ -210,6 +253,7 @@ export function LiveScores({ compact = false, selectedMatchId = null, onMatchSel
   const selectedHome = selectedMatch ? teamById.get(selectedMatch.home_team_id) : undefined
   const selectedAway = selectedMatch ? teamById.get(selectedMatch.away_team_id) : undefined
   const selectedEvents = selectedMatch ? eventsByMatch.get(selectedMatch.id) ?? [] : []
+  const verifiedEvents = selectedEvents.filter(event => event.data_provider?.trim() && event.provider_event_id?.trim())
   const selectedHasScore = !!selectedMatch && selectedMatch.home_score !== null && selectedMatch.away_score !== null
 
   if (selectedMatchId) return <section className="live-scores match-detail-page">
@@ -239,7 +283,28 @@ export function LiveScores({ compact = false, selectedMatchId = null, onMatchSel
                 <div><span>MATCH UPDATES</span><h3>Match timeline</h3><p>Goals, cards and substitutions from verified match data</p></div>
                 <span className="match-centre-event-count">{selectedEvents.length ? `${selectedEvents.length} ${selectedEvents.length === 1 ? 'EVENT' : 'EVENTS'}` : 'NO EVENTS'}</span>
               </div>
-              {selectedEvents.length > 0 ? <ol className="match-event-timeline">{selectedEvents.map(event => <li key={event.id}><time>{event.minute == null ? '—' : `${event.minute}${event.added_time ? `+${event.added_time}` : ''}'`}</time><span><b>{event.event_type}</b>{event.player_name ? ` · ${event.player_name}` : ''}{event.related_player_name ? ` (Assist: ${event.related_player_name})` : ''}{event.detail ? ` · ${event.detail}` : ''}{event.team_id ? ` · ${teamById.get(event.team_id)?.name ?? ''}` : ''}</span></li>)}</ol> : <div className="match-centre-empty match-centre-empty-compact"><Activity size={18}/><div><b>No match events recorded</b><span>Verified match updates will appear here when they become available.</span></div></div>}
+              {eventLoading ? <div className="match-centre-empty match-centre-empty-compact"><Activity size={18}/><div><b>Loading verified match updates…</b><span>Checking the official event feed for this match.</span></div></div>
+                : eventError ? <div className="match-centre-empty match-centre-empty-compact"><Activity size={18}/><div><b>Match updates could not be loaded</b><span>{eventError}</span><button type="button" className="match-event-retry" onClick={() => setEventReloadKey(key => key + 1)}>Try again</button></div></div>
+                : verifiedEvents.length > 0 ? <ol className="match-event-timeline">{verifiedEvents.map(event => {
+                  const meta = eventMeta(event.event_type)
+                  const EventIcon = meta.icon
+                  const eventTeam = event.team_id ? teamById.get(event.team_id) : undefined
+                  const isHome = event.team_id === selectedMatch.home_team_id
+                  const minuteLabel = event.minute == null ? '—' : String(event.minute) + (event.added_time != null && event.added_time > 0 ? '+' + event.added_time : '') + "'"
+                  const detailLabel = event.detail && event.detail.toLowerCase() !== meta.label.toLowerCase() ? event.detail : ''
+                  return <li className={'match-event-item tone-' + meta.tone} key={event.id}>
+                    <time className="match-event-minute">{minuteLabel}</time>
+                    <span className="match-event-icon" aria-hidden="true"><EventIcon size={16}/></span>
+                    <div className="match-event-copy">
+                      <div className="match-event-title"><b>{meta.label}</b>{eventTeam ? <small className={'match-event-team ' + (isHome ? 'home' : 'away')}>{eventTeam.name}</small> : null}</div>
+                      {event.player_name ? <span>{event.player_name}</span> : null}
+                      {event.related_player_name ? <span>Assist: {event.related_player_name}</span> : null}
+                      {detailLabel ? <span>{detailLabel}</span> : null}
+                      <small className="match-event-source">Verified · {event.data_provider}</small>
+                    </div>
+                  </li>
+                })}</ol>
+                : <div className="match-centre-empty match-centre-empty-compact"><Activity size={18}/><div><b>No verified match events recorded</b><span>Only provider-linked events are shown here. New verified updates will appear when the feed supplies them.</span></div></div>}
             </section>
           </div>}
           {activePanel === 'lineup' && <div className="match-centre-tab-content"><div className="match-centre-empty"><Activity size={18}/><b>Lineups are not available yet</b><span>Starting XI, substitutes and formations will appear here when verified lineup data is connected.</span></div></div>}
