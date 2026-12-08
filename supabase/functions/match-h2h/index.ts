@@ -23,8 +23,8 @@ const statusFor = (short: string) => {
 
 const providerTeamCache = new Map<string, { id: number; expiresAt: number }>();
 const normalizeTeamName = (value: string) => value.normalize("NFKD")
-  .replace(/[\\u0300-\\u036f]/g, "").toLowerCase().replace(/&/g, "and")
-  .replace(/[^a-z0-9]+/g, " ").trim().replace(/\\s+/g, " ");
+  .replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/&/g, "and")
+  .replace(/[^a-z0-9]+/g, " ").trim().replace(/\s+/g, " ");
 const normalizeCountry = (value: string) => normalizeTeamName(value);
 
 async function claimProviderRequest(admin: ReturnType<typeof createClient>) {
@@ -40,7 +40,7 @@ async function resolveProviderTeamId(
   team: { id: string; name: string; country?: string | null; api_football_id?: number | null },
   admin: ReturnType<typeof createClient>,
   apiKey: string,
-) {
+): Promise<{ id?: number; cached?: boolean; error?: string; quota?: boolean }> {
   if (team.api_football_id) return { id: Number(team.api_football_id), cached: true };
   const cacheKey = normalizeTeamName(team.name) + "|" + normalizeCountry(team.country ?? "");
   const cached = providerTeamCache.get(cacheKey);
@@ -64,7 +64,7 @@ async function resolveProviderTeamId(
     const providerCountry = normalizeCountry(String(item?.team?.country ?? ""));
     const hasId = Number.isInteger(Number(item?.team?.id)) && Number(item.team.id) > 0;
     const nameMatches = providerName === expectedName;
-    const countryMatches = !expectedCountry || !providerCountry || providerCountry === expectedCountry;
+    const countryMatches = !expectedCountry || providerCountry === expectedCountry;
     return hasId && nameMatches && countryMatches;
   });
   const uniqueIds = [...new Set(candidates.map((item: any) => Number(item.team.id)))];
