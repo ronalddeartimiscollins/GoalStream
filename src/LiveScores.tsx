@@ -69,6 +69,9 @@ export function LiveScores({ compact = false, selectedMatchId = null, onMatchSel
   const [teams, setTeams] = useState<TeamRow[]>([])
   const [competitions, setCompetitions] = useState<CompetitionRow[]>([])
   const [events, setEvents] = useState<MatchEventRow[]>([])
+  const [previousMeetings, setPreviousMeetings] = useState<MatchRow[]>([])
+  const [h2hLoading, setH2hLoading] = useState(false)
+  const [h2hError, setH2hError] = useState('')
   const [loading, setLoading] = useState(true)
   const [refreshing, setRefreshing] = useState(false)
   const [error, setError] = useState('')
@@ -114,6 +117,53 @@ export function LiveScores({ compact = false, selectedMatchId = null, onMatchSel
       activeEventLoad.current = null
     }
   }, [selectedMatchId])
+
+  useEffect(() => {
+    const client = supabase
+    const selected = selectedMatchId ? matches.find(match => match.id === selectedMatchId) : null
+    if (activePanel !== 'h2h' || !selected || !client) return
+
+    const controller = new AbortController()
+    let disposed = false
+    setH2hLoading(true)
+    setH2hError('')
+    const fetchTeamHistory = async (teamId: string) => {
+      const { data, error } = await client.from('matches')
+        .select('id,kickoff_at,status,home_score,away_score,elapsed_minute,competition_id,home_team_id,away_team_id')
+        .or(`home_team_id.eq.${teamId},away_team_id.eq.${teamId}`)
+        .eq('status', 'finished')
+        .order('kickoff_at', { ascending: false })
+        .limit(100)
+        .abortSignal(controller.signal)
+      if (error) throw error
+      return (data ?? []) as MatchRow[]
+    }
+
+    void Promise.all([
+      fetchTeamHistory(selected.home_team_id),
+      fetchTeamHistory(selected.away_team_id)
+    ]).then(([homeHistory, awayHistory]) => {
+      if (disposed || controller.signal.aborted) return
+      const awayIds = new Set(awayHistory.map(match => match.id))
+      const meetings = homeHistory
+        .filter(match => match.status === 'finished' && awayIds.has(match.id)
+          && ((match.home_team_id === selected.home_team_id && match.away_team_id === selected.away_team_id)
+            || (match.home_team_id === selected.away_team_id && match.away_team_id === selected.home_team_id)))
+        .sort((a, b) => new Date(b.kickoff_at).getTime() - new Date(a.kickoff_at).getTime())
+      setPreviousMeetings(meetings)
+    }).catch(cause => {
+      if (!disposed && !controller.signal.aborted) {
+        setH2hError(cause instanceof Error ? cause.message : 'Could not load previous meetings.')
+      }
+    }).finally(() => {
+      if (!disposed && !controller.signal.aborted) setH2hLoading(false)
+    })
+
+    return () => {
+      disposed = true
+      controller.abort()
+    }
+  }, [activePanel, selectedMatchId, matches])
 
   const load = useCallback(async (manual = false) => {
     const client = supabase
@@ -226,6 +276,17 @@ export function LiveScores({ compact = false, selectedMatchId = null, onMatchSel
   const selectedAway = selectedMatch ? teamById.get(selectedMatch.away_team_id) : undefined
   const selectedEvents = selectedMatch ? eventsByMatch.get(selectedMatch.id) ?? [] : []
   const selectedHasScore = !!selectedMatch && selectedMatch.home_score !== null && selectedMatch.away_score !== null
+  const eventSummary = useMemo(() => {
+    const goals = new Set(['goal', 'own_goal', 'penalty_goal'])
+    const cards = new Set(['yellow_card', 'red_card', 'second_yellow'])
+    return {
+      goals: selectedEvents.filter(event => goals.has(event.event_type)).length,
+      cards: selectedEvents.filter(event => cards.has(event.event_type)).length,
+      substitutions: selectedEvents.filter(event => event.event_type === 'substitution').length,
+      other: selectedEvents.filter(event => !goals.has(event.event_type) && !cards.has(event.event_type) && event.event_type !== 'substitution').length,
+      total: selectedEvents.length
+    }
+  }, [selectedEvents])
 
   if (selectedMatchId) return <section className="live-scores match-detail-page">
     <button type="button" className="match-detail-back" onClick={onBack}><ArrowLeft size={15}/> Back to matches</button>
@@ -258,9 +319,31 @@ export function LiveScores({ compact = false, selectedMatchId = null, onMatchSel
             </section>
           </div>}
           {activePanel === 'lineup' && <div className="match-centre-tab-content"><div className="match-centre-empty"><Activity size={18}/><b>Lineups are not available yet</b><span>Starting XI, substitutes and formations will appear here when verified lineup data is connected.</span></div></div>}
-          {activePanel === 'h2h' && <div className="match-centre-tab-content"><div className="match-centre-empty"><Activity size={18}/><b>Head-to-head data is not available yet</b><span>Previous meetings between these teams will appear here when historical match data is connected.</span></div></div>}
+          {activePanel === 'h2h' && <div className="match-centre-tab-content">
+            {h2hLoading ? <div className="match-centre-empty" role="status"><Activity size={18}/><b>Loading previous meetings…</b></div>
+              : h2hError ? <div className="match-centre-empty"><Activity size={18}/><b>Head-to-head history unavailable</b><span>{h2hError}</span></div>
+              : previousMeetings.length === 0 ? <div className="match-centre-empty"><Activity size={18}/><b>No previous meetings found</b><span>There are no verified finished matches between these teams in the available GoalStream history yet.</span></div>
+              : <section className="match-centre-history" aria-label="Previous meetings">
+                  <div className="match-centre-timeline-heading"><div><span>VERIFIED MATCH HISTORY</span><h3>Previous meetings</h3><p>{previousMeetings.length} recorded {previousMeetings.length === 1 ? 'meeting' : 'meetings'}</p></div></div>
+                  <ol>{previousMeetings.map(meeting => <li key={meeting.id}>
+                    <time>{new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Yangon', day: 'numeric', month: 'short', year: 'numeric' }).format(new Date(meeting.kickoff_at))}</time>
+                    <b>{teamNameById.get(meeting.home_team_id) ?? (meeting.home_team_id === selectedMatch.home_team_id ? selectedHome?.name : selectedAway?.name) ?? 'Home'} <span>{meeting.home_score ?? '—'} : {meeting.away_score ?? '—'}</span> {teamNameById.get(meeting.away_team_id) ?? (meeting.away_team_id === selectedMatch.away_team_id ? selectedAway?.name : selectedHome?.name) ?? 'Away'}</b>
+                  </li>)}</ol>
+                </section>}
+          </div>}
           {activePanel === 'prediction' && <div className="match-centre-prediction"><div className="prediction-coming-soon"><span>GOALSTREAM INSIGHTS</span><b>Match predictions are not available yet.</b><p>We’ll show probabilities only when a verified prediction model and its data source are connected. No guessed percentages.</p></div></div>}
-          {activePanel === 'stats' && <div className="match-centre-tab-content"><div className="match-centre-empty"><Activity size={18}/><b>Match statistics are not available yet</b><span>Possession, shots, corners and other statistics will appear here when verified match data is available.</span></div></div>}
+          {activePanel === 'stats' && <div className="match-centre-tab-content">
+            <section className="match-centre-statistics" aria-label="Verified match event summary">
+              <div className="match-centre-timeline-heading"><div><span>VERIFIED MATCH DATA</span><h3>Event summary</h3><p>Counts calculated from recorded match events only</p></div><span className="match-centre-event-count">{eventSummary.total} EVENTS</span></div>
+              {eventSummary.total > 0 ? <div className="match-centre-stat-grid">
+                <div className="match-centre-stat-card"><span>Goals</span><b>{eventSummary.goals}</b></div>
+                <div className="match-centre-stat-card"><span>Cards</span><b>{eventSummary.cards}</b></div>
+                <div className="match-centre-stat-card"><span>Substitutions</span><b>{eventSummary.substitutions}</b></div>
+                <div className="match-centre-stat-card"><span>Other events</span><b>{eventSummary.other}</b></div>
+              </div> : <div className="match-centre-empty match-centre-empty-compact"><Activity size={18}/><div><b>No verified match events recorded</b><span>Event totals will appear when the provider records goals, cards or substitutions for this match.</span></div></div>}
+              <p className="match-centre-stat-note">Possession, shots, corners and other live match statistics are not connected yet. No estimates are shown.</p>
+            </section>
+          </div>}
         </section>
       </>}
   </section>
