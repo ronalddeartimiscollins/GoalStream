@@ -226,10 +226,15 @@ try {
       const leagueOverflow = await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth)
       if (leagueOverflow) failures.push('[' + viewport.name + '] horizontal overflow in Leagues directory')
 
+      await page.getByRole('button', { name: 'GoalStream home' }).click()
+      await page.getByRole('button', { name: /Latest football news/ }).click()
+      await page.locator('h1').filter({ hasText: 'Football news' }).first().waitFor({ timeout: 10000 })
+      const newsOverflow = await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth)
+      if (newsOverflow) failures.push('[' + viewport.name + '] horizontal overflow on News')
+
       const navigationChecks = [
         { label: 'Watch', heading: 'Watch football' },
         { label: 'Schedule', heading: 'Match schedule' },
-        { label: 'News', heading: 'Football news' },
         { label: 'Profile', heading: 'Settings' },
         { label: 'Home', heading: 'Every match.' },
       ]
