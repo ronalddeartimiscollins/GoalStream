@@ -112,12 +112,11 @@ Deno.serve(async (req: Request) => {
     return json({ success: false, error: "The server-side football data provider is not configured." }, 503);
   }
 
-  let body: { homeTeamId?: unknown; awayTeamId?: unknown; currentProviderMatchId?: unknown } = {};
+  let body: { homeTeamId?: unknown; awayTeamId?: unknown } = {};
   try { body = await req.json(); } catch { return json({ success: false, error: "A JSON request body is required." }, 400); }
 
   const homeTeamId = typeof body.homeTeamId === "string" ? body.homeTeamId.trim() : "";
   const awayTeamId = typeof body.awayTeamId === "string" ? body.awayTeamId.trim() : "";
-  const currentProviderMatchId = typeof body.currentProviderMatchId === "string" ? body.currentProviderMatchId.trim() : "";
   if (!homeTeamId || !awayTeamId || homeTeamId === awayTeamId || homeTeamId.length > 128 || awayTeamId.length > 128) {
     return json({ success: false, error: "Choose two different valid teams." }, 400);
   }
@@ -134,6 +133,20 @@ Deno.serve(async (req: Request) => {
   const homeTeam = (teams ?? []).find((team: any) => team.id === homeTeamId);
   const awayTeam = (teams ?? []).find((team: any) => team.id === awayTeamId);
   if (!homeTeam || !awayTeam) return json({ success: false, error: "One or both teams are not in the verified GoalStream team catalogue." }, 404);
+  const cacheHomeId = [homeTeam.id, awayTeam.id].sort()[0];
+  const cacheAwayId = [homeTeam.id, awayTeam.id].sort()[1];
+  const { data: cachedH2H, error: cacheReadError } = await admin.from("h2h_cache")
+    .select("payload,expires_at")
+    .eq("home_team_id", cacheHomeId)
+    .eq("away_team_id", cacheAwayId)
+    .gt("expires_at", new Date().toISOString())
+    .maybeSingle();
+  if (cacheReadError) {
+    console.warn("match-h2h cache read failed; continuing to provider", { message: cacheReadError.message });
+  } else if (cachedH2H?.payload) {
+    console.info("match-h2h persistent cache hit", { homeTeamId, awayTeamId });
+    return json({ ...cachedH2H.payload, cache: { hit: true, expires_at: cachedH2H.expires_at } });
+  }
   const [homeMapping, awayMapping] = await Promise.all([
     resolveProviderTeamId(homeTeam, admin, apiKey),
     resolveProviderTeamId(awayTeam, admin, apiKey),
@@ -170,9 +183,6 @@ Deno.serve(async (req: Request) => {
     ]);
 
     const fixtures = Array.isArray(payload?.response) ? payload.response : [];
-    const current = currentProviderMatchId
-      ? fixtures.find((item: any) => String(item?.fixture?.id ?? "") === currentProviderMatchId)
-      : null;
     const finished = fixtures.filter((item: any) => {
       const id = String(item?.fixture?.id ?? "");
       const short = String(item?.fixture?.status?.short ?? "");
@@ -180,8 +190,7 @@ Deno.serve(async (req: Request) => {
       const awayProviderId = Number(item?.teams?.away?.id);
       const isSelectedPair = (homeProviderId === homeMapping.id && awayProviderId === awayMapping.id)
         || (homeProviderId === awayMapping.id && awayProviderId === homeMapping.id);
-      return id !== currentProviderMatchId
-        && isSelectedPair
+      return isSelectedPair
         && ["FT", "AET", "PEN"].includes(short)
         && Number.isInteger(item?.goals?.home)
         && Number.isInteger(item?.goals?.away);
@@ -205,25 +214,32 @@ Deno.serve(async (req: Request) => {
       };
     });
 
-    const currentFixture = current ? {
-      status: statusFor(String(current.fixture.status?.short ?? "NS")),
-      elapsed_minute: current.fixture.status?.elapsed ?? null,
-      home_score: current.goals?.home ?? null,
-      away_score: current.goals?.away ?? null,
-    } : null;
-
-    return json({
+    const resultPayload = {
       success: true,
       provider: "API-Football",
       home_team: { id: homeTeam.id, name: homeTeam.name },
       away_team: { id: awayTeam.id, name: awayTeam.name },
       meetings,
-      currentFixture,
+      currentFixture: null,
       quota: {
         used: budget.used,
         daily_limit: budget.dailyLimit,
       },
-    });
+    };
+    const expiresAt = new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString();
+    const { error: cacheWriteError } = await admin.from("h2h_cache").upsert({
+      home_team_id: cacheHomeId,
+      away_team_id: cacheAwayId,
+      payload: resultPayload,
+      fetched_at: new Date().toISOString(),
+      expires_at: expiresAt,
+    }, { onConflict: "home_team_id,away_team_id" });
+    if (cacheWriteError) {
+      console.warn("match-h2h persistent cache write failed", { message: cacheWriteError.message });
+    } else {
+      console.info("match-h2h persistent cache stored", { homeTeamId, awayTeamId, expiresAt });
+    }
+    return json({ ...resultPayload, cache: { hit: false, expires_at: expiresAt } });
   } catch (error) {
     console.error("match-h2h provider request failed", error instanceof Error ? { name: error.name, message: error.message, stack: error.stack } : error);
     return json({ success: false, error: "Could not reach API-Football.", details: error instanceof Error ? error.message : "Unknown provider error." }, 502);
