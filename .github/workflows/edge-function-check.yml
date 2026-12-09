@@ -26,3 +26,31 @@ jobs:
       - name: Type-check Edge Function
         working-directory: supabase/functions/sync-football
         run: deno check index.ts
+
+  check-match-h2h:
+    name: Type-check match-h2h Edge Function
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+      - name: Set up Deno
+        uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.x
+      - name: Type-check Edge Function
+        working-directory: supabase/functions/match-h2h
+        run: deno check index.ts
+
+  check-team-mapping-admin:
+    name: Type-check team-mapping-admin Edge Function
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+      - name: Set up Deno
+        uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.x
+      - name: Type-check Edge Function
+        working-directory: supabase/functions/team-mapping-admin
+        run: deno check index.ts

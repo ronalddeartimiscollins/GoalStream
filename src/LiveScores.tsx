@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { RefreshCw, CalendarDays, Activity, ChevronDown, Clock3, ArrowLeft } from 'lucide-react'
+import { RefreshCw, CalendarDays, Activity, ChevronDown, ChevronRight, Clock3, ArrowLeft } from 'lucide-react'
 import { supabase } from './supabase'
 import { footballImageSrc } from './footballImages'
+import { MatchTimeline } from './MatchTimeline'
 
 type MatchRow = {
   id: string
@@ -13,9 +14,16 @@ type MatchRow = {
   competition_id: string
   home_team_id: string
   away_team_id: string
+  provider_match_id?: string | null
 }
 type TeamRow = { id: string; name: string; crest_url: string | null; country: string | null }
 type CompetitionRow = { id: string; name: string; country: string | null }
+type H2HMeeting = { id: string; kickoff_at: string; status: string; home_score: number; away_score: number; home_team_id: string; away_team_id: string; home_team_name: string; away_team_name: string; competition_name: string }
+type H2HResponse = { success: boolean; meetings: H2HMeeting[]; currentFixture?: { status: MatchRow['status']; elapsed_minute: number | null; home_score: number | null; away_score: number | null } | null; error?: string }
+const h2hCache = new Map<string, { expiresAt: number; data: H2HResponse }>()
+const h2hInFlight = new Map<string, Promise<H2HResponse>>()
+const H2H_CACHE_TTL = 24 * 60 * 60 * 1000
+
 type MatchEventRow = { id: string; match_id: string; event_type: string; minute: number | null; added_time: number | null; team_id: string | null; player_name: string | null; related_player_name: string | null; detail: string | null }
 
 type MatchFilter = 'all' | 'live' | 'upcoming' | 'results'
@@ -60,46 +68,152 @@ const statusLabel = (match: MatchRow) => {
 const dateLabel = (offset: number) => {
   if (offset === 0) return 'Today'
   if (offset === 1) return 'Tomorrow'
-  if (offset === -1) return 'Yesterday'
   return new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Yangon', weekday: 'short', day: 'numeric', month: 'short' }).format(new Date(`${dateOffsetKey(offset)}T12:00:00+06:30`))
 }
 
-export function LiveScores({ compact = false, selectedMatchId = null, onMatchSelect, onBack }: { compact?: boolean; selectedMatchId?: string | null; onMatchSelect?: (matchId: string) => void; onBack?: () => void }) {
+export function LiveScores({ compact = false, selectedMatchId = null, onMatchSelect, onBack, onViewAllLive, onViewMore, initialFilter = 'all' }: { compact?: boolean; selectedMatchId?: string | null; onMatchSelect?: (matchId: string) => void; onBack?: () => void; onViewAllLive?: () => void; onViewMore?: () => void; initialFilter?: MatchFilter }) {
   const [matches, setMatches] = useState<MatchRow[]>([])
   const [teams, setTeams] = useState<TeamRow[]>([])
   const [competitions, setCompetitions] = useState<CompetitionRow[]>([])
   const [events, setEvents] = useState<MatchEventRow[]>([])
+  const [previousMeetings, setPreviousMeetings] = useState<H2HMeeting[]>([])
+  const [h2hLoading, setH2hLoading] = useState(false)
+  const [h2hError, setH2hError] = useState('')
   const [loading, setLoading] = useState(true)
   const [refreshing, setRefreshing] = useState(false)
   const [error, setError] = useState('')
   const [activePanel, setActivePanel] = useState<MatchPanel>('overview')
-  const [filter, setFilter] = useState<MatchFilter>('all')
+  const [filter, setFilter] = useState<MatchFilter>(initialFilter)
   const [selectedDate, setSelectedDate] = useState<string | null>(null)
   const activeLoad = useRef<AbortController | null>(null)
+  const lastSuccessfulLoadAt = useRef(0)
   const activeEventLoad = useRef<AbortController | null>(null)
 
   useEffect(() => {
     setActivePanel('overview')
     activeEventLoad.current?.abort()
     setEvents([])
-    if (!selectedMatchId || !supabase) return
-    const controller = new AbortController()
-    activeEventLoad.current = controller
-    void supabase.from('match_events')
-      .select('id,match_id,event_type,minute,added_time,team_id,player_name,related_player_name,detail')
-      .eq('match_id', selectedMatchId)
-      .abortSignal(controller.signal)
-      .then(({ data, error }) => {
-        if (controller.signal.aborted || activeEventLoad.current !== controller) return
-        setEvents(error ? [] : (data ?? []) as MatchEventRow[])
-      }, () => {
-        if (!controller.signal.aborted && activeEventLoad.current === controller) setEvents([])
-      })
+    const client = supabase
+    if (!selectedMatchId || !client) return
+
+    let disposed = false
+    const fetchEvents = async () => {
+      activeEventLoad.current?.abort()
+      const controller = new AbortController()
+      activeEventLoad.current = controller
+      try {
+        const { data, error } = await client.from('match_events')
+          .select('id,match_id,event_type,minute,added_time,team_id,player_name,related_player_name,detail')
+          .eq('match_id', selectedMatchId)
+          .order('minute', { ascending: true })
+          .order('added_time', { ascending: true })
+          .abortSignal(controller.signal)
+        if (disposed || controller.signal.aborted || activeEventLoad.current !== controller) return
+        if (error) throw error
+        setEvents((data ?? []) as MatchEventRow[])
+      } catch {
+        // Keep the last successful event snapshot visible during transient network errors.
+      }
+    }
+
+    void fetchEvents()
+    const interval = window.setInterval(() => { void fetchEvents() }, 60000)
     return () => {
-      controller.abort()
-      if (activeEventLoad.current === controller) activeEventLoad.current = null
+      disposed = true
+      window.clearInterval(interval)
+      activeEventLoad.current?.abort()
+      activeEventLoad.current = null
     }
   }, [selectedMatchId])
+
+  const h2hSelectedMatch = selectedMatchId ? matches.find(match => match.id === selectedMatchId) : null
+  const h2hHomeTeamId = h2hSelectedMatch?.home_team_id
+  const h2hAwayTeamId = h2hSelectedMatch?.away_team_id
+
+  useEffect(() => {
+    const client = supabase
+    if (activePanel !== 'h2h' || !selectedMatchId || !h2hHomeTeamId || !h2hAwayTeamId || !client) return
+
+    let disposed = false
+    const cacheKey = [h2hHomeTeamId, h2hAwayTeamId].sort().join(':')
+    let cached = h2hCache.get(cacheKey)
+    if (!cached) {
+      try {
+        const stored = localStorage.getItem('goalstream:h2h:' + cacheKey)
+        if (stored) {
+          const parsed = JSON.parse(stored) as { expiresAt: number; data: H2HResponse }
+          if (parsed.expiresAt > Date.now() && parsed.data?.success && Array.isArray(parsed.data.meetings)) {
+            cached = parsed
+            h2hCache.set(cacheKey, parsed)
+          } else localStorage.removeItem('goalstream:h2h:' + cacheKey)
+        }
+      } catch { /* Local storage is optional; the server cache remains authoritative. */ }
+    }
+    setH2hLoading(true)
+    setH2hError('')
+    if (cached && cached.expiresAt > Date.now()) {
+      setPreviousMeetings(cached.data.meetings)
+      if (cached.data.currentFixture) {
+        setMatches(current => {
+          const existing = current.find(match => match.id === selectedMatchId)
+          const update = cached.data.currentFixture!
+          if (!existing || (existing.status === update.status && existing.elapsed_minute === update.elapsed_minute && existing.home_score === update.home_score && existing.away_score === update.away_score)) return current
+          return current.map(match => match.id === selectedMatchId ? { ...match, ...update } : match)
+        })
+      }
+      setH2hLoading(false)
+      return
+    }
+
+    try {
+      const blockedUntil = Number(localStorage.getItem('goalstream:h2h:quota-blocked-until') ?? 0)
+      if (blockedUntil > Date.now()) {
+        setH2hError('GoalStream has reached its daily football data request limit. H2H requests will resume after the daily reset.')
+        setH2hLoading(false)
+        return
+      }
+    } catch { /* Storage is optional. */ }
+
+    const request = h2hInFlight.get(cacheKey) ?? client.functions.invoke('match-h2h', {
+      body: { homeTeamId: h2hHomeTeamId, awayTeamId: h2hAwayTeamId },
+    }).then(({ data, error }) => {
+      if (error) throw error
+      const result = data as H2HResponse
+      if (!result?.success) throw new Error(result?.error ?? 'Could not load verified head-to-head history.')
+      return { ...result, meetings: Array.isArray(result.meetings) ? result.meetings : [] } as H2HResponse
+    })
+    h2hInFlight.set(cacheKey, request)
+    void request.then(safeResult => {
+      if (disposed) return
+      setPreviousMeetings(safeResult.meetings)
+      const entry = { expiresAt: Date.now() + H2H_CACHE_TTL, data: safeResult }
+      h2hCache.set(cacheKey, entry)
+      try { localStorage.setItem('goalstream:h2h:' + cacheKey, JSON.stringify(entry)) } catch { /* Storage quota/private mode: memory + server cache still work. */ }
+    }).catch(async cause => {
+      if (!disposed) {
+        let message = cause instanceof Error ? cause.message : 'Could not load previous meetings.'
+        const context = cause && typeof cause === 'object' && 'context' in cause
+          ? (cause as { context?: unknown }).context
+          : null
+        if (context instanceof Response) {
+          const payload = await context.clone().json().catch(async () => ({ error: await context.clone().text().catch(() => '') }))
+          const detail = [payload?.error, payload?.details].filter(Boolean).join(' — ')
+          if (detail) message = detail
+        }
+        setH2hError(message)
+        if (message.toLowerCase().includes('daily football data request limit')) {
+          const nextUtcReset = new Date()
+          nextUtcReset.setUTCHours(24, 0, 0, 0)
+          try { localStorage.setItem('goalstream:h2h:quota-blocked-until', String(nextUtcReset.getTime())) } catch { /* Storage is optional. */ }
+        }
+      }
+    }).finally(() => {
+      if (h2hInFlight.get(cacheKey) === request) h2hInFlight.delete(cacheKey)
+      if (!disposed) setH2hLoading(false)
+    })
+
+    return () => { disposed = true }
+  }, [activePanel, selectedMatchId, h2hHomeTeamId, h2hAwayTeamId])
 
   const load = useCallback(async (manual = false) => {
     const client = supabase
@@ -111,12 +225,12 @@ export function LiveScores({ compact = false, selectedMatchId = null, onMatchSel
     try {
       const now = Date.now()
       const from = new Date(now - 2 * 86400000).toISOString()
-      const to = new Date(now + 7 * 86400000).toISOString()
+      const to = new Date(now + 30 * 86400000).toISOString()
       const rows: MatchRow[] = []
       const pageSize = 1000
       for (let page = 0; ; page++) {
         const { data: matchData, error: matchError } = await client.from('matches')
-          .select('id,kickoff_at,status,home_score,away_score,elapsed_minute,competition_id,home_team_id,away_team_id')
+          .select('id,kickoff_at,status,home_score,away_score,elapsed_minute,competition_id,home_team_id,away_team_id,provider_match_id')
           .gte('kickoff_at', from).lte('kickoff_at', to).order('kickoff_at', { ascending: true })
           .range(page * pageSize, (page + 1) * pageSize - 1).abortSignal(controller.signal)
         if (matchError) throw matchError
@@ -141,6 +255,7 @@ export function LiveScores({ compact = false, selectedMatchId = null, onMatchSel
       ])
       for (const result of teamResults) if (result.error) throw result.error
       for (const result of competitionResults) if (result.error) throw result.error
+      lastSuccessfulLoadAt.current = Date.now()
       setMatches(rows)
       setTeams(teamResults.flatMap(result => result.data ?? []) as TeamRow[])
       setCompetitions(competitionResults.flatMap(result => result.data ?? []) as CompetitionRow[])
@@ -159,14 +274,24 @@ export function LiveScores({ compact = false, selectedMatchId = null, onMatchSel
 
   useEffect(() => {
     void load()
-    const interval = window.setInterval(() => { void load() }, 60000)
+    const interval = window.setInterval(() => {
+      if (document.visibilityState === 'visible') void load()
+    }, 60000)
+    const refreshWhenVisible = () => {
+      if (document.visibilityState === 'visible' && Date.now() - lastSuccessfulLoadAt.current >= 60000) {
+        void load()
+      }
+    }
+    document.addEventListener('visibilitychange', refreshWhenVisible)
     return () => {
       window.clearInterval(interval)
+      document.removeEventListener('visibilitychange', refreshWhenVisible)
       activeLoad.current?.abort()
     }
   }, [load])
 
   const teamById = useMemo(() => new Map(teams.map(team => [team.id, team])), [teams])
+  const teamNameById = useMemo(() => new Map(teams.map(team => [team.id, team.name])), [teams])
   const competitionById = useMemo(() => new Map(competitions.map(competition => [competition.id, competition])), [competitions])
   const eventsByMatch = useMemo(() => {
     const grouped = new Map<string, MatchEventRow[]>()
@@ -204,13 +329,29 @@ export function LiveScores({ compact = false, selectedMatchId = null, onMatchSel
   }, [filtered, competitionById])
   const visibleGroups = compact ? groups.map(([name, rows]) => [name, rows.slice(0, 5)] as [string, MatchRow[]]).filter(([, rows]) => rows.length) : groups
   const liveCount = matches.filter(match => match.status === 'live').length
-  const dateOptions = [-2, -1, 0, 1, 2, 3, 4, 5, 6, 7].map(offset => ({ key: dateOffsetKey(offset), label: dateLabel(offset) }))
+  const homeLiveMatches = useMemo(() => matches.filter(match => match.status === 'live')
+    .sort((a, b) => new Date(a.kickoff_at).getTime() - new Date(b.kickoff_at).getTime()).slice(0, 3), [matches])
+  const homeUpcomingMatches = useMemo(() => matches
+    .filter(match => match.status === 'scheduled' && new Date(match.kickoff_at).getTime() >= Date.now())
+    .sort((a, b) => new Date(a.kickoff_at).getTime() - new Date(b.kickoff_at).getTime()).slice(0, 3), [matches])
+  const dateOptions = Array.from({ length: 31 }, (_, offset) => ({ key: dateOffsetKey(offset), label: dateLabel(offset) }))
 
   const selectedMatch = selectedMatchId ? matches.find(match => match.id === selectedMatchId) : null
   const selectedHome = selectedMatch ? teamById.get(selectedMatch.home_team_id) : undefined
   const selectedAway = selectedMatch ? teamById.get(selectedMatch.away_team_id) : undefined
   const selectedEvents = selectedMatch ? eventsByMatch.get(selectedMatch.id) ?? [] : []
   const selectedHasScore = !!selectedMatch && selectedMatch.home_score !== null && selectedMatch.away_score !== null
+  const eventSummary = useMemo(() => {
+    const goals = new Set(['goal', 'own_goal', 'penalty_goal'])
+    const cards = new Set(['yellow_card', 'red_card', 'second_yellow'])
+    return {
+      goals: selectedEvents.filter(event => goals.has(event.event_type)).length,
+      cards: selectedEvents.filter(event => cards.has(event.event_type)).length,
+      substitutions: selectedEvents.filter(event => event.event_type === 'substitution').length,
+      other: selectedEvents.filter(event => !goals.has(event.event_type) && !cards.has(event.event_type) && event.event_type !== 'substitution').length,
+      total: selectedEvents.length
+    }
+  }, [selectedEvents])
 
   if (selectedMatchId) return <section className="live-scores match-detail-page">
     <button type="button" className="match-detail-back" onClick={onBack}><ArrowLeft size={15}/> Back to matches</button>
@@ -239,15 +380,79 @@ export function LiveScores({ compact = false, selectedMatchId = null, onMatchSel
                 <div><span>MATCH UPDATES</span><h3>Match timeline</h3><p>Goals, cards and substitutions from verified match data</p></div>
                 <span className="match-centre-event-count">{selectedEvents.length ? `${selectedEvents.length} ${selectedEvents.length === 1 ? 'EVENT' : 'EVENTS'}` : 'NO EVENTS'}</span>
               </div>
-              {selectedEvents.length > 0 ? <ol className="match-event-timeline">{selectedEvents.map(event => <li key={event.id}><time>{event.minute == null ? '—' : `${event.minute}${event.added_time ? `+${event.added_time}` : ''}'`}</time><span><b>{event.event_type}</b>{event.player_name ? ` · ${event.player_name}` : ''}{event.related_player_name ? ` (Assist: ${event.related_player_name})` : ''}{event.detail ? ` · ${event.detail}` : ''}{event.team_id ? ` · ${teamById.get(event.team_id)?.name ?? ''}` : ''}</span></li>)}</ol> : <div className="match-centre-empty match-centre-empty-compact"><Activity size={18}/><div><b>No match events recorded</b><span>Verified match updates will appear here when they become available.</span></div></div>}
+              <MatchTimeline events={selectedEvents} teamNameById={teamNameById}/>
             </section>
           </div>}
           {activePanel === 'lineup' && <div className="match-centre-tab-content"><div className="match-centre-empty"><Activity size={18}/><b>Lineups are not available yet</b><span>Starting XI, substitutes and formations will appear here when verified lineup data is connected.</span></div></div>}
-          {activePanel === 'h2h' && <div className="match-centre-tab-content"><div className="match-centre-empty"><Activity size={18}/><b>Head-to-head data is not available yet</b><span>Previous meetings between these teams will appear here when historical match data is connected.</span></div></div>}
+          {activePanel === 'h2h' && <div className="match-centre-tab-content">
+            {h2hLoading ? <div className="match-centre-empty" role="status"><Activity size={18}/><b>Loading previous meetings…</b></div>
+              : h2hError ? <div className="match-centre-empty"><Activity size={18}/><b>Head-to-head history unavailable</b><span>{h2hError}</span></div>
+              : previousMeetings.length === 0 ? <div className="match-centre-empty"><Activity size={18}/><b>No previous meetings found</b><span>API-Football returned no verified finished head-to-head results for these teams.</span></div>
+              : <section className="match-centre-history" aria-label="Previous meetings">
+                  <div className="match-centre-timeline-heading"><div><span>API-FOOTBALL VERIFIED HISTORY</span><h3>Previous meetings</h3><p>{previousMeetings.length} recorded {previousMeetings.length === 1 ? 'meeting' : 'meetings'} · all competitions</p></div></div>
+                  <ol>{previousMeetings.map(meeting => <li key={meeting.id}>
+                    <time>{new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Yangon', day: 'numeric', month: 'short', year: 'numeric' }).format(new Date(meeting.kickoff_at))} · {meeting.competition_name}</time>
+                    <b>{meeting.home_team_name} <span>{meeting.home_score} : {meeting.away_score}</span> {meeting.away_team_name}</b>
+                  </li>)}</ol>
+                </section>}
+          </div>}
           {activePanel === 'prediction' && <div className="match-centre-prediction"><div className="prediction-coming-soon"><span>GOALSTREAM INSIGHTS</span><b>Match predictions are not available yet.</b><p>We’ll show probabilities only when a verified prediction model and its data source are connected. No guessed percentages.</p></div></div>}
-          {activePanel === 'stats' && <div className="match-centre-tab-content"><div className="match-centre-empty"><Activity size={18}/><b>Match statistics are not available yet</b><span>Possession, shots, corners and other statistics will appear here when verified match data is available.</span></div></div>}
+          {activePanel === 'stats' && <div className="match-centre-tab-content">
+            <section className="match-centre-statistics" aria-label="Verified match event summary">
+              <div className="match-centre-timeline-heading"><div><span>VERIFIED MATCH DATA</span><h3>Event summary</h3><p>Counts calculated from recorded match events only</p></div><span className="match-centre-event-count">{eventSummary.total} EVENTS</span></div>
+              {eventSummary.total > 0 ? <div className="match-centre-stat-grid">
+                <div className="match-centre-stat-card"><span>Goals</span><b>{eventSummary.goals}</b></div>
+                <div className="match-centre-stat-card"><span>Cards</span><b>{eventSummary.cards}</b></div>
+                <div className="match-centre-stat-card"><span>Substitutions</span><b>{eventSummary.substitutions}</b></div>
+                <div className="match-centre-stat-card"><span>Other events</span><b>{eventSummary.other}</b></div>
+              </div> : <div className="match-centre-empty match-centre-empty-compact"><Activity size={18}/><div><b>No verified match events recorded</b><span>Event totals will appear when the provider records goals, cards or substitutions for this match.</span></div></div>}
+              <p className="match-centre-stat-note">Possession, shots, corners and other live match statistics are not connected yet. No estimates are shown.</p>
+            </section>
+          </div>}
         </section>
       </>}
+  </section>
+
+  const renderHomeMatchCard = (match: MatchRow) => {
+    const home = teamById.get(match.home_team_id)
+    const away = teamById.get(match.away_team_id)
+    const hasScore = match.home_score !== null && match.away_score !== null
+    return <article className={`live-score-card home-match-card ${match.status === 'live' ? 'is-live' : ''}`} key={match.id}>
+      <button type="button" className="live-score-card-trigger" aria-label={`Open match centre: ${home?.name ?? 'Home team'} versus ${away?.name ?? 'Away team'}, ${statusLabel(match)}`} onClick={() => onMatchSelect?.(match.id)}>
+        <div className="live-score-card-top">
+          <span className={match.status === 'live' ? 'live-score-status live' : 'live-score-status'}>{match.status === 'live' && <i/>}{statusLabel(match)}</span>
+          <span className="home-match-competition">{competitionById.get(match.competition_id)?.name ?? 'Football'}</span>
+        </div>
+        <div className="live-score-teams">
+          <div className="live-score-team"><TeamCrest key={home?.id ?? 'home'} team={home}/><b>{home?.name ?? 'Home team'}</b></div>
+          <div className={match.status === 'live' ? 'live-score-number live' : 'live-score-number'}>{hasScore ? <><strong>{match.home_score}</strong><em>:</em><strong>{match.away_score}</strong></> : <span className="live-score-vs">VS</span>}</div>
+          <div className="live-score-team away"><TeamCrest key={away?.id ?? 'away'} team={away}/><b>{away?.name ?? 'Away team'}</b></div>
+        </div>
+        <div className="live-score-card-bottom">
+          <span><Clock3 size={12}/>{match.status === 'scheduled' ? kickoffLabel(match.kickoff_at) : 'In progress'}</span>
+          <span className="home-match-date">{new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Yangon', day: 'numeric', month: 'short' }).format(new Date(match.kickoff_at))}</span>
+        </div>
+      </button>
+    </article>
+  }
+
+  if (compact) return <section className="live-scores compact home-match-sections" aria-label="Live and upcoming matches">
+    {loading ? <div className="live-scores-empty"><Activity size={22}/><b>Loading match data…</b><p>Fetching verified fixtures and live scores.</p></div>
+      : error ? <div className="live-scores-empty"><b>Match data unavailable</b><p>{error}</p><button type="button" onClick={() => void load(true)}>Try again</button></div>
+      : <>
+        {homeLiveMatches.length > 0 && <section className="home-match-section" aria-labelledby="home-live-heading">
+          <div className="home-match-heading"><div><span className="eyebrow">HAPPENING NOW</span><h2 id="home-live-heading">Live Now <span className="home-live-indicator"><i/> LIVE</span></h2></div></div>
+          <div className="home-match-list">{homeLiveMatches.map(renderHomeMatchCard)}</div>
+          <button type="button" className="home-section-cta" onClick={onViewAllLive}>View All Live Matches <ChevronRight size={16}/></button>
+        </section>}
+        <section className="home-match-section" aria-labelledby="home-upcoming-heading">
+          <div className="home-match-heading"><div><span className="eyebrow">WHAT'S NEXT</span><h2 id="home-upcoming-heading">Upcoming Matches</h2></div></div>
+          {homeUpcomingMatches.length > 0
+            ? <div className="home-match-list">{homeUpcomingMatches.map(renderHomeMatchCard)}</div>
+            : <div className="home-upcoming-empty"><CalendarDays size={19}/><span>No upcoming fixtures are available right now.</span></div>}
+          <button type="button" className="home-section-cta" onClick={onViewMore}>View More <ChevronRight size={16}/></button>
+        </section>
+      </> }
   </section>
 
   return <section className={compact ? 'live-scores compact' : 'live-scores'}>
@@ -257,7 +462,7 @@ export function LiveScores({ compact = false, selectedMatchId = null, onMatchSel
     </div>}
     {!compact && !loading && !error && matches.length > 0 && <>
       <div className="match-date-rail" aria-label="Filter matches by date">
-        <button type="button" className={selectedDate === null ? 'selected' : ''} onClick={() => setSelectedDate(null)}>All dates</button>
+        <button type="button" className={selectedDate === null ? 'selected' : ''} onClick={() => setSelectedDate(null)}>All</button>
         {dateOptions.map(option => <button type="button" key={option.key} className={selectedDate === option.key ? 'selected' : ''} onClick={() => setSelectedDate(option.key)}>{option.label}</button>)}
       </div>
       <div className="match-filter-rail" aria-label="Filter match status">

@@ -24,5 +24,5 @@ jobs:
         run: npm install --no-audit --no-fund
       - name: Validate Render server syntax
         run: node --check server.mjs
-      - name: Type-check and build
-        run: npm run build
+      - name: Type-check, production build and bundle budget
+        run: npm run check:build

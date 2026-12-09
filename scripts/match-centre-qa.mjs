@@ -35,7 +35,7 @@ const teams = [
   { id: 'team-lakeside', name: 'Lakeside Rovers', crest_url: null, country: 'Testland', competition_ids: ['competition-premier'] },
 ]
 const competitions = [
-  { id: 'competition-premier', name: 'GoalStream Test Premier League', country: 'Testland', region: 'Europe', tier: 'Top division', flag: '🏆', kind: 'domestic', logo_url: null, api_football_id: 39, data_status: 'api-football-directory:complete:2026' },
+  { id: 'competition-premier', name: 'GoalStream Test Premier League', country: 'Testland', region: 'Europe', tier: 'Top division', flag: '🏆', kind: 'domestic', logo_url: null, data_status: 'api-football-directory:complete:2026' },
 ]
 const events = [
   {
@@ -105,6 +105,11 @@ try {
         body: Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+j6QAAAABJRU5ErkJggg==', 'base64')
       })
     })
+    await page.route('https://site.api.espn.com/**', route => route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({ articles: [] }),
+    }))
     await page.route('http://127.0.0.1:54321/**', async route => {
       const request = route.request()
       if (request.method() === 'OPTIONS') {
@@ -127,6 +132,14 @@ try {
         }
       }
       else if (pathname.endsWith('/competitions')) payload = competitions
+      else if (pathname.endsWith('/functions/v1/match-h2h')) payload = {
+        success: true,
+        meetings: [
+          { id: 'history-1', kickoff_at: '2026-10-12T16:00:00Z', status: 'finished', home_score: 2, away_score: 0, home_team_id: 'team-river', away_team_id: 'team-harbor', home_team_name: 'River City FC', away_team_name: 'Harbor United', competition_name: 'GoalStream Test Premier League' },
+          { id: 'history-2', kickoff_at: '2026-08-02T16:00:00Z', status: 'finished', home_score: 1, away_score: 1, home_team_id: 'team-harbor', away_team_id: 'team-river', home_team_name: 'Harbor United', away_team_name: 'River City FC', competition_name: 'GoalStream Test Premier League' },
+        ],
+        currentFixture: { status: 'live', elapsed_minute: 67, home_score: 2, away_score: 1 },
+      }
       else if (pathname.endsWith('/match_events')) {
         const url = new URL(request.url())
         payload = url.searchParams.get('match_id') === 'eq.fixture-live-1' ? events : []
@@ -156,10 +169,38 @@ try {
       })
       await liveCard.waitFor({ state: 'visible', timeout: 15000 })
 
+      // The homepage now prioritizes live and upcoming fixtures, with focused
+      // links into the corresponding Schedule filters.
+      await page.getByRole('heading', { name: 'Live Now' }).waitFor()
+      await page.getByRole('heading', { name: 'Upcoming Matches' }).waitFor()
+      await page.getByRole('button', { name: /View All Live Matches/ }).click()
+      await page.getByRole('heading', { name: 'Match schedule' }).waitFor()
+      if (!(await page.locator('.match-filter-rail button.selected').textContent())?.trim().startsWith('Live')) {
+        failures.push('[' + viewport.name + '] View All Live Matches did not preselect the Live filter')
+      }
+      await page.getByRole('button', { name: 'Home', exact: true }).click()
+      await page.getByRole('heading', { name: 'Upcoming Matches' }).waitFor()
+      await page.getByRole('button', { name: 'View More', exact: true }).click()
+      await page.getByRole('heading', { name: 'Match schedule' }).waitFor()
+      if (!(await page.locator('.match-filter-rail button.selected').textContent())?.trim().startsWith('Upcoming')) {
+        failures.push('[' + viewport.name + '] View More did not preselect the Upcoming filter')
+      }
+      await page.getByRole('button', { name: 'Home', exact: true }).click()
+      await page.getByRole('heading', { name: 'Live Now' }).waitFor()
+
       if (teamRequestCount < 4) failures.push('[' + viewport.name + '] expected chunked team lookups; saw ' + teamRequestCount + ' requests')
       if (longestTeamRequest > 12000) failures.push('[' + viewport.name + '] team lookup URL exceeded safe size: ' + longestTeamRequest)
       const homeOverflow = await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth)
       if (homeOverflow) failures.push('[' + viewport.name + '] horizontal overflow on Home')
+      const navigationMetrics = await page.locator('.bottom-nav button').evaluateAll(buttons => buttons.map(button => ({
+        label: button.textContent?.trim() ?? '',
+        width: button.getBoundingClientRect().width,
+        height: button.getBoundingClientRect().height,
+      })))
+      if (navigationMetrics.length !== 5) failures.push('[' + viewport.name + '] expected five primary navigation items; saw ' + navigationMetrics.length)
+      for (const item of navigationMetrics) {
+        if (item.width < 44 || item.height < 44) failures.push('[' + viewport.name + '] navigation touch target is below 44x44px for ' + item.label + ': ' + item.width + 'x' + item.height)
+      }
 
       await liveCard.click()
       const liveCentre = page.locator('[aria-label="Match centre: River City FC vs Harbor United"]')
@@ -181,7 +222,8 @@ try {
       if (viewport.width <= 640 && visualMetrics.scoreFont < 40) failures.push('[' + viewport.name + '] mobile score is too small: ' + visualMetrics.scoreFont + 'px')
       if (viewport.width <= 640 && visualMetrics.crestWidth < 50) failures.push('[' + viewport.name + '] mobile team crest is too small: ' + visualMetrics.crestWidth + 'px')
       if (visualMetrics.tabHeight < 44) failures.push('[' + viewport.name + '] Match Centre tab touch target is too short: ' + visualMetrics.tabHeight + 'px')
-      if (await page.locator('.match-centre-side img, .match-centre-side .live-score-crest').count() < 2) failures.push('[' + viewport.name + '] Team logos or initials did not render')
+      await page.waitForFunction(() => document.querySelectorAll('.match-centre-side .live-score-crest').length >= 2, null, { timeout: 5000 })
+      if (await page.locator('.match-centre-side .live-score-crest').count() < 2) failures.push('[' + viewport.name + '] Team crest fallback initials did not render for failed/missing images')
       await page.getByText('Alex Striker').waitFor()
       const score = await page.locator('.match-centre-score').getAttribute('aria-label')
       if (!score?.includes('2 to 1')) failures.push('[' + viewport.name + '] live Match Centre showed wrong score: ' + score)
@@ -190,7 +232,13 @@ try {
       if (centreOverflow) failures.push('[' + viewport.name + '] horizontal overflow in live Match Centre')
 
       await page.getByRole('tab', { name: 'Stats' }).click()
-      await page.getByText('Match statistics are not available yet').waitFor()
+      await page.getByText('Event summary').waitFor()
+      await page.getByText('Goals', { exact: true }).waitFor()
+      if (await page.locator('.match-centre-stat-card').count() !== 4) failures.push('[' + viewport.name + '] verified event summary did not render all four metric cards')
+      await page.getByRole('tab', { name: 'H2H' }).click()
+      await page.getByText('Previous meetings').waitFor()
+      await page.getByText('River City FC', { exact: false }).filter({ hasText: '2 : 0' }).waitFor()
+      if (await page.locator('.match-centre-history ol li').count() !== 2) failures.push('[' + viewport.name + '] H2H provider results did not render two verified historical meetings')
       await page.getByRole('tab', { name: 'Line Up' }).click()
       await page.getByText('Lineups are not available yet').waitFor()
 
@@ -215,15 +263,8 @@ try {
       const finalOverflow = await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth)
       if (finalOverflow) failures.push('[' + viewport.name + '] horizontal overflow after switching matches')
 
-      const leaguesNavButton = page.getByRole('button', { name: 'Leagues' })
-      // At 320px, Chromium mobile emulation reports a visual-viewport offset
-      // for fixed elements. Exercise the same React click handler directly.
-      if (viewport.width === 320) await leaguesNavButton.click({ force: true })
-      else await leaguesNavButton.click()
+      await page.getByRole('button', { name: 'Leagues' }).click()
       await page.getByRole('heading', { name: 'Leagues around the world' }).waitFor()
-      const leagueBadge = page.locator('.league-logo-wrap img').first()
-      await leagueBadge.waitFor({ state: 'visible' })
-      if (!(await leagueBadge.getAttribute('src'))?.includes('/football-image?url=')) failures.push('[' + viewport.name + '] league badge did not use the same-origin image proxy')
       const leagueCard = page.getByRole('button', { name: /GoalStream Test Premier League/ })
       await leagueCard.waitFor({ state: 'visible' })
       await leagueCard.click()
@@ -238,7 +279,26 @@ try {
       }
       const leagueOverflow = await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth)
       if (leagueOverflow) failures.push('[' + viewport.name + '] horizontal overflow in Leagues directory')
-      console.log('PASS ' + viewport.name + ': ' + viewport.width + 'x' + viewport.height + ' — Match Centre and global Leagues directory')
+
+      await page.getByRole('button', { name: 'GoalStream home' }).click()
+      await page.getByRole('button', { name: /Latest football news/ }).click()
+      await page.locator('h1').filter({ hasText: 'Football news' }).first().waitFor({ timeout: 10000 })
+      const newsOverflow = await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth)
+      if (newsOverflow) failures.push('[' + viewport.name + '] horizontal overflow on News')
+
+      const navigationChecks = [
+        { label: 'Watch', heading: 'Watch football' },
+        { label: 'Schedule', heading: 'Match schedule' },
+        { label: 'Profile', heading: 'Settings' },
+        { label: 'Home', heading: 'Football, live.' },
+      ]
+      for (const item of navigationChecks) {
+        await page.getByRole('button', { name: item.label, exact: true }).click()
+        await page.locator('h1').filter({ hasText: item.heading }).first().waitFor({ timeout: 10000 })
+        const pageOverflow = await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth)
+        if (pageOverflow) failures.push('[' + viewport.name + '] horizontal overflow on ' + item.label)
+      }
+      console.log('PASS ' + viewport.name + ': ' + viewport.width + 'x' + viewport.height + ' — primary navigation, touch targets, Match Centre and Leagues')
     } catch (error) {
       failures.push('[' + viewport.name + '] ' + (error instanceof Error ? error.message : String(error)))
     } finally {

@@ -7,3 +7,7 @@ verify_jwt = false
 # The premium administration endpoint requires a valid Supabase JWT.
 [functions.premium-admin]
 verify_jwt = true
+
+# Public read-only H2H lookup. Provider credentials remain server-side and calls use the shared daily API budget.
+[functions.match-h2h]
+verify_jwt = false

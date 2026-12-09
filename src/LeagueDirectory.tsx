@@ -26,7 +26,7 @@ const LEAGUE_LOGO_IDS: Record<string, number> = {
 }
 const TEAM_COMPETITION_ALIASES: Record<string,string[]> = {
   ...Object.fromEntries(Object.entries(LEAGUE_LOGO_IDS).map(([id,providerId])=>[id,['api-football-league-'+providerId]])),
-  // These seeded Asian leagues were not included in the original logo map.
+  // Provider aliases keep seeded Asian leagues connected to imported clubs.
   'comp-022':['api-football-league-307'],
   'comp-023':['api-football-league-305'],
   'comp-024':['api-football-league-301'],
@@ -90,7 +90,7 @@ function toCompetition(row: CompetitionRow): DirectoryCompetition {
 function leagueLogoUrl(competition: DirectoryCompetition): string | undefined {
   if (competition.logoUrl) return competition.logoUrl
   const apiId = competition.id.match(/^api-football-league-(\d+)$/)?.[1]
-  const fallbackId = apiId ? Number(apiId) : competition.apiFootballId ?? LEAGUE_LOGO_IDS[competition.id]
+  const fallbackId = apiId ? Number(apiId) : LEAGUE_LOGO_IDS[competition.id]
   return fallbackId ? `https://media.api-sports.io/football/leagues/${fallbackId}.png` : undefined
 }
 function leagueInitials(name: string) {
