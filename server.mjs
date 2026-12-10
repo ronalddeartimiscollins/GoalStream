@@ -59,6 +59,32 @@ const server = http.createServer(async (req, res) => {
       return
     }
 
+    // Rights-aware streaming API: remain fail-closed until an approved feed source
+    // and a verified rights record are configured. These routes must return JSON,
+    // never the SPA index.html fallback, so the Watch client can handle empty state.
+    if (requestUrl.pathname === '/api/streams') {
+      if (req.method !== 'GET') {
+        res.writeHead(405, { 'allow': 'GET', 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' })
+        res.end(JSON.stringify({ error: 'Method not allowed.' }))
+        return
+      }
+      res.writeHead(200, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'private, no-store' })
+      res.end(JSON.stringify({ events: [] }))
+      return
+    }
+
+    const playbackMatch = requestUrl.pathname.match(/^\\/api\\/streams\\/([^/]+)\\/playback$/)
+    if (playbackMatch) {
+      if (req.method !== 'GET') {
+        res.writeHead(405, { 'allow': 'GET', 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' })
+        res.end(JSON.stringify({ error: 'Method not allowed.' }))
+        return
+      }
+      res.writeHead(404, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'private, no-store' })
+      res.end(JSON.stringify({ error: 'No authorised broadcast is available for this event.' }))
+      return
+    }
+
     if (requestUrl.pathname === '/football-image') {
       if (!['GET', 'HEAD'].includes(req.method || 'GET')) {
         res.writeHead(405, { allow: 'GET, HEAD', 'cache-control': 'no-store' })
