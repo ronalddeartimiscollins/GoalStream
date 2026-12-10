@@ -133,6 +133,12 @@ export function LeagueDirectory() {
   const [globalTeams,setGlobalTeams]=useState<FootballTeam[]>([])
   const [globalTeamsLoading,setGlobalTeamsLoading]=useState(false)
   const [globalTeamsError,setGlobalTeamsError]=useState('')
+  const [showAllTeams,setShowAllTeams]=useState(false)
+  const [allTeams,setAllTeams]=useState<FootballTeam[]>([])
+  const [allTeamsLoading,setAllTeamsLoading]=useState(false)
+  const [allTeamsError,setAllTeamsError]=useState('')
+  const [allTeamsPage,setAllTeamsPage]=useState(1)
+  const ALL_TEAMS_PAGE_SIZE=60
   useEffect(()=>{
     let cancelled=false
     void fetchAllCompetitions().then(items=>{
@@ -186,6 +192,37 @@ export function LeagueDirectory() {
     return ()=>{cancelled=true}
   },[query])
 
+  useEffect(()=>{
+    let cancelled=false
+    if(!showAllTeams)return
+    setAllTeamsLoading(true)
+    setAllTeamsError('')
+    async function loadEveryTeam(){
+      if(!supabase){
+        if(!cancelled)setAllTeams(listTeams().sort((x,y)=>x.name.localeCompare(y.name)))
+        return
+      }
+      const rows:TeamRow[]=[]
+      for(let from=0;;from+=1000){
+        const {data,error}=await supabase.from('teams').select('id,name,country,competition_ids,crest_url')
+          .eq('is_active',true).order('name').order('id').range(from,from+999)
+        if(error)throw error
+        const batch=(data??[]) as TeamRow[]
+        rows.push(...batch)
+        if(batch.length<1000)break
+      }
+      if(cancelled)return
+      const merged=new Map<string,FootballTeam>()
+      listTeams().forEach(team=>merged.set(team.id,team))
+      rows.forEach(row=>merged.set(row.id,{id:row.id,name:row.name,country:row.country??'',competitionIds:row.competition_ids??[],...(row.crest_url?{crestUrl:row.crest_url}:{})}))
+      setAllTeams([...merged.values()].sort((x,y)=>x.name.localeCompare(y.name)))
+    }
+    void loadEveryTeam().catch(error=>{
+      console.error('All teams directory could not be loaded:',error)
+      if(!cancelled){setAllTeams(listTeams().sort((x,y)=>x.name.localeCompare(y.name)));setAllTeamsError('The complete live team catalogue could not be reached. Showing locally available teams.')}
+    }).finally(()=>{if(!cancelled)setAllTeamsLoading(false)})
+    return ()=>{cancelled=true}
+  },[showAllTeams])
   useEffect(()=>{
     let cancelled=false
     if(region==='All'){
