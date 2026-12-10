@@ -299,6 +299,27 @@ export function LeagueDirectory() {
       <button type="button" className={!showAllTeams?'selected':''} onClick={()=>setShowAllTeams(false)}>Leagues</button>
       <button type="button" className={showAllTeams?'selected':''} onClick={()=>{setShowAllTeams(true);setAllTeamsPage(1)}}>All Teams</button>
     </div>
+    {showAllTeams&&(()=>{
+      const term=query.trim().toLocaleLowerCase()
+      const matching=allTeams.filter(team=>[team.name,team.country].some(value=>String(value??'').toLocaleLowerCase().includes(term)))
+      const pageCount=Math.max(1,Math.ceil(matching.length/ALL_TEAMS_PAGE_SIZE))
+      const safePage=Math.min(allTeamsPage,pageCount)
+      const visible=matching.slice((safePage-1)*ALL_TEAMS_PAGE_SIZE,safePage*ALL_TEAMS_PAGE_SIZE)
+      return <section className="all-teams-directory">
+        <div className="league-results-heading"><b>{matching.length.toLocaleString()} teams</b><span>{allTeamsLoading?'Loading the complete club catalogue…':'All active clubs · alphabetical order'}</span></div>
+        {allTeamsError&&<div className="league-load-note" role="status">{allTeamsError}</div>}
+        {allTeamsLoading?<div className="team-empty"><Users size={26}/><b>Loading all teams…</b></div>
+          :visible.length?<div className="team-grid">{visible.map(team=><article className="team-card" key={team.id}>
+            <div className="team-crest">{team.crestUrl&&<img src={footballImageSrc(team.crestUrl)} alt="" loading="lazy" onError={event=>{event.currentTarget.style.display='none';const fallback=event.currentTarget.nextElementSibling as HTMLElement|null;if(fallback)fallback.style.display='grid'}}/>}<span style={{display:team.crestUrl?'none':'grid'}} aria-hidden="true">{team.name.slice(0,2).toUpperCase()}</span></div>
+            <div><b>{team.name}</b><span>{team.country||'Club'}</span></div>
+          </article>)}</div>:<div className="team-empty"><Users size={26}/><b>No teams found</b><p>Try another club name or country.</p></div>}
+        {!allTeamsLoading&&matching.length>ALL_TEAMS_PAGE_SIZE&&<div className="all-teams-pagination">
+          <button type="button" disabled={safePage<=1} onClick={()=>setAllTeamsPage(page=>Math.max(1,page-1))}>Previous</button>
+          <span>Page {safePage} of {pageCount}</span>
+          <button type="button" disabled={safePage>=pageCount} onClick={()=>setAllTeamsPage(page=>Math.min(pageCount,page+1))}>Next</button>
+        </div>}
+      </section>
+    })()}
     <div className="filter-row league-filters">{REGIONS.map(item=><button key={item} className={region===item?'selected':''} onClick={()=>setRegion(item)}>{item}</button>)}</div>
     <div className="league-results-heading"><b>{filtered.length.toLocaleString()} results</b><span>Global competitions and continental cups</span></div>
     {loadError&&<div className="league-load-note" role="status">{loadError}</div>}
@@ -328,27 +349,6 @@ export function LeagueDirectory() {
           <div><b>{team.name}</b><span>{team.country||region}</span></div>
         </article>)}</div>:<div className="team-empty"><Users size={26}/><b>No regional clubs available yet</b><p>Try another region or check back after the next verified club import.</p></div>}
     </section>}
-    {showAllTeams&&(()=>{
-      const term=query.trim().toLocaleLowerCase()
-      const matching=allTeams.filter(team=>[team.name,team.country].some(value=>String(value??'').toLocaleLowerCase().includes(term)))
-      const pageCount=Math.max(1,Math.ceil(matching.length/ALL_TEAMS_PAGE_SIZE))
-      const safePage=Math.min(allTeamsPage,pageCount)
-      const visible=matching.slice((safePage-1)*ALL_TEAMS_PAGE_SIZE,safePage*ALL_TEAMS_PAGE_SIZE)
-      return <section className="all-teams-directory">
-        <div className="league-results-heading"><b>{matching.length.toLocaleString()} teams</b><span>{allTeamsLoading?'Loading the complete club catalogue…':'All active clubs · alphabetical order'}</span></div>
-        {allTeamsError&&<div className="league-load-note" role="status">{allTeamsError}</div>}
-        {allTeamsLoading?<div className="team-empty"><Users size={26}/><b>Loading all teams…</b></div>
-          :visible.length?<div className="team-grid">{visible.map(team=><article className="team-card" key={team.id}>
-            <div className="team-crest">{team.crestUrl&&<img src={footballImageSrc(team.crestUrl)} alt="" loading="lazy" onError={event=>{event.currentTarget.style.display='none';const fallback=event.currentTarget.nextElementSibling as HTMLElement|null;if(fallback)fallback.style.display='grid'}}/>}<span style={{display:team.crestUrl?'none':'grid'}} aria-hidden="true">{team.name.slice(0,2).toUpperCase()}</span></div>
-            <div><b>{team.name}</b><span>{team.country||'Club'}</span></div>
-          </article>)}</div>:<div className="team-empty"><Users size={26}/><b>No teams found</b><p>Try another club name or country.</p></div>}
-        {!allTeamsLoading&&matching.length>ALL_TEAMS_PAGE_SIZE&&<div className="all-teams-pagination">
-          <button type="button" disabled={safePage<=1} onClick={()=>setAllTeamsPage(page=>Math.max(1,page-1))}>Previous</button>
-          <span>Page {safePage} of {pageCount}</span>
-          <button type="button" disabled={safePage>=pageCount} onClick={()=>setAllTeamsPage(page=>Math.min(pageCount,page+1))}>Next</button>
-        </div>}
-      </section>
-    })()}
     <div className="league-rights-note"><ShieldCheck size={16}/><span>League and club listings are for discovery only. A listing does not imply live broadcast rights.</span></div>
   </section>
 }
