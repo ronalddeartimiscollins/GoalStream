@@ -120,9 +120,19 @@ Deno.serve(async (req: Request) => {
       }
       return rows;
     };
-    const normalName = (value: string) => normalise(value)
-      .replace(/^(fc|cf|afc|sc|ac|as|us|club) /, "")
-      .replace(/ (fc|cf|afc|sc|ac)$/, "");
+    const normalName = (value: string) => {
+      const normalized = normalise(value)
+        .replace(/^(fc|cf|afc|sc|ac|as|us|club) /, "")
+        .replace(/ (fc|cf|afc|sc|ac)$/, "");
+      const aliases: Record<string, string> = {
+        "afc bournemouth": "bournemouth",
+        "coventry city": "coventry",
+        "ipswich town": "ipswich",
+        "leeds united": "leeds",
+        "tottenham hotspur": "tottenham",
+      };
+      return aliases[normalized] ?? normalized;
+    };
     const seededCompetitionByProviderId: Record<string, string> = {
       "39":"comp-001","40":"comp-002","140":"comp-003","141":"comp-004","135":"comp-005","136":"comp-006",
       "78":"comp-007","79":"comp-008","61":"comp-009","62":"comp-010","88":"comp-011","94":"comp-012",
@@ -310,7 +320,12 @@ Deno.serve(async (req: Request) => {
           let existing = byTeamProviderId.get(providerKey);
           if (!existing) {
             const key = normalName(teamName) + "|" + normalise(providerTeam.country ?? competition.country ?? "");
-            existing = (byTeamNameCountry.get(key) ?? []).find((row: any) => !row.api_football_id);
+            // A seeded club may carry an obsolete provider ID. Reuse it only when
+            // the normalised club name + country identifies exactly one candidate.
+            const candidates = (byTeamNameCountry.get(key) ?? []).filter((row: any) =>
+              !row.api_football_id || String(row.api_football_id) === providerKey
+            );
+            existing = candidates.length === 1 ? candidates[0] : undefined;
           }
           const id = existing?.id ?? "api-football-team-" + providerKey;
           if (!existing) newTeamIds.add(id);
