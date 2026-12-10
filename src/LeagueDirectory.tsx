@@ -324,14 +324,14 @@ export function LeagueDirectory({onTeamSelect}:{onTeamSelect?:(teamId:string)=>v
     {!showAllTeams&&<div className="filter-row league-filters">{REGIONS.map(item=><button key={item} className={region===item?'selected':''} onClick={()=>setRegion(item)}>{item}</button>)}</div>}
     {!showAllTeams&&<div className="league-results-heading"><b>{filtered.length.toLocaleString()} results</b><span>Global competitions and continental cups</span></div>}
     {!showAllTeams&&loadError&&<div className="league-load-note" role="status">{loadError}</div>}
-    {!showAllTeams&&filtered.length?<div className="league-grid">{filtered.map(item=>{
+    {!showAllTeams&&(filtered.length?<div className="league-grid">{filtered.map(item=>{
       const logo=leagueLogoUrl(item)
       return <button className="league-card league-card-button" key={item.id} onClick={()=>setSelected(item)}>
         <span className="league-logo-wrap"><img src={footballImageSrc(logo)} alt="" loading="lazy" onError={event=>{event.currentTarget.style.display='none';const fallback=event.currentTarget.nextElementSibling as HTMLElement|null;if(fallback)fallback.style.display='grid'}}/><span className="league-logo-fallback" style={{display:logo?'none':'grid'}}>{item.flag}<small>{leagueInitials(item.name)}</small></span></span>
         <span className="league-card-copy"><b>{item.name}</b><span>{item.country}</span></span>
         <small>{item.tier}</small><ChevronRight className="league-card-arrow" size={15}/>
       </button>
-    })}</div>:<div className="empty-state"><strong>{loading?'Loading competitions…':'No competitions found'}</strong><p>Try another league, country or region.</p></div>}
+    })}</div>:<div className="empty-state"><strong>{loading?'Loading competitions…':'No competitions found'}</strong><p>Try another league, country or region.</p></div>)}
     {!showAllTeams&&query.trim().length>=2&&<section className="global-team-search">
       <div className="league-results-heading"><b>{globalTeams.length.toLocaleString()} team matches</b><span>Search across all competitions</span></div>
       {globalTeamsError&&<div className="league-load-note" role="status">{globalTeamsError}</div>}
