@@ -449,7 +449,7 @@ export function LiveScores({ compact = false, selectedMatchId = null, onMatchSel
                       <div className="match-centre-pitch-team"><b>{lineup?.team?.name ?? (side==='home'?selectedHome?.name:selectedAway?.name) ?? 'Team'}</b><span>{lineup?.formation ?? 'Formation TBC'}</span></div>
                       <div className="match-centre-pitch-half">{roleGroups.map(group=>{
                         const players=starters.filter((entry:any)=>String(entry?.player?.pos??'').toUpperCase().startsWith(group.key))
-                        return players.length?<div className="match-centre-pitch-line" key={group.key} aria-label={group.label}>{players.map((entry:any,i:number)=><div className="match-centre-pitch-player" key={String(entry?.player?.id??i)}><span>{entry?.player?.number??'—'}</span><b>{entry?.player?.name??'Player'}</b></div>)}</div>:null
+                        return players.length?<div className="match-centre-pitch-line" key={group.key} aria-label={group.label}>{players.map((entry:any,i:number)=><div className="match-centre-pitch-player" key={String(entry?.player?.id??i)}>{entry?.player?.photo ? <img className="match-centre-pitch-player-photo" src={footballImageSrc(entry.player.photo)} alt={entry?.player?.name ?? 'Player'} loading="lazy" onError={event => { event.currentTarget.style.display = 'none' }}/> : <span>{entry?.player?.number??'—'}</span>}<b>{entry?.player?.name??'Player'}</b></div>)}</div>:null
                       })}</div>
                     </div>
                   }
