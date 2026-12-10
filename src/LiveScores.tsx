@@ -84,6 +84,7 @@ export function LiveScores({ compact = false, selectedMatchId = null, onMatchSel
   const [lineupData, setLineupData] = useState<any[]>([])
   const [statisticsData, setStatisticsData] = useState<any[]>([])
   const [predictionData, setPredictionData] = useState<any | null>(null)
+  const [selectedLineupPlayer, setSelectedLineupPlayer] = useState<any | null>(null)
   const [loading, setLoading] = useState(true)
   const [refreshing, setRefreshing] = useState(false)
   const [error, setError] = useState('')
@@ -455,7 +456,14 @@ export function LiveScores({ compact = false, selectedMatchId = null, onMatchSel
                       <div className="match-centre-pitch-team"><b>{lineup?.team?.name ?? (side==='home'?selectedHome?.name:selectedAway?.name) ?? 'Team'}</b><span>{lineup?.formation ?? 'Formation TBC'}</span></div>
                       {starters.length>0?<div className="match-centre-pitch-half">{roleGroups.map(group=>{
                         const players=starters.filter((entry:any)=>String(entry?.player?.pos??'').toUpperCase().startsWith(group.key))
-                        return players.length?<div className="match-centre-pitch-line" key={group.key} aria-label={group.label}>{players.map((entry:any,i:number)=><div className="match-centre-pitch-player" key={String(entry?.player?.id??i)}>{entry?.player?.photo ? <><img className="match-centre-pitch-player-photo" src={footballImageSrc(entry.player.photo)} alt={entry?.player?.name ?? 'Player'} loading="lazy" onError={event => { event.currentTarget.style.display = 'none'; const fallback = event.currentTarget.nextElementSibling as HTMLElement | null; if (fallback) fallback.style.display = 'grid' }}/><span className="match-centre-pitch-player-fallback" style={{display:'none'}}>{entry?.player?.number??'—'}</span></> : <span>{entry?.player?.number??'—'}</span>}<b>{entry?.player?.name??'Player'}</b></div>)}</div>:null
+                        return players.length?<div className="match-centre-pitch-line" key={group.key} aria-label={group.label}>{players.map((entry:any,i:number)=>{
+                          const player=entry?.player??{}, playerName=String(player.name??'Player'), initials=playerName.split(/\\s+/).slice(0,2).map((part:string)=>part[0]??'').join('').toUpperCase()
+                          return <button type="button" className="match-centre-pitch-player match-centre-pitch-player-button" key={String(player.id??i)} onClick={()=>setSelectedLineupPlayer({...player,teamName:lineup?.team?.name??(side==='home'?selectedHome?.name:selectedAway?.name)})} aria-label={"View profile: "+playerName}>
+                            {player.photo?<img className="match-centre-pitch-player-photo" src={footballImageSrc(player.photo)} alt="" loading="lazy" onError={event=>{event.currentTarget.style.display='none';const fallback=event.currentTarget.nextElementSibling as HTMLElement|null;if(fallback)fallback.style.display='grid'}}/>:<span className="match-centre-pitch-player-avatar">{initials||'?'}</span>}
+                            {player.photo&&<span className="match-centre-pitch-player-avatar" style={{display:'none'}}>{initials||'?'}</span>}
+                            <b>{playerName}</b><small>{player.number!=null?'#'+player.number:''}</small>
+                          </button>
+                        })}</div>:null
                       })}</div>:<div className="match-centre-lineup-missing">Lineup not published yet</div>}
                     </div>
                   }
@@ -463,8 +471,19 @@ export function LiveScores({ compact = false, selectedMatchId = null, onMatchSel
                     <div className="match-centre-pitch match-centre-pitch-dual">{renderHalf(homeLineup,'home')}{renderHalf(awayLineup,'away')}</div>
                     <div className="match-centre-lineup-lists">{[{lineup:homeLineup,team:selectedHome,label:'Home'},{lineup:awayLineup,team:selectedAway,label:'Away'}].map(({lineup,team,label})=>{
                       const starters=Array.isArray(lineup?.startXI)?lineup.startXI:[], subs=Array.isArray(lineup?.substitutes)?lineup.substitutes:[]
-                      return <div key={String(lineup?.team?.id??label)}><b>{lineup?.team?.name??team?.name??label} · Substitutes</b><ol>{subs.map((entry:any,i:number)=><li key={String(entry?.player?.id??i)}>{entry?.player?.number??''} {entry?.player?.name??'Player'}</li>)}</ol><span className="match-centre-lineup-count">{starters.length} starters · {subs.length} substitutes</span></div>
+                      return <div key={String(lineup?.team?.id??label)}><b>{lineup?.team?.name??team?.name??label} · Substitutes</b><ol>{subs.map((entry:any,i:number)=><li key={String(entry?.player?.id??i)}><button type="button" className="match-centre-substitute-player" onClick={()=>setSelectedLineupPlayer({...entry?.player,teamName:lineup?.team?.name??team?.name??label})}>{entry?.player?.number!=null?'#'+entry.player.number+' ':''}{entry?.player?.name??'Player'} <span>View profile</span></button></li>)}</ol><span className="match-centre-lineup-count">{starters.length} starters · {subs.length} substitutes</span></div>
                     })}</div>
+                    {selectedLineupPlayer&&<section className="match-centre-player-profile" aria-label="Selected player profile">
+                      <div className="match-centre-player-profile-heading">
+                        {selectedLineupPlayer.photo?<img src={footballImageSrc(selectedLineupPlayer.photo)} alt="" onError={event=>{event.currentTarget.style.display='none'}}/>:<span className="match-centre-player-profile-avatar">{String(selectedLineupPlayer.name??'Player').split(/\\s+/).slice(0,2).map((part:string)=>part[0]??'').join('').toUpperCase()||'?'}</span>}
+                        <div><span>PLAYER PROFILE</span><h3>{selectedLineupPlayer.name??'Player'}</h3><p>{selectedLineupPlayer.teamName??'Team'}{selectedLineupPlayer.number!=null?' · #'+selectedLineupPlayer.number:''}</p></div>
+                        <button type="button" onClick={()=>setSelectedLineupPlayer(null)} aria-label="Close player profile">×</button>
+                      </div>
+                      <div className="match-centre-player-profile-details">{[
+                        ['Position',selectedLineupPlayer.pos],['Age',selectedLineupPlayer.age],['Nationality',selectedLineupPlayer.nationality],['Height',selectedLineupPlayer.height],['Weight',selectedLineupPlayer.weight],['Player ID',selectedLineupPlayer.id]
+                      ].filter((item:any)=>item[1]!=null&&String(item[1]).trim()!=='').map(([label,value]:any)=><div key={label}><span>{label}</span><b>{String(value)}</b></div>)}</div>
+                      <p>Profile details shown only when supplied by the verified lineup data provider.</p>
+                    </section>}
                   </section>
                 })()}
           </div>}
