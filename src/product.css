@@ -636,3 +636,58 @@
 .prediction-state-error>span{border-color:#ff8b7a40;background:#ff8b7a0d;color:#ffaaa0}
 .prediction-state-loading{border-style:dashed}
 @media(max-width:600px){.prediction-state{min-height:135px;padding:17px}.prediction-state>b{font-size:13px}}
+
+
+/* Confirmed Match Centre refinements: truly compact score and redesigned prediction cards */
+.match-centre-score{font-size:20px!important;line-height:1!important;gap:7px!important;letter-spacing:-.5px!important}
+.match-centre-score>strong{font-size:20px!important;font-weight:700!important}
+.match-centre-score-wrap{gap:7px!important}
+@media(max-width:600px){
+ .match-centre-score,.match-centre-score>strong{font-size:18px!important;gap:5px!important}
+ .match-centre-score-wrap{gap:6px!important}
+}
+.live-scores-heading-actions{display:flex;align-items:center;gap:8px}
+.live-scores-heading-actions button{display:inline-flex;align-items:center;justify-content:center;gap:7px}
+.all-team-card{position:relative;width:100%;font:inherit;text-align:left;cursor:pointer;transition:border-color .18s,background .18s,transform .18s}
+.all-team-card:hover{border-color:#c8f16965;background:#c8f1690b;transform:translateY(-1px)}
+.all-team-card:focus-visible{outline:2px solid #c8f169;outline-offset:3px}
+.all-team-card-arrow{margin-left:auto;color:#c8f169;font-size:23px;line-height:1}
+.prediction-redesign{display:grid;gap:17px}
+.prediction-redesign-heading{display:grid;gap:8px;padding:18px;border:1px solid #c8f1692b;border-radius:15px;background:radial-gradient(ellipse at 90% 0%,#c8f16915,transparent 48%),linear-gradient(145deg,#192a37,#101923)}
+.prediction-provider-label{color:#c8f169;font-size:9px;font-weight:900;letter-spacing:1.1px}
+.prediction-redesign-heading h3{margin:0;color:#f3f7f9;font-size:20px;letter-spacing:-.4px}
+.prediction-top-pick{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:3px;padding:11px 13px;border:1px solid #c8f16932;border-radius:10px;background:#c8f1690d}
+.prediction-top-pick span{color:#9eacb6;font-size:9px;font-weight:800;letter-spacing:.7px}
+.prediction-top-pick b{color:#d9f49a;font-size:12px;text-align:right}
+.prediction-redesign-heading>p{margin:0;color:#b4c1c9;font-size:11px;line-height:1.55}
+.prediction-outcome-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.prediction-outcome-card{display:grid;gap:12px;min-width:0;padding:15px 13px;border:1px solid #ffffff18;border-radius:13px;background:linear-gradient(155deg,#1b2b38,#111a24)}
+.prediction-outcome-card>span{color:#aab8c2;font-size:9px;font-weight:900;letter-spacing:.7px}
+.prediction-outcome-card>strong{color:#f2f6f8;font:700 23px 'Space Grotesk';font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.prediction-outcome-home{border-color:#c8f16945}
+.prediction-outcome-home>strong{color:#d9f49a}
+.prediction-outcome-draw>strong{color:#d5e0e7}
+.prediction-outcome-away>strong{color:#a9c6db}
+.prediction-outcome-track{height:7px;overflow:hidden;border-radius:99px;background:#ffffff13}
+.prediction-outcome-track>i{display:block;height:100%;border-radius:99px;background:linear-gradient(90deg,#83b84b,#c8f169)}
+.prediction-outcome-draw .prediction-outcome-track>i{background:linear-gradient(90deg,#60798c,#b7c9d6)}
+.prediction-outcome-away .prediction-outcome-track>i{background:linear-gradient(90deg,#426d8a,#8ab6d3)}
+.prediction-secondary-heading{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.prediction-secondary-heading>b{color:#eaf0f3;font-size:12px}
+.prediction-secondary-heading>span{color:#81919e;font-size:9px}
+.prediction-secondary-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
+.prediction-secondary-card{display:grid;gap:8px;min-width:0;padding:13px;border:1px solid #ffffff14;border-radius:11px;background:#ffffff06}
+.prediction-secondary-card>span{color:#91a0ac;font-size:9px;font-weight:800;letter-spacing:.35px}
+.prediction-secondary-card>b{color:#d9f49a;font:700 16px 'Space Grotesk';overflow-wrap:anywhere}
+.prediction-provider-comment{margin:0;padding:12px 14px;border-left:2px solid #c8f16980;background:#ffffff05;color:#aab8c2;font-size:10px;line-height:1.55}
+@media(max-width:600px){
+ .prediction-redesign-heading{padding:15px}
+ .prediction-redesign-heading h3{font-size:18px}
+ .prediction-outcome-grid{gap:7px}
+ .prediction-outcome-card{gap:9px;padding:12px 9px}
+ .prediction-outcome-card>span{font-size:8px}
+ .prediction-outcome-card>strong{font-size:18px}
+ .prediction-secondary-card{padding:11px}
+ .prediction-secondary-card>b{font-size:14px}
+ .live-scores-heading-actions{flex-wrap:wrap}
+}
