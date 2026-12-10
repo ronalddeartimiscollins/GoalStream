@@ -432,7 +432,7 @@ export function LiveScores({ compact = false, selectedMatchId = null, onMatchSel
                 <div><span>MATCH UPDATES</span><h3>Match timeline</h3><p>Goals, cards and substitutions from verified match data</p></div>
                 <span className="match-centre-event-count">{selectedEvents.length ? `${selectedEvents.length} ${selectedEvents.length === 1 ? 'EVENT' : 'EVENTS'}` : 'NO EVENTS'}</span>
               </div>
-              <MatchTimeline events={selectedEvents} teamNameById={teamNameById}/>
+              <MatchTimeline events={selectedEvents} teamNameById={teamNameById}/>{insightLoading && <p className="match-centre-stat-note">Refreshing verified match events…</p>}{insightError && <p className="match-centre-stat-note">{insightError}</p>}
             </section>
           </div>}
           {activePanel === 'lineup' && <div className="match-centre-tab-content">
