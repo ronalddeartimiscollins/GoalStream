@@ -87,7 +87,7 @@ export function LiveScores({ compact = false, selectedMatchId = null, onMatchSel
   const [loading, setLoading] = useState(true)
   const [refreshing, setRefreshing] = useState(false)
   const [error, setError] = useState('')
-  const [activePanel, setActivePanel] = useState<MatchPanel>('overview')
+  const [activePanel, setActivePanel] = useState<MatchPanel>('stats')
   const [filter, setFilter] = useState<MatchFilter>(initialFilter)
   const [selectedDate, setSelectedDate] = useState<string | null>(null)
   const activeLoad = useRef<AbortController | null>(null)
@@ -95,7 +95,7 @@ export function LiveScores({ compact = false, selectedMatchId = null, onMatchSel
   const activeEventLoad = useRef<AbortController | null>(null)
 
   useEffect(() => {
-    setActivePanel('overview')
+    setActivePanel('stats')
     activeEventLoad.current?.abort()
     setEvents([])
     const client = supabase
