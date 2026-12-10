@@ -316,9 +316,15 @@ function TeamDirectory({competition,onBack}:{competition:DirectoryCompetition;on
       // before a provider mapping was corrected. Merge by canonicalized club name,
       // not only by row ID, and prefer the live Supabase row when both exist.
       const mergedByName=new Map<string,FootballTeam>()
-      const normalizeClubName=(name:string)=>name.toLocaleLowerCase()
-        .normalize('NFKD').replace(/[\\u0300-\\u036f]/g,'')
-        .replace(/[^a-z0-9]/g,'')
+      const normalizeClubName=(name:string)=>{
+        const normalized=name.toLocaleLowerCase()
+          .normalize('NFKD').replace(/[\\u0300-\\u036f]/g,'')
+          .replace(/[^a-z0-9]/g,'')
+        // Provider and local catalogue names can differ by a club prefix.
+        // Treat AFC Bournemouth and Bournemouth as the same club.
+        const aliases:Record<string,string>={'afcbournemouth':'bournemouth'}
+        return aliases[normalized]??normalized
+      }
       rows.forEach(row=>{
         const team:FootballTeam={
           id:row.id,name:row.name,country:row.country??'',
