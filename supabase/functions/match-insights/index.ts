@@ -74,7 +74,18 @@ Deno.serve(async (req: Request) => {
       payload = { ...payload, stored_events: records.length };
     }
     const isLive = match.status === "live", isFinished = match.status === "finished";
-    const ttlMs = !payload.available ? 5 * 60 * 1000 : (type === "statistics" || type === "events") ? (isLive ? 60 * 1000 : isFinished ? 7 * 86400000 : 10 * 60 * 1000) : 6 * 3600000;
+    const untilKickoffMs = new Date(match.kickoff_at).getTime() - Date.now();
+    // Negative cache entries prevent repeatedly spending provider requests on data
+    // that has not been published yet. Recheck live match data more frequently.
+    const noDataTtlMs = isFinished ? 7 * 86400000
+      : type === "predictions" ? 12 * 3600000
+      : type === "lineups" ? (isLive ? 12 * 3600000 : untilKickoffMs > 6 * 3600000 ? 6 * 3600000 : 60 * 60 * 1000)
+      : isLive ? 2 * 60 * 1000
+      : untilKickoffMs > 6 * 3600000 ? 6 * 3600000 : 10 * 60 * 1000;
+    const ttlMs = !payload.available ? noDataTtlMs
+      : isFinished ? 7 * 86400000
+      : (type === "statistics" || type === "events") ? (isLive ? 60 * 1000 : 10 * 60 * 1000)
+      : 6 * 3600000;
     const expiresAt = new Date(Date.now() + ttlMs).toISOString();
     const { error: writeError } = await admin.from("match_insights_cache").upsert({ match_id: matchId, data_type: type, payload, data_provider: "API-Football", fetched_at: new Date().toISOString(), expires_at: expiresAt }, { onConflict: "match_id,data_type" });
     if (writeError) console.warn("match-insights cache write failed", writeError.message);

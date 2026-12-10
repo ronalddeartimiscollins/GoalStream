@@ -23,6 +23,39 @@ type H2HResponse = { success: boolean; meetings: H2HMeeting[]; currentFixture?: 
 const h2hCache = new Map<string, { expiresAt: number; data: H2HResponse }>()
 const h2hInFlight = new Map<string, Promise<H2HResponse>>()
 const H2H_CACHE_TTL = 24 * 60 * 60 * 1000
+type MatchInsightType = "events" | "lineups" | "statistics" | "predictions"
+type MatchInsightResponse = { success?: boolean; data?: { available?: boolean; response?: any[]; message?: string }; error?: string }
+const matchInsightCache = new Map<string, { expiresAt: number; result: MatchInsightResponse }>()
+const matchInsightInFlight = new Map<string, Promise<MatchInsightResponse>>()
+const getMatchInsight = async (client: any, matchId: string, type: MatchInsightType, isLive: boolean) => {
+  const key = matchId + ":" + type
+  const cached = matchInsightCache.get(key)
+  if (cached && cached.expiresAt > Date.now()) return cached.result
+  if (cached) matchInsightCache.delete(key)
+  let request = matchInsightInFlight.get(key)
+  if (!request) {
+    request = client.functions.invoke("match-insights", { body: { matchId, type } }).then(({ data, error }: any) => {
+      if (error) throw error
+      const result = data as MatchInsightResponse
+      if (!result?.success) throw new Error(result?.error ?? "Could not load verified match data.")
+      const ttl = type === "statistics" || type === "events"
+        ? (isLive ? 30 * 1000 : 5 * 60 * 1000)
+        : 30 * 60 * 1000
+      matchInsightCache.set(key, { expiresAt: Date.now() + ttl, result })
+      if (matchInsightCache.size > 500) {
+        const oldestKey = matchInsightCache.keys().next().value
+        if (oldestKey) matchInsightCache.delete(oldestKey)
+      }
+      return result
+    })
+    matchInsightInFlight.set(key, request)
+  }
+  try {
+    return await request
+  } finally {
+    if (matchInsightInFlight.get(key) === request) matchInsightInFlight.delete(key)
+  }
+}
 
 type MatchEventRow = { id: string; match_id: string; event_type: string; minute: number | null; added_time: number | null; team_id: string | null; player_name: string | null; related_player_name: string | null; detail: string | null }
 
@@ -59,7 +92,7 @@ const kickoffLabel = (value: string) => {
   }).format(date)
 }
 const statusLabel = (match: MatchRow) => {
-  if (match.status === 'live') return match.elapsed_minute == null ? 'LIVE NOW' : `LIVE · ${match.elapsed_minute}'`
+  if (match.status === 'live') return 'LIVE'
   if (match.status === 'finished') return 'FULL TIME'
   if (match.status === 'postponed') return 'POSTPONED'
   if (match.status === 'cancelled') return 'CANCELLED'
@@ -237,12 +270,8 @@ export function LiveScores({ compact = false, selectedMatchId = null, teamFilter
     if (type === 'predictions') setPredictionData(null)
     const loadInsight = async () => {
       try {
-        const { data, error } = await client.functions.invoke('match-insights', {
-          body: { matchId: selectedMatchId, type },
-        })
-        if (error) throw error
-        const result = data as { success?: boolean; data?: { available?: boolean; response?: any[]; message?: string }; error?: string }
-        if (!result?.success) throw new Error(result?.error ?? 'Could not load verified match data.')
+        const selectedMatch = matches.find(match => match.id === selectedMatchId)
+        const result = await getMatchInsight(client, selectedMatchId, type as MatchInsightType, selectedMatch?.status === 'live')
         if (disposed) return
         const rows = result.data?.available && Array.isArray(result.data.response) ? result.data.response : []
         if (type === 'lineups') setLineupData(rows)
@@ -616,7 +645,7 @@ export function LiveScores({ compact = false, selectedMatchId = null, teamFilter
           <div className="live-score-team away"><TeamCrest key={away?.id ?? 'away'} team={away}/><b>{away?.name ?? 'Away team'}</b></div>
         </div>
         <div className="live-score-card-bottom">
-          <span><Clock3 size={12}/>{match.status === 'scheduled' ? kickoffLabel(match.kickoff_at) : 'In progress'}</span>
+          <span><Clock3 size={12}/>{match.status === 'scheduled' ? kickoffLabel(match.kickoff_at) : 'LIVE'}</span>
           <span className="home-match-date">{new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Yangon', day: 'numeric', month: 'short' }).format(new Date(match.kickoff_at))}</span>
         </div>
       </button>
@@ -677,7 +706,7 @@ export function LiveScores({ compact = false, selectedMatchId = null, teamFilter
                 <div className={match.status === 'live' ? 'live-score-number live' : 'live-score-number'}>{hasScore ? <><strong>{match.home_score}</strong><em>:</em><strong>{match.away_score}</strong></> : <span className="live-score-vs">VS</span>}</div>
                 <div className="live-score-team away"><TeamCrest key={away?.id ?? 'away'} team={away}/><b>{away?.name ?? 'Away team'}</b></div>
               </div>
-              <div className="live-score-card-bottom"><span><Clock3 size={12}/>{match.status === 'scheduled' ? kickoffLabel(match.kickoff_at) : match.status === 'live' ? 'In progress' : match.status === 'finished' ? 'Match finished' : statusLabel(match)}</span><span className="match-centre-prompt">View match <ChevronDown size={13}/></span></div>
+              <div className="live-score-card-bottom"><span><Clock3 size={12}/>{match.status === 'scheduled' ? kickoffLabel(match.kickoff_at) : match.status === 'live' ? 'LIVE' : match.status === 'finished' ? 'Match finished' : statusLabel(match)}</span><span className="match-centre-prompt">View match <ChevronDown size={13}/></span></div>
             </button>
           </article>
         })}</div>

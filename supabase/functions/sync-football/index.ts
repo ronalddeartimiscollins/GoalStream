@@ -50,8 +50,11 @@ Deno.serve(async (req: Request) => {
   const authHeader = req.headers.get("Authorization") ?? "";
   const token = authHeader.replace(/^Bearer\s+/i, "").trim();
   const admin = createClient(supabaseUrl, serviceKey, { auth: { persistSession: false, autoRefreshToken: false } });
-  const claimApiRequest = async () => {
-    const { data, error } = await admin.rpc("claim_api_football_request", { p_daily_limit: 25 });
+  const claimApiRequest = async (background = false) => {
+    const { data, error } = await admin.rpc(
+      background ? "claim_api_football_background_request" : "claim_api_football_request",
+      { p_daily_limit: 25 },
+    );
     if (error) throw new Error("Could not verify the daily API safety budget.");
     const row = Array.isArray(data) ? data[0] : data;
     return { allowed: Boolean(row?.allowed), used: Number(row?.used ?? 0), limit: Number(row?.daily_limit ?? 25) };
@@ -81,7 +84,9 @@ Deno.serve(async (req: Request) => {
   if (mode === "logos") {
     // The daily "logos" job now maintains the full global directory. The first run
     // imports the provider catalogue; later runs add clubs for up to 10 leagues.
-    const maxRequestsPerRun = 10;
+    // Directory/logo enrichment is deliberately capped to one provider call per day.
+    // Live and upcoming fixture syncs retain their reserved daily budget.
+    const maxRequestsPerRun = 1;
     let requests = 0;
     let catalogueImported = false;
     let catalogueCount = 0;
@@ -93,7 +98,7 @@ Deno.serve(async (req: Request) => {
 
     const requestProvider = async (url: string) => {
       if (requests >= maxRequestsPerRun) return { ok: false, limited: true, payload: null as any, remaining: null, limit: null };
-      const budget = await claimApiRequest();
+      const budget = await claimApiRequest(true);
       if (!budget.allowed) return { ok: false, limited: true, payload: null as any, remaining: null, limit: null };
       const response = await fetch(url, { headers: { "x-apisports-key": apiKey } });
       requests++;
@@ -477,7 +482,7 @@ Deno.serve(async (req: Request) => {
     return json({ error: "Unsupported sync mode." }, 400);
   }
 
-  const budget = await claimApiRequest();
+  const budget = await claimApiRequest(mode === "live" || mode === "upcoming");
   if (!budget.allowed) return json({ error: "GoalStream daily API safety budget reached. Try again after the UTC day resets.", quota: { app_used: budget.used, app_daily_limit: budget.limit } }, 429);
   const providerResponse = await fetch(endpoint, { headers: { "x-apisports-key": apiKey } });
   const remaining = providerResponse.headers.get("x-ratelimit-requests-remaining");
@@ -488,23 +493,37 @@ Deno.serve(async (req: Request) => {
   }
 
   const fixtures = Array.isArray(providerPayload.response) ? providerPayload.response : [];
-  const readAllRows = async (table: string, columns: string) => {
-    const rows: any[] = [];
-    for (let offset = 0; ; offset += 1000) {
-      const { data, error } = await admin.from(table).select(columns).order("id").range(offset, offset + 999);
-      if (error) throw error;
-      const batch = data ?? [];
-      rows.push(...batch);
-      if (batch.length < 1000) break;
+  // Load only catalogue rows referenced by this provider response. Scanning the full
+  // global teams/competitions/matches tables made the 30-day sync unnecessarily slow.
+  const readMatchingRows = async (table: string, columns: string, column: string, values: Array<string | number>) => {
+    const unique = [...new Set(values.filter(value => value !== null && value !== undefined && String(value) !== "").map(String))];
+    if (!unique.length) return [] as any[];
+    const chunks: string[][] = [];
+    for (let offset = 0; offset < unique.length; offset += 100) chunks.push(unique.slice(offset, offset + 100));
+    const results = await Promise.all(chunks.map(chunk => admin.from(table).select(columns).in(column, chunk)));
+    const rows = new Map<string, any>();
+    for (const result of results) {
+      if (result.error) throw result.error;
+      for (const row of result.data ?? []) rows.set(String(row.id), row);
     }
-    return rows;
+    return [...rows.values()];
   };
-
-  const [competitionRows, teamRows, existingMatches] = await Promise.all([
-    readAllRows("competitions", "id,name,country,api_football_id"),
-    readAllRows("teams", "id,name,country,competition_ids,api_football_id,crest_url"),
-    readAllRows("matches", "id,provider_match_id"),
+  const mergeRows = (...groups: any[][]) =>
+    [...new Map(groups.flat().map(row => [String(row.id), row])).values()];
+  const providerLeagueIds = fixtures.map((item: any) => item?.league?.id).filter(Boolean);
+  const providerTeamIds = fixtures.flatMap((item: any) => [item?.teams?.home?.id, item?.teams?.away?.id]).filter(Boolean);
+  const providerFixtureIds = fixtures.map((item: any) => item?.fixture?.id).filter(Boolean).map(String);
+  const leagueNames = fixtures.map((item: any) => item?.league?.name).filter(Boolean);
+  const teamNames = fixtures.flatMap((item: any) => [item?.teams?.home?.name, item?.teams?.away?.name]).filter(Boolean);
+  const [competitionProviderRows, competitionNameRows, teamProviderRows, teamNameRows, existingMatches] = await Promise.all([
+    readMatchingRows("competitions", "id,name,country,api_football_id", "api_football_id", providerLeagueIds),
+    readMatchingRows("competitions", "id,name,country,api_football_id", "name", leagueNames),
+    readMatchingRows("teams", "id,name,country,competition_ids,api_football_id,crest_url", "api_football_id", providerTeamIds),
+    readMatchingRows("teams", "id,name,country,competition_ids,api_football_id,crest_url", "name", teamNames),
+    readMatchingRows("matches", "id,provider_match_id", "provider_match_id", providerFixtureIds),
   ]);
+  const competitionRows = mergeRows(competitionProviderRows, competitionNameRows);
+  const teamRows = mergeRows(teamProviderRows, teamNameRows);
   const competitionCache = competitionRows;
   const teamCache = teamRows;
   const matchByProviderId = new Map<string, any>(
@@ -766,9 +785,52 @@ Deno.serve(async (req: Request) => {
     }, 500);
   }
 
+  let reconciledFinished = 0;
+  let correctedFuture = 0;
+  if (mode === "live") {
+    const activeProviderIds = new Set(fixtures.map((item: any) => String(item?.fixture?.id ?? "")).filter(Boolean));
+    const staleCutoff = new Date(Date.now() - 4 * 60 * 60 * 1000).toISOString();
+    const { data: staleLiveRows, error: staleReadError } = await admin.from("matches")
+      .select("id,provider_match_id,home_score,away_score")
+      .eq("status", "live")
+      .lt("kickoff_at", staleCutoff)
+      .not("provider_match_id", "is", null)
+      .limit(2000);
+    if (staleReadError) return json({ error: "Could not reconcile stale live fixtures.", details: staleReadError.message }, 500);
+    const staleIds = (staleLiveRows ?? [])
+      .filter((row: any) => row.home_score !== null && row.away_score !== null && !activeProviderIds.has(String(row.provider_match_id)))
+      .map((row: any) => row.id);
+    for (let offset = 0; offset < staleIds.length; offset += 100) {
+      const { error } = await admin.from("matches")
+        .update({ status: "finished", last_synced_at: now })
+        .in("id", staleIds.slice(offset, offset + 100))
+        .eq("status", "live");
+      if (error) return json({ error: "Could not close completed live fixtures.", details: error.message }, 500);
+    }
+    reconciledFinished = staleIds.length;
+
+    const futureCutoff = new Date(Date.now() + 10 * 60 * 1000).toISOString();
+    const { data: futureLiveRows, error: futureReadError } = await admin.from("matches")
+      .select("id")
+      .eq("status", "live")
+      .gt("kickoff_at", futureCutoff)
+      .limit(500);
+    if (futureReadError) return json({ error: "Could not reconcile future live fixtures.", details: futureReadError.message }, 500);
+    const futureIds = (futureLiveRows ?? []).map((row: any) => row.id);
+    for (let offset = 0; offset < futureIds.length; offset += 100) {
+      const { error } = await admin.from("matches")
+        .update({ status: "scheduled", elapsed_minute: null, last_synced_at: now })
+        .in("id", futureIds.slice(offset, offset + 100))
+        .eq("status", "live");
+      if (error) return json({ error: "Could not correct future fixture statuses.", details: error.message }, 500);
+    }
+    correctedFuture = futureIds.length;
+  }
+
   return json({
     success: errors.length === 0,
     mode,
+    reconciliation: mode === "live" ? { finished: reconciledFinished, future_scheduled: correctedFuture } : undefined,
     received: fixtures.length,
     inserted,
     updated,
