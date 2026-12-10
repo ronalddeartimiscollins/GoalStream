@@ -312,32 +312,27 @@ function TeamDirectory({competition,onBack}:{competition:DirectoryCompetition;on
         if(batch.length<1000)break
       }
       if(cancelled)return
-      // The browser's optional admin cache can contain retired team IDs from
-      // before a provider mapping was corrected. Merge by canonicalized club name,
-      // not only by row ID, and prefer the live Supabase row when both exist.
-      const mergedByName=new Map<string,FootballTeam>()
+      // Supabase is the source of truth whenever it returns live club rows.
+      // The browser's admin cache can contain retired clubs and duplicate aliases;
+      // only use it as a fallback when the live competition query is empty.
+      const liveTeams=rows.map(row=>({
+        id:row.id,name:row.name,country:row.country??'',
+        competitionIds:row.competition_ids??[],...(row.crest_url?{crestUrl:row.crest_url}:{})
+      }))
+      const sourceTeams=liveTeams.length?liveTeams:listTeams({competitionId:competition.id})
       const normalizeClubName=(name:string)=>{
         const normalized=name.toLocaleLowerCase()
           .normalize('NFKD').replace(/[\\u0300-\\u036f]/g,'')
           .replace(/[^a-z0-9]/g,'')
-        // Provider and local catalogue names can differ by a club prefix.
-        // Treat AFC Bournemouth and Bournemouth as the same club.
         const aliases:Record<string,string>={'afcbournemouth':'bournemouth'}
         return aliases[normalized]??normalized
       }
-      rows.forEach(row=>{
-        const team:FootballTeam={
-          id:row.id,name:row.name,country:row.country??'',
-          competitionIds:row.competition_ids??[],...(row.crest_url?{crestUrl:row.crest_url}:{})
-        }
+      const uniqueTeams=new Map<string,FootballTeam>()
+      sourceTeams.forEach(team=>{
         const key=normalizeClubName(team.name)
-        if(key)mergedByName.set(key,team)
+        if(key&&!uniqueTeams.has(key))uniqueTeams.set(key,team)
       })
-      listTeams({competitionId:competition.id}).forEach(team=>{
-        const key=normalizeClubName(team.name)
-        if(key&&!mergedByName.has(key))mergedByName.set(key,team)
-      })
-      setAllTeams([...mergedByName.values()].sort((a,b)=>a.name.localeCompare(b.name)))
+      setAllTeams([...uniqueTeams.values()].sort((a,b)=>a.name.localeCompare(b.name)))
       setLoadError('')
     }
     void loadTeams().catch(error=>{
