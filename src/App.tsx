@@ -20,9 +20,10 @@ export default function App() {
   const [tab, setTab] = useState<Tab>('Home')
   const [notice, setNotice] = useState(false)
   const [selectedMatchId, setSelectedMatchId] = useState<string | null>(null)
+  const [selectedTeamId, setSelectedTeamId] = useState<string | null>(null)
   const [scheduleFilter, setScheduleFilter] = useState<'all' | 'live' | 'upcoming' | 'results'>('all')
 
-  const go = (next: Tab, nextScheduleFilter: 'all' | 'live' | 'upcoming' | 'results' = 'all') => { setSelectedMatchId(null); if (next === 'Schedule') setScheduleFilter(nextScheduleFilter); setTab(next) }
+  const go = (next: Tab, nextScheduleFilter: 'all' | 'live' | 'upcoming' | 'results' = 'all') => { setSelectedMatchId(null); setSelectedTeamId(null); if (next === 'Schedule') setScheduleFilter(nextScheduleFilter); setTab(next) }
 
   return <>
   <div className="app-shell">
@@ -33,7 +34,7 @@ export default function App() {
     {notice && <div className="notice-banner"><span>GoalStream combines verified football data with authorised broadcasts. Stream availability depends on publishing and rights approval.</span><button onClick={() => setNotice(false)} aria-label="Close notice"><X size={15}/></button></div>}
     <main className="main-content">
       <Suspense fallback={<div className="page-loading">Loading GoalStream…</div>}>
-      {selectedMatchId ? <LiveScores selectedMatchId={selectedMatchId} onBack={() => setSelectedMatchId(null)}/> : <>
+      {selectedMatchId ? <LiveScores selectedMatchId={selectedMatchId} onBack={() => setSelectedMatchId(null)}/> : selectedTeamId ? <LiveScores teamFilterId={selectedTeamId} onBack={() => setSelectedTeamId(null)} onMatchSelect={setSelectedMatchId}/> : <>
         {tab === 'Home' && <>
           <section className="home-intro"><span className="eyebrow">FOOTBALL FROM AROUND THE WORLD</span><h1>Football, <em>live.</em></h1><p>Live scores and upcoming fixtures, all in one place.</p></section>
           <LiveScores compact onMatchSelect={setSelectedMatchId} onViewAllLive={() => go('Schedule', 'live')} onViewMore={() => go('Schedule', 'upcoming')}/>
@@ -47,7 +48,7 @@ export default function App() {
         {tab === 'Schedule' && <><PageTitle eyebrow="MATCHDAY" title="Match schedule" sub="Live scores, upcoming fixtures and recent results from around the world."/><LiveScores initialFilter={scheduleFilter} onMatchSelect={setSelectedMatchId}/></>}
         {tab === 'News' && <NewsPage/>}
         {tab === 'Profile' && <AccountPanel/>}
-        {tab === 'Leagues' && <LeagueDirectory/>}
+        {tab === 'Leagues' && <LeagueDirectory onTeamSelect={teamId => { setSelectedTeamId(teamId); setSelectedMatchId(null) }}/>}
       </>}
       </Suspense>
     </main>
