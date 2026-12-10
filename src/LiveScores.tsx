@@ -32,24 +32,23 @@ const getMatchInsight = async (client: any, matchId: string, type: MatchInsightT
   const cached = matchInsightCache.get(key)
   if (cached && cached.expiresAt > Date.now()) return cached.result
   if (cached) matchInsightCache.delete(key)
-  let request = matchInsightInFlight.get(key)
-  if (!request) {
-    request = client.functions.invoke("match-insights", { body: { matchId, type } }).then(({ data, error }: any) => {
-      if (error) throw error
-      const result = data as MatchInsightResponse
-      if (!result?.success) throw new Error(result?.error ?? "Could not load verified match data.")
-      const ttl = type === "statistics" || type === "events"
-        ? (isLive ? 30 * 1000 : 5 * 60 * 1000)
-        : 30 * 60 * 1000
-      matchInsightCache.set(key, { expiresAt: Date.now() + ttl, result })
-      if (matchInsightCache.size > 500) {
-        const oldestKey = matchInsightCache.keys().next().value
-        if (oldestKey) matchInsightCache.delete(oldestKey)
-      }
-      return result
-    })
-    matchInsightInFlight.set(key, request)
-  }
+  const existing = matchInsightInFlight.get(key)
+  if (existing) return await existing
+  const request = client.functions.invoke("match-insights", { body: { matchId, type } }).then(({ data, error }: any) => {
+    if (error) throw error
+    const result = data as MatchInsightResponse
+    if (!result?.success) throw new Error(result?.error ?? "Could not load verified match data.")
+    const ttl = type === "statistics" || type === "events"
+      ? (isLive ? 30 * 1000 : 5 * 60 * 1000)
+      : 30 * 60 * 1000
+    matchInsightCache.set(key, { expiresAt: Date.now() + ttl, result })
+    if (matchInsightCache.size > 500) {
+      const oldestKey = matchInsightCache.keys().next().value
+      if (oldestKey) matchInsightCache.delete(oldestKey)
+    }
+    return result
+  })
+  matchInsightInFlight.set(key, request)
   try {
     return await request
   } finally {
