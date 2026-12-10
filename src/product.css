@@ -590,3 +590,28 @@
 .match-centre-prediction-track{height:8px;background:#ffffff14}
 .match-centre-prediction-track>i{background:linear-gradient(90deg,#83b84b,#c8f169)}
 @media(max-width:600px){.match-centre-prediction-row{flex-basis:160px;min-height:88px;padding:12px}}
+
+
+/* Player profile interaction and portrait fallbacks in Match Centre lineups */
+.match-centre-pitch-player-button{appearance:none;border:0;background:transparent;cursor:pointer;color:inherit;font-family:inherit;padding:0;}
+.match-centre-pitch-player-button:focus-visible{outline:2px solid #c8f169;outline-offset:3px;border-radius:8px;}
+.match-centre-pitch-player-avatar{display:grid;place-items:center;width:29px;height:29px;flex:none;border:1px solid #ffffffb0;border-radius:50%;background:linear-gradient(145deg,#c8f169,#8bbd59);color:#183b2a;font:800 9px 'Space Grotesk';box-shadow:0 2px 8px #0005;}
+.match-centre-pitch-player-button>b{max-width:100%;color:#f1f7f1;font-size:8px;line-height:1.2;text-shadow:0 1px 3px #000;overflow-wrap:anywhere;}
+.match-centre-pitch-player-button>small{color:#d6e4d7;font-size:7px;line-height:1;text-shadow:0 1px 3px #000;}
+.match-centre-substitute-player{display:flex;align-items:center;justify-content:space-between;gap:8px;width:100%;padding:3px 0;border:0;background:transparent;color:#aebbc4;font:inherit;text-align:left;cursor:pointer;}
+.match-centre-substitute-player>span{flex:none;color:#c8f169;font-size:9px;}
+.match-centre-player-profile{margin-top:16px;padding:15px;border:1px solid #c8f16935;border-radius:13px;background:linear-gradient(145deg,#172532,#101923);}
+.match-centre-player-profile-heading{display:flex;align-items:center;gap:12px;}
+.match-centre-player-profile-heading>img,.match-centre-player-profile-avatar{width:54px;height:54px;flex:none;object-fit:cover;border:1px solid #ffffff24;border-radius:50%;background:#ffffff0c;}
+.match-centre-player-profile-avatar{display:grid;place-items:center;color:#d9f49a;font-size:17px;font-weight:800;}
+.match-centre-player-profile-heading>div{min-width:0;flex:1;}
+.match-centre-player-profile-heading>div>span{color:#c8f169;font-size:9px;font-weight:800;letter-spacing:1px;}
+.match-centre-player-profile-heading h3{margin:4px 0;color:#f2f6f8;font-size:17px;overflow-wrap:anywhere;}
+.match-centre-player-profile-heading p{margin:0;color:#94a4af;font-size:10px;}
+.match-centre-player-profile-heading>button{width:30px;height:30px;flex:none;border:1px solid #ffffff1b;border-radius:8px;background:#ffffff08;color:#cbd6dc;font-size:20px;cursor:pointer;}
+.match-centre-player-profile-details{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:14px;}
+.match-centre-player-profile-details>div{display:grid;gap:5px;min-width:0;padding:10px;border:1px solid #ffffff10;border-radius:9px;background:#ffffff05;}
+.match-centre-player-profile-details span{color:#91a0ac;font-size:9px;}
+.match-centre-player-profile-details b{color:#e8f3c9;font-size:11px;overflow-wrap:anywhere;}
+.match-centre-player-profile>p{margin:12px 0 0;color:#7f919e;font-size:9px;}
+@media(max-width:600px){.match-centre-pitch-player-avatar{width:23px;height:23px;font-size:8px;}.match-centre-player-profile-details{grid-template-columns:repeat(2,minmax(0,1fr));}.match-centre-player-profile{padding:12px;}}
