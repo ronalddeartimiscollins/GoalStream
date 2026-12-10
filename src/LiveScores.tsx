@@ -445,7 +445,7 @@ export function LiveScores({ compact = false, selectedMatchId = null, onMatchSel
                   const homeLineup=findLineup(selectedMatch.home_team_id,0), awayLineup=findLineup(selectedMatch.away_team_id,1)
                   const renderHalf=(lineup:any,side:'home'|'away')=>{
                     const starters=Array.isArray(lineup?.startXI)?lineup.startXI:[]
-                    return <div className={\`match-centre-pitch-side \${side}\`}>
+                    return <div className={"match-centre-pitch-side " + side}>
                       <div className="match-centre-pitch-team"><b>{lineup?.team?.name ?? (side==='home'?selectedHome?.name:selectedAway?.name) ?? 'Team'}</b><span>{lineup?.formation ?? 'Formation TBC'}</span></div>
                       <div className="match-centre-pitch-half">{roleGroups.map(group=>{
                         const players=starters.filter((entry:any)=>String(entry?.player?.pos??'').toUpperCase().startsWith(group.key))
