@@ -580,3 +580,13 @@
  .match-centre-pitch-player>span{width:23px;height:23px}
  .match-centre-prediction-row{flex-basis:165px;min-height:80px}
 }
+
+/* All-team lineup safety and polished horizontal prediction cards */
+.match-centre-lineup-missing{display:grid;place-items:center;min-height:220px;padding:12px;color:#c5d5ca;font-size:10px;text-align:center;background:#ffffff08;border:1px dashed #ffffff25;border-radius:10px}
+.match-centre-prediction-list{gap:12px;padding:5px 2px 12px}
+.match-centre-prediction-row{flex:0 0 176px;min-height:94px;padding:14px;background:linear-gradient(145deg,#182633,#101923);border-color:#ffffff1b;box-shadow:0 8px 20px #0002}
+.match-centre-prediction-row>b{font-size:11px;letter-spacing:.1px}
+.match-centre-prediction-row>strong{font-size:16px;color:#d9f49a}
+.match-centre-prediction-track{height:8px;background:#ffffff14}
+.match-centre-prediction-track>i{background:linear-gradient(90deg,#83b84b,#c8f169)}
+@media(max-width:600px){.match-centre-prediction-row{flex-basis:160px;min-height:88px;padding:12px}}
