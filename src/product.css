@@ -615,3 +615,24 @@
 .match-centre-player-profile-details b{color:#e8f3c9;font-size:11px;overflow-wrap:anywhere;}
 .match-centre-player-profile>p{margin:12px 0 0;color:#7f919e;font-size:9px;}
 @media(max-width:600px){.match-centre-pitch-player-avatar{width:23px;height:23px;font-size:8px;}.match-centre-player-profile-details{grid-template-columns:repeat(2,minmax(0,1fr));}.match-centre-player-profile{padding:12px;}}
+
+
+/* Approved: All Teams directory and refined Match Centre score/prediction states */
+.directory-view-switch{display:flex;gap:8px;margin:16px 0 12px;padding:5px;border:1px solid #ffffff16;border-radius:12px;background:#ffffff05}
+.directory-view-switch button{flex:1;min-height:40px;padding:9px 12px;border:1px solid transparent;border-radius:8px;background:transparent;color:#9eacb6;font-size:11px;font-weight:800;cursor:pointer}
+.directory-view-switch button.selected{border-color:#c8f16945;background:#c8f16912;color:#d9f49a}
+.all-teams-directory{margin:14px 0 20px}
+.all-teams-pagination{display:flex;align-items:center;justify-content:center;gap:16px;margin:18px 0}
+.all-teams-pagination button{min-width:88px;min-height:38px;padding:8px 12px;border:1px solid #c8f16940;border-radius:9px;background:#c8f1690c;color:#d9f49a;font-size:10px;font-weight:800;cursor:pointer}
+.all-teams-pagination button:disabled{opacity:.4;cursor:not-allowed}
+.all-teams-pagination span{color:#aab8c1;font-size:10px;font-variant-numeric:tabular-nums}
+.match-centre-score{font-size:clamp(22px,3vw,29px);gap:8px;letter-spacing:-.8px}
+.match-centre-score-wrap{gap:9px}
+@media(max-width:600px){.match-centre-score{font-size:clamp(19px,5.5vw,24px);gap:6px}}
+.prediction-state{min-height:150px;align-content:center;padding:22px;border:1px solid #ffffff18;border-radius:14px;background:linear-gradient(145deg,#172532,#101923)}
+.prediction-state>span{display:inline-flex;width:max-content;max-width:100%;padding:5px 8px;border:1px solid #c8f16935;border-radius:20px;background:#c8f1690c;color:#c8f169;font-size:9px;font-weight:900;letter-spacing:1px}
+.prediction-state>b{margin-top:11px;color:#f0f5f7;font-size:15px;line-height:1.4}
+.prediction-state>p{max-width:620px;margin:8px 0 0;color:#9eacb6;font-size:11px;line-height:1.65}
+.prediction-state-error>span{border-color:#ff8b7a40;background:#ff8b7a0d;color:#ffaaa0}
+.prediction-state-loading{border-style:dashed}
+@media(max-width:600px){.prediction-state{min-height:135px;padding:17px}.prediction-state>b{font-size:13px}}
