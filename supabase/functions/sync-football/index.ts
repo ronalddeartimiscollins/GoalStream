@@ -504,7 +504,7 @@ Deno.serve(async (req: Request) => {
     const rows = new Map<string, any>();
     for (const result of results) {
       if (result.error) throw result.error;
-      for (const row of result.data ?? []) rows.set(String(row.id), row);
+      for (const row of (result.data ?? []) as any[]) rows.set(String(row.id), row);
     }
     return [...rows.values()];
   };
