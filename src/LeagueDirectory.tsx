@@ -280,10 +280,10 @@ export function LeagueDirectory({onTeamSelect}:{onTeamSelect?:(teamId:string)=>v
   },[allCompetitions,query,region])
   if(selected) return <TeamDirectory competition={selected} onBack={()=>setSelected(null)}/>
   return <section className="league-directory">
-    <div className="page-title"><span className="eyebrow">THE WORLD GAME</span><h1>Leagues around the world</h1><p>Explore football competitions by country and continent, then discover every club in each league.</p></div>
+    <div className="page-title"><span className="eyebrow">THE WORLD GAME</span><h1>{showAllTeams?'All Teams':'Leagues around the world'}</h1><p>{showAllTeams?'Choose any club to see its recent results and upcoming fixtures, then open a match for the full Match Centre.':'Explore football competitions by country and continent, then discover every club in each league.'}</p></div>
     <div className="league-summary"><Globe2 size={18}/><div><b>{allCompetitions.length.toLocaleString()} competitions</b><span>{loading?'Updating the global catalogue…':'Worldwide competition catalogue · league badges where available'}</span></div></div>
     <label className="league-search"><Search size={17}/><input value={query} onChange={e=>setQuery(e.target.value)} placeholder="Search leagues, countries or teams…" aria-label="Search leagues, countries or teams"/></label>
-    {region==='All'&&!query.trim()&&<section className="popular-leagues">
+    {!showAllTeams&&region==='All'&&!query.trim()&&<section className="popular-leagues">
       <div className="league-results-heading"><b>Popular leagues</b><span>Quick access to major competitions</span></div>
       <div className="popular-league-grid">{['comp-001','comp-003','comp-005','comp-007','comp-009'].map(id=>{
         const item=allCompetitions.find(competition=>competition.id===id)
@@ -321,10 +321,10 @@ export function LeagueDirectory({onTeamSelect}:{onTeamSelect?:(teamId:string)=>v
         </div>}
       </section>
     })()}
-    <div className="filter-row league-filters">{REGIONS.map(item=><button key={item} className={region===item?'selected':''} onClick={()=>setRegion(item)}>{item}</button>)}</div>
-    <div className="league-results-heading"><b>{filtered.length.toLocaleString()} results</b><span>Global competitions and continental cups</span></div>
-    {loadError&&<div className="league-load-note" role="status">{loadError}</div>}
-    {filtered.length?<div className="league-grid">{filtered.map(item=>{
+    {!showAllTeams&&<div className="filter-row league-filters">{REGIONS.map(item=><button key={item} className={region===item?'selected':''} onClick={()=>setRegion(item)}>{item}</button>)}</div>}
+    {!showAllTeams&&<div className="league-results-heading"><b>{filtered.length.toLocaleString()} results</b><span>Global competitions and continental cups</span></div>}
+    {!showAllTeams&&loadError&&<div className="league-load-note" role="status">{loadError}</div>}
+    {!showAllTeams&&filtered.length?<div className="league-grid">{filtered.map(item=>{
       const logo=leagueLogoUrl(item)
       return <button className="league-card league-card-button" key={item.id} onClick={()=>setSelected(item)}>
         <span className="league-logo-wrap"><img src={footballImageSrc(logo)} alt="" loading="lazy" onError={event=>{event.currentTarget.style.display='none';const fallback=event.currentTarget.nextElementSibling as HTMLElement|null;if(fallback)fallback.style.display='grid'}}/><span className="league-logo-fallback" style={{display:logo?'none':'grid'}}>{item.flag}<small>{leagueInitials(item.name)}</small></span></span>
@@ -332,7 +332,7 @@ export function LeagueDirectory({onTeamSelect}:{onTeamSelect?:(teamId:string)=>v
         <small>{item.tier}</small><ChevronRight className="league-card-arrow" size={15}/>
       </button>
     })}</div>:<div className="empty-state"><strong>{loading?'Loading competitions…':'No competitions found'}</strong><p>Try another league, country or region.</p></div>}
-    {query.trim().length>=2&&<section className="global-team-search">
+    {!showAllTeams&&query.trim().length>=2&&<section className="global-team-search">
       <div className="league-results-heading"><b>{globalTeams.length.toLocaleString()} team matches</b><span>Search across all competitions</span></div>
       {globalTeamsError&&<div className="league-load-note" role="status">{globalTeamsError}</div>}
       {globalTeamsLoading?<div className="team-empty"><Users size={26}/><b>Searching teams…</b></div>
@@ -341,7 +341,7 @@ export function LeagueDirectory({onTeamSelect}:{onTeamSelect?:(teamId:string)=>v
           <div><b>{team.name}</b><span>{team.country||'Club'}</span></div>
         </article>)}</div>:<div className="team-empty"><Users size={26}/><b>No teams match “{query.trim()}”</b><p>Try the club's full or shorter name</p></div>}
     </section>}
-    {region!=='All'&&<section className="regional-team-section">
+    {!showAllTeams&&region!=='All'&&<section className="regional-team-section">
       <div className="league-results-heading"><b>{regionTeams.length.toLocaleString()} teams in {region}</b><span>Clubs across all listed {region} leagues</span></div>
       {regionTeamsError&&<div className="league-load-note" role="status">{regionTeamsError}</div>}
       {regionTeamsLoading?<div className="team-empty"><Users size={26}/><b>Loading {region} teams…</b></div>
