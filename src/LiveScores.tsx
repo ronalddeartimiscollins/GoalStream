@@ -508,8 +508,8 @@ export function LiveScores({ compact = false, selectedMatchId = null, onMatchSel
                 </section>}
           </div>}
           {activePanel === 'prediction' && <div className="match-centre-prediction">
-            {insightLoading ? <div className="prediction-coming-soon"><span>GOALSTREAM INSIGHTS</span><b>Loading provider prediction…</b></div>
-              : insightError ? <div className="prediction-coming-soon"><span>GOALSTREAM INSIGHTS</span><b>Prediction unavailable</b><p>{insightError}</p></div>
+            {insightLoading ? <div className="prediction-coming-soon prediction-state prediction-state-loading"><span>PROVIDER DATA</span><b>Loading match prediction</b><p>Checking whether verified prediction data is available for this fixture.</p></div>
+              : insightError ? <div className="prediction-coming-soon prediction-state prediction-state-error"><span>PROVIDER DATA UNAVAILABLE</span><b>Prediction could not be loaded</b><p>{insightError}</p></div>
               : predictionData?.predictions ? <div className="prediction-coming-soon">
                   <span>API-FOOTBALL PREDICTION</span><b>{predictionData.predictions?.winner?.name?'Predicted winner: '+predictionData.predictions.winner.name:'Match prediction'}</b>
                   {predictionData.predictions?.advice&&<p>{predictionData.predictions.advice}</p>}
@@ -525,7 +525,7 @@ export function LiveScores({ compact = false, selectedMatchId = null, onMatchSel
                   })}</div>
                   {predictionData.predictions?.winner?.comment&&<p>{predictionData.predictions.winner.comment}</p>}
                 </div>
-              : <div className="prediction-coming-soon"><span>GOALSTREAM INSIGHTS</span><b>Match predictions are not available yet.</b><p>The provider has not published a prediction for this fixture. No guessed percentages are shown.</p></div>}
+              : <div className="prediction-coming-soon prediction-state prediction-state-empty"><span>NO PREDICTION PUBLISHED</span><b>There is no provider prediction for this match yet.</b><p>Prediction cards will appear here when the data provider publishes them. GoalStream will not estimate or invent percentages.</p></div>}
           </div>}
           {activePanel === 'stats' && <div className="match-centre-tab-content">
             <section className="match-centre-statistics" aria-label="Verified match event summary">
