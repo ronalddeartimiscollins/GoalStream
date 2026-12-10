@@ -441,16 +441,22 @@ export function LiveScores({ compact = false, selectedMatchId = null, onMatchSel
               : lineupData.length === 0 ? <div className="match-centre-empty"><Activity size={18}/><b>Lineups are not available yet</b><span>Verified starting XI and substitutes will appear here when published by the data provider.</span></div>
               : (() => {
                   const roleGroups = [{key:'G',label:'Goalkeeper'},{key:'D',label:'Defenders'},{key:'M',label:'Midfielders'},{key:'F',label:'Forwards'}]
-                  const findLineup = (teamId: string | undefined, index: number) => lineupData.find((item:any)=>String(item?.team?.id??'')===String(teamId??'')) ?? lineupData[index]
-                  const homeLineup=findLineup(selectedMatch.home_team_id,0), awayLineup=findLineup(selectedMatch.away_team_id,1)
+                  const normalizeTeamName=(value:unknown)=>String(value??'').toLowerCase().replace(/[^a-z0-9]/g,'')
+                  const findLineup=(team:TeamRow|undefined,index:number)=>{
+                    const byName=lineupData.find((item:any)=>normalizeTeamName(item?.team?.name)===normalizeTeamName(team?.name))
+                    if(byName)return byName
+                    const candidates=lineupData.filter((item:any)=>Array.isArray(item?.startXI)&&item.startXI.length>0)
+                    return candidates.length===2?candidates[index]:undefined
+                  }
+                  const homeLineup=findLineup(selectedHome,0), awayLineup=findLineup(selectedAway,1)
                   const renderHalf=(lineup:any,side:'home'|'away')=>{
                     const starters=Array.isArray(lineup?.startXI)?lineup.startXI:[]
                     return <div className={"match-centre-pitch-side " + side}>
                       <div className="match-centre-pitch-team"><b>{lineup?.team?.name ?? (side==='home'?selectedHome?.name:selectedAway?.name) ?? 'Team'}</b><span>{lineup?.formation ?? 'Formation TBC'}</span></div>
-                      <div className="match-centre-pitch-half">{roleGroups.map(group=>{
+                      {starters.length>0?<div className="match-centre-pitch-half">{roleGroups.map(group=>{
                         const players=starters.filter((entry:any)=>String(entry?.player?.pos??'').toUpperCase().startsWith(group.key))
                         return players.length?<div className="match-centre-pitch-line" key={group.key} aria-label={group.label}>{players.map((entry:any,i:number)=><div className="match-centre-pitch-player" key={String(entry?.player?.id??i)}>{entry?.player?.photo ? <><img className="match-centre-pitch-player-photo" src={footballImageSrc(entry.player.photo)} alt={entry?.player?.name ?? 'Player'} loading="lazy" onError={event => { event.currentTarget.style.display = 'none'; const fallback = event.currentTarget.nextElementSibling as HTMLElement | null; if (fallback) fallback.style.display = 'grid' }}/><span className="match-centre-pitch-player-fallback" style={{display:'none'}}>{entry?.player?.number??'—'}</span></> : <span>{entry?.player?.number??'—'}</span>}<b>{entry?.player?.name??'Player'}</b></div>)}</div>:null
-                      })}</div>
+                      })}</div>:<div className="match-centre-lineup-missing">Lineup not published yet</div>}
                     </div>
                   }
                   return <section className="match-centre-lineup-board" aria-label="Both teams on one football pitch">
