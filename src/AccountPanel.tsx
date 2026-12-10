@@ -5,7 +5,8 @@ import { ArrowLeft, Crown, LogIn, LogOut, ShieldAlert, ShieldCheck, UserRound } 
 import { AdminDashboard } from './AdminDashboard'
 import { supabase, supabaseConfigured } from './supabase'
 
-const ADMIN_EMAIL = 'ronalddeartimiscollins@gmail.com'
+const ADMIN_EMAIL = 'goalstreamapp@gmail.com'
+const LEGACY_ADMIN_EMAIL = 'ronalddeartimiscollins@gmail.com'
 
 type Role = 'admin' | 'premium' | null
 
@@ -19,6 +20,7 @@ export function AccountPanel() {
   const [adminOpen, setAdminOpen] = useState(false)
   const [adminEmail, setAdminEmail] = useState(ADMIN_EMAIL)
   const [adminPassword, setAdminPassword] = useState('')
+  const [emailChangeBusy, setEmailChangeBusy] = useState(false)
 
   useEffect(() => {
     if (!supabase) return
@@ -96,6 +98,16 @@ export function AccountPanel() {
     setBusy(false)
   }
 
+  const changeAdminEmail = async () => {
+    if (!supabase) return
+    setEmailChangeBusy(true)
+    setError('')
+    const { error: emailError } = await supabase.auth.updateUser({ email: ADMIN_EMAIL })
+    if (emailError) setError(emailError.message)
+    else setError('Email confirmation requested. Check the old and new inboxes and follow the confirmation links before signing in with the new email.')
+    setEmailChangeBusy(false)
+  }
+
   const signOut = async () => {
     if (!supabase) return
     setBusy(true)
@@ -105,7 +117,8 @@ export function AccountPanel() {
     setBusy(false)
   }
 
-  const isAdminEmail = session?.user.email?.toLowerCase() === ADMIN_EMAIL
+  const currentEmail = session?.user.email?.toLowerCase()
+  const isAdminEmail = currentEmail === ADMIN_EMAIL || currentEmail === LEGACY_ADMIN_EMAIL
   const isAdmin = isAdminEmail && role === 'admin'
   const isPremium = role === 'premium' || role === 'admin'
 
@@ -145,7 +158,10 @@ export function AccountPanel() {
       <div className="account-feature-heading"><ShieldAlert size={18}/><b>Administrator access</b></div>
       <p>Restricted to {ADMIN_EMAIL}. Sign in with the password created for this account in Supabase.</p>
       {isAdmin
-        ? <button className="account-primary" onClick={() => setAdminOpen(true)}>Open Admin Dashboard</button>
+        ? <>
+            {currentEmail === LEGACY_ADMIN_EMAIL && <button className="account-secondary" onClick={() => void changeAdminEmail()} disabled={emailChangeBusy}>{emailChangeBusy ? 'Requesting email change…' : 'Change admin email to goalstreamapp@gmail.com'}</button>}
+            <button className="account-primary" onClick={() => setAdminOpen(true)}>Open Admin Dashboard</button>
+          </>
         : session
           ? (roleReady ? <div className="account-pending">This signed-in account does not have administrator permission. Sign out to use the authorised admin account.</div> : <div className="account-pending">Checking administrator permission…</div>)
           : <form className="admin-login-form" onSubmit={adminSignIn}>
