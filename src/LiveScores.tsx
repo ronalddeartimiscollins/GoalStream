@@ -79,6 +79,11 @@ export function LiveScores({ compact = false, selectedMatchId = null, onMatchSel
   const [previousMeetings, setPreviousMeetings] = useState<H2HMeeting[]>([])
   const [h2hLoading, setH2hLoading] = useState(false)
   const [h2hError, setH2hError] = useState('')
+  const [insightLoading, setInsightLoading] = useState(false)
+  const [insightError, setInsightError] = useState('')
+  const [lineupData, setLineupData] = useState<any[]>([])
+  const [statisticsData, setStatisticsData] = useState<any[]>([])
+  const [predictionData, setPredictionData] = useState<any | null>(null)
   const [loading, setLoading] = useState(true)
   const [refreshing, setRefreshing] = useState(false)
   const [error, setError] = useState('')
@@ -214,6 +219,53 @@ export function LiveScores({ compact = false, selectedMatchId = null, onMatchSel
 
     return () => { disposed = true }
   }, [activePanel, selectedMatchId, h2hHomeTeamId, h2hAwayTeamId])
+
+  useEffect(() => {
+    const client = supabase
+    if (!selectedMatchId || !client || activePanel === 'h2h') return
+    const type = activePanel === 'overview' ? 'events'
+      : activePanel === 'lineup' ? 'lineups'
+      : activePanel === 'stats' ? 'statistics'
+      : activePanel === 'prediction' ? 'predictions' : null
+    if (!type) return
+    let disposed = false
+    setInsightLoading(true)
+    setInsightError('')
+    if (type === 'lineups') setLineupData([])
+    if (type === 'statistics') setStatisticsData([])
+    if (type === 'predictions') setPredictionData(null)
+    const loadInsight = async () => {
+      try {
+        const { data, error } = await client.functions.invoke('match-insights', {
+          body: { matchId: selectedMatchId, type },
+        })
+        if (error) throw error
+        const result = data as { success?: boolean; data?: { available?: boolean; response?: any[]; message?: string }; error?: string }
+        if (!result?.success) throw new Error(result?.error ?? 'Could not load verified match data.')
+        if (disposed) return
+        const rows = result.data?.available && Array.isArray(result.data.response) ? result.data.response : []
+        if (type === 'lineups') setLineupData(rows)
+        if (type === 'statistics') setStatisticsData(rows)
+        if (type === 'predictions') setPredictionData(rows[0] ?? null)
+        if (type === 'events') {
+          const { data: eventRows, error: eventError } = await client.from('match_events')
+            .select('id,match_id,event_type,minute,added_time,team_id,player_name,related_player_name,detail')
+            .eq('match_id', selectedMatchId)
+            .order('minute', { ascending: true })
+            .order('added_time', { ascending: true })
+          if (eventError) throw eventError
+          if (!disposed) setEvents((eventRows ?? []) as MatchEventRow[])
+        }
+        if (!result.data?.available && result.data?.message) setInsightError(result.data.message)
+      } catch (cause) {
+        if (!disposed) setInsightError(cause instanceof Error ? cause.message : 'Could not load verified match data.')
+      } finally {
+        if (!disposed) setInsightLoading(false)
+      }
+    }
+    void loadInsight()
+    return () => { disposed = true }
+  }, [activePanel, selectedMatchId])
 
   const load = useCallback(async (manual = false) => {
     const client = supabase
@@ -383,7 +435,20 @@ export function LiveScores({ compact = false, selectedMatchId = null, onMatchSel
               <MatchTimeline events={selectedEvents} teamNameById={teamNameById}/>
             </section>
           </div>}
-          {activePanel === 'lineup' && <div className="match-centre-tab-content"><div className="match-centre-empty"><Activity size={18}/><b>Lineups are not available yet</b><span>Starting XI, substitutes and formations will appear here when verified lineup data is connected.</span></div></div>}
+          {activePanel === 'lineup' && <div className="match-centre-tab-content">
+            {insightLoading ? <div className="match-centre-empty" role="status"><Activity size={18}/><b>Loading verified lineups…</b></div>
+              : insightError ? <div className="match-centre-empty"><Activity size={18}/><b>Lineups unavailable</b><span>{insightError}</span></div>
+              : lineupData.length === 0 ? <div className="match-centre-empty"><Activity size={18}/><b>Lineups are not available yet</b><span>Verified starting XI and substitutes will appear here when published by the data provider.</span></div>
+              : <section className="match-centre-history" aria-label="Verified team lineups">
+                  {lineupData.map((lineup: any, index: number) => <div key={String(lineup?.team?.id ?? index)}>
+                    <div className="match-centre-timeline-heading"><div><span>API-FOOTBALL VERIFIED LINEUP</span><h3>{lineup?.team?.name ?? 'Team'}</h3><p>{lineup?.formation ? 'Formation ' + lineup.formation : 'Starting XI and substitutes'}</p></div></div>
+                    <b>Starting XI</b>
+                    <ol>{(Array.isArray(lineup?.startXI) ? lineup.startXI : []).map((entry: any, playerIndex: number) => <li key={String(entry?.player?.id ?? playerIndex)}><b>{entry?.player?.number ?? ''} {entry?.player?.name ?? 'Player'} {entry?.player?.pos ? '· ' + entry.player.pos : ''}</b></li>)}</ol>
+                    <b>Substitutes</b>
+                    <ol>{(Array.isArray(lineup?.substitutes) ? lineup.substitutes : []).map((entry: any, playerIndex: number) => <li key={String(entry?.player?.id ?? playerIndex)}><b>{entry?.player?.number ?? ''} {entry?.player?.name ?? 'Player'}</b></li>)}</ol>
+                  </div>)}
+                </section>}
+          </div>}
           {activePanel === 'h2h' && <div className="match-centre-tab-content">
             {h2hLoading ? <div className="match-centre-empty" role="status"><Activity size={18}/><b>Loading previous meetings…</b></div>
               : h2hError ? <div className="match-centre-empty"><Activity size={18}/><b>Head-to-head history unavailable</b><span>{h2hError}</span></div>
@@ -396,7 +461,22 @@ export function LiveScores({ compact = false, selectedMatchId = null, onMatchSel
                   </li>)}</ol>
                 </section>}
           </div>}
-          {activePanel === 'prediction' && <div className="match-centre-prediction"><div className="prediction-coming-soon"><span>GOALSTREAM INSIGHTS</span><b>Match predictions are not available yet.</b><p>We’ll show probabilities only when a verified prediction model and its data source are connected. No guessed percentages.</p></div></div>}
+          {activePanel === 'prediction' && <div className="match-centre-prediction">
+            {insightLoading ? <div className="prediction-coming-soon"><span>GOALSTREAM INSIGHTS</span><b>Loading provider prediction…</b></div>
+              : insightError ? <div className="prediction-coming-soon"><span>GOALSTREAM INSIGHTS</span><b>Prediction unavailable</b><p>{insightError}</p></div>
+              : predictionData?.predictions ? <div className="prediction-coming-soon">
+                  <span>API-FOOTBALL PREDICTION</span>
+                  <b>{predictionData.predictions?.winner?.name ? 'Predicted winner: ' + predictionData.predictions.winner.name : 'Match prediction'}</b>
+                  {predictionData.predictions?.advice && <p>{predictionData.predictions.advice}</p>}
+                  {predictionData.predictions?.percent && <div className="match-centre-stat-grid">
+                    <div className="match-centre-stat-card"><span>{teamById.get(selectedMatch.home_team_id)?.name ?? 'Home'} win</span><b>{predictionData.predictions.percent.home ?? '—'}</b></div>
+                    <div className="match-centre-stat-card"><span>Draw</span><b>{predictionData.predictions.percent.draw ?? '—'}</b></div>
+                    <div className="match-centre-stat-card"><span>{teamById.get(selectedMatch.away_team_id)?.name ?? 'Away'} win</span><b>{predictionData.predictions.percent.away ?? '—'}</b></div>
+                  </div>}
+                  {predictionData.predictions?.winner?.comment && <p>{predictionData.predictions.winner.comment}</p>}
+                </div>
+              : <div className="prediction-coming-soon"><span>GOALSTREAM INSIGHTS</span><b>Match predictions are not available yet.</b><p>The provider has not published a prediction for this fixture. No guessed percentages are shown.</p></div>}
+          </div>}
           {activePanel === 'stats' && <div className="match-centre-tab-content">
             <section className="match-centre-statistics" aria-label="Verified match event summary">
               <div className="match-centre-timeline-heading"><div><span>VERIFIED MATCH DATA</span><h3>Event summary</h3><p>Counts calculated from recorded match events only</p></div><span className="match-centre-event-count">{eventSummary.total} EVENTS</span></div>
@@ -406,7 +486,14 @@ export function LiveScores({ compact = false, selectedMatchId = null, onMatchSel
                 <div className="match-centre-stat-card"><span>Substitutions</span><b>{eventSummary.substitutions}</b></div>
                 <div className="match-centre-stat-card"><span>Other events</span><b>{eventSummary.other}</b></div>
               </div> : <div className="match-centre-empty match-centre-empty-compact"><Activity size={18}/><div><b>No verified match events recorded</b><span>Event totals will appear when the provider records goals, cards or substitutions for this match.</span></div></div>}
-              <p className="match-centre-stat-note">Possession, shots, corners and other live match statistics are not connected yet. No estimates are shown.</p>
+              {insightLoading && <p className="match-centre-stat-note">Loading verified match statistics…</p>}
+              {insightError && <p className="match-centre-stat-note">{insightError}</p>}
+              {statisticsData.length > 0 ? <div className="match-centre-history">
+                {statisticsData.map((teamStats: any, teamIndex: number) => <div key={String(teamStats?.team?.id ?? teamIndex)}>
+                  <div className="match-centre-timeline-heading"><div><span>API-FOOTBALL VERIFIED STATISTICS</span><h3>{teamStats?.team?.name ?? 'Team'}</h3></div></div>
+                  <div className="match-centre-stat-grid">{(Array.isArray(teamStats?.statistics) ? teamStats.statistics : []).map((stat: any, statIndex: number) => <div className="match-centre-stat-card" key={String(stat?.type ?? statIndex)}><span>{stat?.type ?? 'Statistic'}</span><b>{stat?.value ?? '—'}</b></div>)}</div>
+                </div>)}
+              </div> : !insightLoading && !insightError && <p className="match-centre-stat-note">Possession, shots, corners and other provider statistics will appear when verified data is available.</p>}
             </section>
           </div>}
         </section>
