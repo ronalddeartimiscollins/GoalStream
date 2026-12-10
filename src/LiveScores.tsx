@@ -71,7 +71,7 @@ const dateLabel = (offset: number) => {
   return new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Yangon', weekday: 'short', day: 'numeric', month: 'short' }).format(new Date(`${dateOffsetKey(offset)}T12:00:00+06:30`))
 }
 
-export function LiveScores({ compact = false, selectedMatchId = null, onMatchSelect, onBack, onViewAllLive, onViewMore, initialFilter = 'all' }: { compact?: boolean; selectedMatchId?: string | null; onMatchSelect?: (matchId: string) => void; onBack?: () => void; onViewAllLive?: () => void; onViewMore?: () => void; initialFilter?: MatchFilter }) {
+export function LiveScores({ compact = false, selectedMatchId = null, teamFilterId = null, onMatchSelect, onBack, onViewAllLive, onViewMore, initialFilter = 'all' }: { compact?: boolean; selectedMatchId?: string | null; teamFilterId?: string | null; onMatchSelect?: (matchId: string) => void; onBack?: () => void; onViewAllLive?: () => void; onViewMore?: () => void; initialFilter?: MatchFilter }) {
   const [matches, setMatches] = useState<MatchRow[]>([])
   const [teams, setTeams] = useState<TeamRow[]>([])
   const [competitions, setCompetitions] = useState<CompetitionRow[]>([])
@@ -359,6 +359,7 @@ export function LiveScores({ compact = false, selectedMatchId = null, onMatchSel
 
   const filtered = useMemo(() => {
     return matches.filter(match => {
+      if (teamFilterId && match.home_team_id !== teamFilterId && match.away_team_id !== teamFilterId) return false
       if (selectedDate && dateKey(match.kickoff_at) !== selectedDate) return false
       if (filter === 'live') return match.status === 'live'
       if (filter === 'upcoming') return match.status === 'scheduled'
@@ -370,7 +371,7 @@ export function LiveScores({ compact = false, selectedMatchId = null, onMatchSel
       if (difference) return difference
       return a.status === 'finished' ? new Date(b.kickoff_at).getTime() - new Date(a.kickoff_at).getTime() : new Date(a.kickoff_at).getTime() - new Date(b.kickoff_at).getTime()
     })
-  }, [matches, filter, selectedDate])
+  }, [matches, filter, selectedDate, teamFilterId])
 
   const groups = useMemo(() => {
     const grouped = new Map<string, MatchRow[]>()
@@ -381,7 +382,7 @@ export function LiveScores({ compact = false, selectedMatchId = null, onMatchSel
     return [...grouped.entries()]
   }, [filtered, competitionById])
   const visibleGroups = compact ? groups.map(([name, rows]) => [name, rows.slice(0, 5)] as [string, MatchRow[]]).filter(([, rows]) => rows.length) : groups
-  const liveCount = matches.filter(match => match.status === 'live').length
+  const liveCount = matches.filter(match => match.status === 'live' && (!teamFilterId || match.home_team_id === teamFilterId || match.away_team_id === teamFilterId)).length
   const homeLiveMatches = useMemo(() => matches.filter(match => match.status === 'live')
     .sort((a, b) => new Date(a.kickoff_at).getTime() - new Date(b.kickoff_at).getTime()).slice(0, 3), [matches])
   const homeUpcomingMatches = useMemo(() => matches
@@ -508,24 +509,55 @@ export function LiveScores({ compact = false, selectedMatchId = null, onMatchSel
                 </section>}
           </div>}
           {activePanel === 'prediction' && <div className="match-centre-prediction">
-            {insightLoading ? <div className="prediction-coming-soon prediction-state prediction-state-loading"><span>PROVIDER DATA</span><b>Loading match prediction</b><p>Checking whether verified prediction data is available for this fixture.</p></div>
-              : insightError ? <div className="prediction-coming-soon prediction-state prediction-state-error"><span>PROVIDER DATA UNAVAILABLE</span><b>Prediction could not be loaded</b><p>{insightError}</p></div>
-              : predictionData?.predictions ? <div className="prediction-coming-soon">
-                  <span>API-FOOTBALL PREDICTION</span><b>{predictionData.predictions?.winner?.name?'Predicted winner: '+predictionData.predictions.winner.name:'Match prediction'}</b>
-                  {predictionData.predictions?.advice&&<p>{predictionData.predictions.advice}</p>}
-                  <div className="match-centre-prediction-list">{[
-                    {label:'Home Win',value:predictionData.predictions.percent?.home},{label:'Draw',value:predictionData.predictions.percent?.draw},{label:'Away Win',value:predictionData.predictions.percent?.away},
-                    {label:'Home or Draw',value:predictionData.predictions.percent?.home!=null&&predictionData.predictions.percent?.draw!=null?(Number.parseFloat(String(predictionData.predictions.percent.home))+Number.parseFloat(String(predictionData.predictions.percent.draw))).toFixed(1)+'%':null},
-                    {label:'Away or Draw',value:predictionData.predictions.percent?.away!=null&&predictionData.predictions.percent?.draw!=null?(Number.parseFloat(String(predictionData.predictions.percent.away))+Number.parseFloat(String(predictionData.predictions.percent.draw))).toFixed(1)+'%':null},
-                    {label:'BTTS',value:predictionData.predictions.under_over?.btts??null},{label:'Corners',value:predictionData.predictions.under_over?.corners??null}
-                  ].map(item=>{
-                    const raw=item.value==null?null:String(item.value), numeric=raw==null?null:Number.parseFloat(raw.replace('%',''))
-                    const percentage=numeric!=null&&Number.isFinite(numeric)&&numeric>=0&&numeric<=100
-                    return <div className="match-centre-prediction-row" key={item.label}><b>{item.label}</b><div className="match-centre-prediction-track"><i style={{width:percentage?numeric+'%':'0%'}}/></div><strong>{raw==null?'Not provided':raw.includes('%')?raw:percentage?numeric+'%':raw}</strong></div>
-                  })}</div>
-                  {predictionData.predictions?.winner?.comment&&<p>{predictionData.predictions.winner.comment}</p>}
+            {insightLoading ? <div className="prediction-state prediction-state-loading"><span>PROVIDER DATA</span><b>Loading match prediction</b><p>Checking whether verified prediction data is available for this fixture.</p></div>
+              : insightError ? <div className="prediction-state prediction-state-error"><span>PROVIDER DATA UNAVAILABLE</span><b>Prediction could not be loaded</b><p>{insightError}</p></div>
+              : predictionData?.predictions ? (() => {
+                const predictions = predictionData.predictions
+                const outcomes = [
+                  {label:'HOME WIN',value:predictions.percent?.home,style:'home'},
+                  {label:'DRAW',value:predictions.percent?.draw,style:'draw'},
+                  {label:'AWAY WIN',value:predictions.percent?.away,style:'away'}
+                ]
+                const readPercent = (value:any) => {
+                  if(value==null)return null
+                  const parsed=Number.parseFloat(String(value).replace('%',''))
+                  return Number.isFinite(parsed)&&parsed>=0&&parsed<=100?parsed:null
+                }
+                const displayValue = (value:any) => value==null||value===''?'Not provided':String(value).includes('%')?String(value):readPercent(value)!=null?readPercent(value)+'%':String(value)
+                const homeChance=readPercent(predictions.percent?.home)
+                const drawChance=readPercent(predictions.percent?.draw)
+                const awayChance=readPercent(predictions.percent?.away)
+                const secondary=[
+                  {label:'HOME OR DRAW',value:homeChance!=null&&drawChance!=null?(homeChance+drawChance).toFixed(1)+'%':null},
+                  {label:'AWAY OR DRAW',value:awayChance!=null&&drawChance!=null?(awayChance+drawChance).toFixed(1)+'%':null},
+                  {label:'BOTH TEAMS TO SCORE',value:predictions.under_over?.btts},
+                  {label:'CORNERS',value:predictions.under_over?.corners}
+                ]
+                return <div className="prediction-redesign">
+                  <div className="prediction-redesign-heading">
+                    <span className="prediction-provider-label">API-FOOTBALL · VERIFIED DATA</span>
+                    <h3>Match prediction</h3>
+                    {predictions.winner?.name&&<div className="prediction-top-pick"><span>PROVIDER TOP PICK</span><b>{predictions.winner.name}</b></div>}
+                    {predictions.advice&&<p>{predictions.advice}</p>}
+                  </div>
+                  <div className="prediction-outcome-grid">
+                    {outcomes.map(outcome=>{
+                      const percent=readPercent(outcome.value)
+                      return <article className={'prediction-outcome-card prediction-outcome-'+outcome.style} key={outcome.label}>
+                        <span>{outcome.label}</span>
+                        <strong>{displayValue(outcome.value)}</strong>
+                        <div className="prediction-outcome-track"><i style={{width:percent==null?'0%':percent+'%'}}/></div>
+                      </article>
+                    })}
+                  </div>
+                  <div className="prediction-secondary-heading"><b>More markets</b><span>Only provider-supplied values</span></div>
+                  <div className="prediction-secondary-grid">
+                    {secondary.map(item=><div className="prediction-secondary-card" key={item.label}><span>{item.label}</span><b>{displayValue(item.value)}</b></div>)}
+                  </div>
+                  {predictions.winner?.comment&&<p className="prediction-provider-comment">{predictions.winner.comment}</p>}
                 </div>
-              : <div className="prediction-coming-soon prediction-state prediction-state-empty"><span>NO PREDICTION PUBLISHED</span><b>There is no provider prediction for this match yet.</b><p>Prediction cards will appear here when the data provider publishes them. GoalStream will not estimate or invent percentages.</p></div>}
+              })()
+              : <div className="prediction-state prediction-state-empty"><span>NO PREDICTION PUBLISHED</span><b>There is no provider prediction for this match yet.</b><p>Prediction cards will appear here when the data provider publishes them. GoalStream will not estimate or invent percentages.</p></div>}
           </div>}
           {activePanel === 'stats' && <div className="match-centre-tab-content">
             <section className="match-centre-statistics" aria-label="Verified match event summary">
@@ -612,8 +644,8 @@ export function LiveScores({ compact = false, selectedMatchId = null, onMatchSel
 
   return <section className={compact ? 'live-scores compact' : 'live-scores'}>
     {!compact && <div className="live-scores-heading">
-      <div><span className="eyebrow">MATCH CENTRE</span><h2>Football, at a glance.</h2><p>Live scores, fixtures and results · Myanmar Time (MMT)</p></div>
-      <button type="button" onClick={() => void load(true)} disabled={refreshing}><RefreshCw size={14} className={refreshing ? 'spin' : ''}/>{refreshing ? 'Refreshing…' : 'Refresh'}</button>
+      <div>{teamFilterId&&<span className="eyebrow">ALL TEAMS · TEAM MATCHES</span>}<span className="eyebrow">{teamFilterId?'TEAM FIXTURES':'MATCH CENTRE'}</span><h2>{teamFilterId ? (teamById.get(teamFilterId)?.name ?? 'Team') + ' matches' : 'Football, at a glance.'}</h2><p>{teamFilterId ? 'Recent results and upcoming fixtures for this club · Myanmar Time (MMT)' : 'Live scores, fixtures and results · Myanmar Time (MMT)'}</p></div>
+      <div className="live-scores-heading-actions">{teamFilterId&&<button type="button" onClick={onBack}><ArrowLeft size={14}/> All Teams</button>}<button type="button" onClick={() => void load(true)} disabled={refreshing}><RefreshCw size={14} className={refreshing ? 'spin' : ''}/>{refreshing ? 'Refreshing…' : 'Refresh'}</button></div>
     </div>}
     {!compact && !loading && !error && matches.length > 0 && <>
       <div className="match-date-rail" aria-label="Filter matches by date">
@@ -630,7 +662,7 @@ export function LiveScores({ compact = false, selectedMatchId = null, onMatchSel
     </>}
     {loading ? <div className="live-scores-empty"><Activity size={22}/><b>Loading match data…</b></div>
       : error ? <div className="live-scores-empty"><b>Match data unavailable</b><p>{error}</p><button type="button" onClick={() => void load(true)}>Try again</button></div>
-      : visibleGroups.length === 0 ? <div className="live-scores-empty"><CalendarDays size={22}/><b>{matches.length ? 'No matches in this view' : 'No matches synced yet'}</b><p>{matches.length ? 'Try another date or match filter to see more fixtures and results.' : 'Once the football data provider syncs fixtures, live scores and upcoming matches will appear here.'}</p>{!compact && <button type="button" onClick={() => { setSelectedDate(null); setFilter('all') }}>Show all matches</button>}</div>
+      : visibleGroups.length === 0 ? <div className="live-scores-empty"><CalendarDays size={22}/><b>{teamFilterId ? 'No fixtures found for this team in the current match window' : matches.length ? 'No matches in this view' : 'No matches synced yet'}</b><p>{teamFilterId ? 'Team fixtures currently include recent matches and upcoming matches in the synced schedule. Try again after the next fixture sync.' : matches.length ? 'Try another date or match filter to see more fixtures and results.' : 'Once the football data provider syncs fixtures, live scores and upcoming matches will appear here.'}</p>{!compact && <button type="button" onClick={() => { setSelectedDate(null); setFilter('all') }}>{teamFilterId?'Clear date and status filters':'Show all matches'}</button>}</div>
       : <div className="live-score-groups">{visibleGroups.map(([competitionName, groupMatches]) => <section className="live-score-group" key={competitionName}>
         <div className="live-score-group-heading"><div><span className="competition-mark">◆</span><b>{competitionName}</b></div><span>{groupMatches.length} {groupMatches.length === 1 ? 'MATCH' : 'MATCHES'}</span></div>
         <div className="live-score-list">{groupMatches.map(match => {
