@@ -429,47 +429,38 @@ export function LiveScores({ compact = false, selectedMatchId = null, onMatchSel
           {activePanel === 'overview' && <div className="match-centre-overview">
             <section className="match-centre-timeline-section" aria-label="Match timeline">
               <div className="match-centre-timeline-heading">
-                <div><span>MATCH UPDATES</span><h3>Match timeline</h3><p>Goals, cards and substitutions from verified match data</p></div>
+                <div><span>MATCH UPDATES</span><h3>Match overview</h3><p>Key moments and verified match events</p></div>
                 <span className="match-centre-event-count">{selectedEvents.length ? `${selectedEvents.length} ${selectedEvents.length === 1 ? 'EVENT' : 'EVENTS'}` : 'NO EVENTS'}</span>
               </div>
-              <MatchTimeline events={selectedEvents} teamNameById={teamNameById}/>{insightLoading && <p className="match-centre-stat-note">Refreshing verified match events…</p>}{insightError && <p className="match-centre-stat-note">{insightError}</p>}
+              <div className="match-centre-overview-summary"><div><span>Goals</span><b>{eventSummary.goals}</b></div><div><span>Cards</span><b>{eventSummary.cards}</b></div><div><span>Subs</span><b>{eventSummary.substitutions}</b></div><div><span>Other</span><b>{eventSummary.other}</b></div></div><MatchTimeline events={selectedEvents} teamNameById={teamNameById}/>{insightLoading && <p className="match-centre-stat-note">Refreshing verified match events…</p>}{insightError && <p className="match-centre-stat-note">{insightError}</p>}
             </section>
           </div>}
           {activePanel === 'lineup' && <div className="match-centre-tab-content">
             {insightLoading ? <div className="match-centre-empty" role="status"><Activity size={18}/><b>Loading verified lineups…</b></div>
               : insightError ? <div className="match-centre-empty"><Activity size={18}/><b>Lineups unavailable</b><span>{insightError}</span></div>
               : lineupData.length === 0 ? <div className="match-centre-empty"><Activity size={18}/><b>Lineups are not available yet</b><span>Verified starting XI and substitutes will appear here when published by the data provider.</span></div>
-              : <section className="match-centre-history" aria-label="Verified team lineups">
-                  {lineupData.map((lineup: any, index: number) => {
-                    const lineupTeam = teamById.get(String(lineup?.team?.id ?? '')) ?? { id: String(lineup?.team?.id ?? index), name: lineup?.team?.name ?? 'Team', crest_url: lineup?.team?.logo ?? null, country: null }
-                    const starters = Array.isArray(lineup?.startXI) ? lineup.startXI : []
-                    const roleGroups = [
-                      { key: 'G', label: 'Goalkeeper' },
-                      { key: 'D', label: 'Defenders' },
-                      { key: 'M', label: 'Midfielders' },
-                      { key: 'F', label: 'Forwards' }
-                    ]
-                    return <div className="match-centre-lineup-team" key={String(lineup?.team?.id ?? index)}>
-                      <div className="match-centre-timeline-heading"><div><span>API-FOOTBALL VERIFIED LINEUP</span><h3>{lineup?.team?.name ?? 'Team'}</h3><p>{lineup?.formation ? 'Formation ' + lineup.formation : 'Starting XI'}</p></div><TeamCrest team={lineupTeam}/></div>
-                      <div className="match-centre-pitch" aria-label={String(lineup?.team?.name ?? 'Team') + ' formation'}>
-                        <div className="match-centre-pitch-half">
-                          {roleGroups.map(group => {
-                            const players = starters.filter((entry: any) => String(entry?.player?.pos ?? '').toUpperCase().startsWith(group.key))
-                            return players.length ? <div className="match-centre-pitch-line" key={group.key} aria-label={group.label}>
-                              {players.map((entry: any, playerIndex: number) => <div className="match-centre-pitch-player" key={String(entry?.player?.id ?? playerIndex)}>
-                                <span>{entry?.player?.number ?? '—'}</span><b>{entry?.player?.name ?? 'Player'}</b>
-                              </div>)}
-                            </div> : null
-                          })}
-                        </div>
-                      </div>
-                      <div className="match-centre-lineup-lists">
-                        <div><b>Starting XI</b><ol>{starters.map((entry: any, playerIndex: number) => <li key={String(entry?.player?.id ?? playerIndex)}>{entry?.player?.number ?? ''} {entry?.player?.name ?? 'Player'}{entry?.player?.pos ? ' · ' + entry.player.pos : ''}</li>)}</ol></div>
-                        <div><b>Substitutes</b><ol>{(Array.isArray(lineup?.substitutes) ? lineup.substitutes : []).map((entry: any, playerIndex: number) => <li key={String(entry?.player?.id ?? playerIndex)}>{entry?.player?.number ?? ''} {entry?.player?.name ?? 'Player'}</li>)}</ol></div>
-                      </div>
+              : (() => {
+                  const roleGroups = [{key:'G',label:'Goalkeeper'},{key:'D',label:'Defenders'},{key:'M',label:'Midfielders'},{key:'F',label:'Forwards'}]
+                  const findLineup = (teamId: string | undefined, index: number) => lineupData.find((item:any)=>String(item?.team?.id??'')===String(teamId??'')) ?? lineupData[index]
+                  const homeLineup=findLineup(selectedMatch.home_team_id,0), awayLineup=findLineup(selectedMatch.away_team_id,1)
+                  const renderHalf=(lineup:any,side:'home'|'away')=>{
+                    const starters=Array.isArray(lineup?.startXI)?lineup.startXI:[]
+                    return <div className={\`match-centre-pitch-side \${side}\`}>
+                      <div className="match-centre-pitch-team"><b>{lineup?.team?.name ?? (side==='home'?selectedHome?.name:selectedAway?.name) ?? 'Team'}</b><span>{lineup?.formation ?? 'Formation TBC'}</span></div>
+                      <div className="match-centre-pitch-half">{roleGroups.map(group=>{
+                        const players=starters.filter((entry:any)=>String(entry?.player?.pos??'').toUpperCase().startsWith(group.key))
+                        return players.length?<div className="match-centre-pitch-line" key={group.key} aria-label={group.label}>{players.map((entry:any,i:number)=><div className="match-centre-pitch-player" key={String(entry?.player?.id??i)}><span>{entry?.player?.number??'—'}</span><b>{entry?.player?.name??'Player'}</b></div>)}</div>:null
+                      })}</div>
                     </div>
-                  })}
-                </section>}
+                  }
+                  return <section className="match-centre-lineup-board" aria-label="Both teams on one football pitch">
+                    <div className="match-centre-pitch match-centre-pitch-dual">{renderHalf(homeLineup,'home')}{renderHalf(awayLineup,'away')}</div>
+                    <div className="match-centre-lineup-lists">{[{lineup:homeLineup,team:selectedHome,label:'Home'},{lineup:awayLineup,team:selectedAway,label:'Away'}].map(({lineup,team,label})=>{
+                      const starters=Array.isArray(lineup?.startXI)?lineup.startXI:[], subs=Array.isArray(lineup?.substitutes)?lineup.substitutes:[]
+                      return <div key={String(lineup?.team?.id??label)}><b>{lineup?.team?.name??team?.name??label} · Substitutes</b><ol>{subs.map((entry:any,i:number)=><li key={String(entry?.player?.id??i)}>{entry?.player?.number??''} {entry?.player?.name??'Player'}</li>)}</ol><span className="match-centre-lineup-count">{starters.length} starters · {subs.length} substitutes</span></div>
+                    })}</div>
+                  </section>
+                })()}
           </div>}
           {activePanel === 'h2h' && <div className="match-centre-tab-content">
             {h2hLoading ? <div className="match-centre-empty" role="status"><Activity size={18}/><b>Loading previous meetings…</b></div>
@@ -495,21 +486,19 @@ export function LiveScores({ compact = false, selectedMatchId = null, onMatchSel
             {insightLoading ? <div className="prediction-coming-soon"><span>GOALSTREAM INSIGHTS</span><b>Loading provider prediction…</b></div>
               : insightError ? <div className="prediction-coming-soon"><span>GOALSTREAM INSIGHTS</span><b>Prediction unavailable</b><p>{insightError}</p></div>
               : predictionData?.predictions ? <div className="prediction-coming-soon">
-                  <span>API-FOOTBALL PREDICTION</span>
-                  <b>{predictionData.predictions?.winner?.name ? 'Predicted winner: ' + predictionData.predictions.winner.name : 'Match prediction'}</b>
-                  {predictionData.predictions?.advice && <p>{predictionData.predictions.advice}</p>}
-                  {predictionData.predictions?.percent && <div className="match-centre-prediction-grid">
-                    {[
-                      { label: 'Home Win', value: predictionData.predictions.percent.home },
-                      { label: 'Draw', value: predictionData.predictions.percent.draw },
-                      { label: 'Away Win', value: predictionData.predictions.percent.away },
-                      { label: 'Home or Draw', value: predictionData.predictions.percent.home != null && predictionData.predictions.percent.draw != null ? (Number.parseFloat(String(predictionData.predictions.percent.home)) + Number.parseFloat(String(predictionData.predictions.percent.draw))).toFixed(1) + '%' : null },
-                      { label: 'Away or Draw', value: predictionData.predictions.percent.away != null && predictionData.predictions.percent.draw != null ? (Number.parseFloat(String(predictionData.predictions.percent.away)) + Number.parseFloat(String(predictionData.predictions.percent.draw))).toFixed(1) + '%' : null },
-                      { label: 'BTTS', value: predictionData.predictions?.under_over?.btts ?? null },
-                      { label: 'Corners', value: predictionData.predictions?.under_over?.corners ?? null }
-                    ].map(item => <div className="match-centre-prediction-card" key={item.label}><span>{item.label}</span><b>{item.value ?? 'Not provided'}</b></div>)}
-                  </div>}
-                  {predictionData.predictions?.winner?.comment && <p>{predictionData.predictions.winner.comment}</p>}
+                  <span>API-FOOTBALL PREDICTION</span><b>{predictionData.predictions?.winner?.name?'Predicted winner: '+predictionData.predictions.winner.name:'Match prediction'}</b>
+                  {predictionData.predictions?.advice&&<p>{predictionData.predictions.advice}</p>}
+                  <div className="match-centre-prediction-list">{[
+                    {label:'Home Win',value:predictionData.predictions.percent?.home},{label:'Draw',value:predictionData.predictions.percent?.draw},{label:'Away Win',value:predictionData.predictions.percent?.away},
+                    {label:'Home or Draw',value:predictionData.predictions.percent?.home!=null&&predictionData.predictions.percent?.draw!=null?(Number.parseFloat(String(predictionData.predictions.percent.home))+Number.parseFloat(String(predictionData.predictions.percent.draw))).toFixed(1)+'%':null},
+                    {label:'Away or Draw',value:predictionData.predictions.percent?.away!=null&&predictionData.predictions.percent?.draw!=null?(Number.parseFloat(String(predictionData.predictions.percent.away))+Number.parseFloat(String(predictionData.predictions.percent.draw))).toFixed(1)+'%':null},
+                    {label:'BTTS',value:predictionData.predictions.under_over?.btts??null},{label:'Corners',value:predictionData.predictions.under_over?.corners??null}
+                  ].map(item=>{
+                    const raw=item.value==null?null:String(item.value), numeric=raw==null?null:Number.parseFloat(raw.replace('%',''))
+                    const percentage=numeric!=null&&Number.isFinite(numeric)&&numeric>=0&&numeric<=100
+                    return <div className="match-centre-prediction-row" key={item.label}><b>{item.label}</b><div className="match-centre-prediction-track"><i style={{width:percentage?numeric+'%':'0%'}}/></div><strong>{raw==null?'Not provided':raw.includes('%')?raw:percentage?numeric+'%':raw}</strong></div>
+                  })}</div>
+                  {predictionData.predictions?.winner?.comment&&<p>{predictionData.predictions.winner.comment}</p>}
                 </div>
               : <div className="prediction-coming-soon"><span>GOALSTREAM INSIGHTS</span><b>Match predictions are not available yet.</b><p>The provider has not published a prediction for this fixture. No guessed percentages are shown.</p></div>}
           </div>}
