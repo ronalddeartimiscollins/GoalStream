@@ -312,13 +312,26 @@ function TeamDirectory({competition,onBack}:{competition:DirectoryCompetition;on
         if(batch.length<1000)break
       }
       if(cancelled)return
-      const merged=new Map<string,FootballTeam>()
-      listTeams({competitionId:competition.id}).forEach(team=>merged.set(team.id,team))
-      rows.forEach(row=>merged.set(row.id,{
-        id:row.id,name:row.name,country:row.country??'',
-        competitionIds:row.competition_ids??[],...(row.crest_url?{crestUrl:row.crest_url}:{})
-      }))
-      setAllTeams([...merged.values()].sort((a,b)=>a.name.localeCompare(b.name)))
+      // The browser's optional admin cache can contain retired team IDs from
+      // before a provider mapping was corrected. Merge by canonicalized club name,
+      // not only by row ID, and prefer the live Supabase row when both exist.
+      const mergedByName=new Map<string,FootballTeam>()
+      const normalizeClubName=(name:string)=>name.toLocaleLowerCase()
+        .normalize('NFKD').replace(/[\\u0300-\\u036f]/g,'')
+        .replace(/[^a-z0-9]/g,'')
+      rows.forEach(row=>{
+        const team:FootballTeam={
+          id:row.id,name:row.name,country:row.country??'',
+          competitionIds:row.competition_ids??[],...(row.crest_url?{crestUrl:row.crest_url}:{})
+        }
+        const key=normalizeClubName(team.name)
+        if(key)mergedByName.set(key,team)
+      })
+      listTeams({competitionId:competition.id}).forEach(team=>{
+        const key=normalizeClubName(team.name)
+        if(key&&!mergedByName.has(key))mergedByName.set(key,team)
+      })
+      setAllTeams([...mergedByName.values()].sort((a,b)=>a.name.localeCompare(b.name)))
       setLoadError('')
     }
     void loadTeams().catch(error=>{
