@@ -120,7 +120,7 @@ async function fetchAllCompetitions(): Promise<DirectoryCompetition[]> {
   return [...merged.values()].sort((a,b)=>a.name.localeCompare(b.name))
 }
 
-export function LeagueDirectory() {
+export function LeagueDirectory({onTeamSelect}:{onTeamSelect?:(teamId:string)=>void}) {
   const [query,setQuery]=useState('')
   const [region,setRegion]=useState<'All' | FootballRegion>('All')
   const [selected,setSelected]=useState<DirectoryCompetition|null>(null)
@@ -309,10 +309,11 @@ export function LeagueDirectory() {
         <div className="league-results-heading"><b>{matching.length.toLocaleString()} teams</b><span>{allTeamsLoading?'Loading the complete club catalogue…':'All active clubs · alphabetical order'}</span></div>
         {allTeamsError&&<div className="league-load-note" role="status">{allTeamsError}</div>}
         {allTeamsLoading?<div className="team-empty"><Users size={26}/><b>Loading all teams…</b></div>
-          :visible.length?<div className="team-grid">{visible.map(team=><article className="team-card" key={team.id}>
+          :visible.length?<div className="team-grid">{visible.map(team=><button type="button" className="team-card all-team-card" key={team.id} onClick={()=>onTeamSelect?.(team.id)} aria-label={'View matches for '+team.name}>
             <div className="team-crest">{team.crestUrl&&<img src={footballImageSrc(team.crestUrl)} alt="" loading="lazy" onError={event=>{event.currentTarget.style.display='none';const fallback=event.currentTarget.nextElementSibling as HTMLElement|null;if(fallback)fallback.style.display='grid'}}/>}<span style={{display:team.crestUrl?'none':'grid'}} aria-hidden="true">{team.name.slice(0,2).toUpperCase()}</span></div>
             <div><b>{team.name}</b><span>{team.country||'Club'}</span></div>
-          </article>)}</div>:<div className="team-empty"><Users size={26}/><b>No teams found</b><p>Try another club name or country.</p></div>}
+            <span className="all-team-card-arrow" aria-hidden="true">›</span>
+          </button>)}</div>:<div className="team-empty"><Users size={26}/><b>No teams found</b><p>Try another club name or country.</p></div>}
         {!allTeamsLoading&&matching.length>ALL_TEAMS_PAGE_SIZE&&<div className="all-teams-pagination">
           <button type="button" disabled={safePage<=1} onClick={()=>setAllTeamsPage(page=>Math.max(1,page-1))}>Previous</button>
           <span>Page {safePage} of {pageCount}</span>
