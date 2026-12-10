@@ -562,3 +562,21 @@
  .match-centre-prediction-row>b{font-size:9px}
  .match-centre-prediction-row>strong{font-size:10px}
 }
+
+
+/* Approved refinement: smaller score, player portraits and horizontal prediction cards */
+.match-centre-score{font-size:clamp(29px,4vw,38px);gap:10px;letter-spacing:-1px}
+.match-centre-score-wrap{gap:12px}
+.match-centre-pitch-player-photo{display:block;width:29px;height:29px;flex:none;object-fit:cover;border:1px solid #ffffffb0;border-radius:50%;background:#e8f3e8;box-shadow:0 2px 8px #0005}
+.match-centre-pitch-player>span{width:29px;height:29px}
+.match-centre-prediction-list{display:flex;gap:10px;overflow-x:auto;padding:2px 1px 10px;scroll-snap-type:x mandatory;scrollbar-width:thin}
+.match-centre-prediction-row{display:grid;grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"label value" "bar bar";align-content:center;gap:10px;flex:0 0 190px;min-height:86px;padding:13px;border:1px solid #ffffff14;border-radius:11px;background:#ffffff06;scroll-snap-align:start}
+.match-centre-prediction-row>b{grid-area:label}
+.match-centre-prediction-row>strong{grid-area:value}
+.match-centre-prediction-track{grid-area:bar}
+@media(max-width:600px){
+ .match-centre-score{font-size:clamp(25px,7vw,32px);gap:7px}
+ .match-centre-pitch-player-photo{width:23px;height:23px}
+ .match-centre-pitch-player>span{width:23px;height:23px}
+ .match-centre-prediction-row{flex-basis:165px;min-height:80px}
+}
