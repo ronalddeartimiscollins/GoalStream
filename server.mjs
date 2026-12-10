@@ -73,7 +73,7 @@ const server = http.createServer(async (req, res) => {
       return
     }
 
-    const playbackMatch = requestUrl.pathname.match(/^\\/api\\/streams\\/([^/]+)\\/playback$/)
+    const playbackMatch = requestUrl.pathname.match(/^\/api\/streams\/([^/]+)\/playback$/)
     if (playbackMatch) {
       if (req.method !== 'GET') {
         res.writeHead(405, { 'allow': 'GET', 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' })
