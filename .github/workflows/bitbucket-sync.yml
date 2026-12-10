@@ -1,0 +1,38 @@
+name: Sync GitHub main to Bitbucket
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: bitbucket-main-sync
+  cancel-in-progress: false
+
+jobs:
+  mirror:
+    name: Push main to Bitbucket backup
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out complete Git history
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Push GitHub main to Bitbucket backup branch
+        env:
+          BITBUCKET_TOKEN: ${{ secrets.BITBUCKET_REPO_TOKEN }}
+        run: |
+          set -euo pipefail
+          if [ -z "$BITBUCKET_TOKEN" ]; then
+            echo "::error::Missing GitHub Actions secret BITBUCKET_REPO_TOKEN"
+            exit 1
+          fi
+
+          git remote add bitbucket "https://x-token-auth:${BITBUCKET_TOKEN}@bitbucket.org/goalstreamapp/goalstream.git"
+          git push bitbucket HEAD:refs/heads/github-main
+          git push bitbucket --tags
